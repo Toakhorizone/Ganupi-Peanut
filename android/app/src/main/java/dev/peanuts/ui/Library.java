@@ -2841,7 +2841,7 @@ public final class Library {
             PUi.add(stage, facts, 12);
             factsKeys = facts;
         }
-        if (!docked() && Pads.connected(a)) {   // a wide screen with a controller: what the keys do, at the bottom, as a console's home says it
+        if (!docked()) {   // GANUPI: every wide screen (not only with a controller): what the keys do, at the bottom, as a console's home says it; a finger taps them
             keyBar = new LinearLayout(a);
             keyBar.setOrientation(LinearLayout.HORIZONTAL);
             keyBar.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
@@ -3022,6 +3022,14 @@ public final class Library {
         facts.addView(line, lineLp);
         if (dual) return;   // the bottom screen's card has the rest
 
+        if (!homeTimes && e != null && e.ms > 0 && !k.building && st == READY) {   // GANUPI: only how long it was played, under its name
+            TextView pt = PUi.text(a, dev.peanuts.launch.PlayLedger.text(e.ms) + " played", 15, R.color.bn_text_2, 500);
+            pt.setSingleLine(true);
+            pt.setGravity(along);
+            LinearLayout.LayoutParams plp = PUi.wrap();
+            plp.topMargin = PUi.dp(a, 2);
+            if (line.getChildCount() == 0) line.addView(pt, PUi.wrap()); else facts.addView(pt, plp);
+        }
         if (homeTimes && e != null && e.ms > 0) {   // the play time, the numbers bold: its own line upright, on the state's line on a wide screen (room is in height there)
             TextView pt = playText(e);
             if (upright) {
