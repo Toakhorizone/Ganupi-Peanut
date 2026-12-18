@@ -441,6 +441,12 @@ public final class Library {
         plainText(header);
         oneLine(header);
         Themes.markIn(header);   // the app's mark in the chosen theme
+        // GANUPI: Home is for picking a game: no logo, name or build line (About shows them); the bar of buttons stays at the right
+        for (int i = 0; i < header.getChildCount(); i++) {
+            View c = header.getChildAt(i);
+            if (i == header.getChildCount() - 1 && c instanceof ViewGroup && !(c instanceof TextView)) break;   // the trailing bar
+            c.setVisibility(c.getLayoutParams() instanceof LinearLayout.LayoutParams && ((LinearLayout.LayoutParams) c.getLayoutParams()).weight > 0 ? View.INVISIBLE : View.GONE);
+        }
         return header;
     }
 
@@ -513,6 +519,35 @@ public final class Library {
     }
 
     // ---- GANUPI: Settings › Library's game list (SettingsGames): every game, to build native, play or remove; Home shows only the ones ready to play ----
+
+    /** GANUPI: Home with no game ready to play: a controller in a soft disc, a line and Open Library, in the middle of the screen */
+    private TextView emptyHome() {
+        LinearLayout c = new LinearLayout(a);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setGravity(Gravity.CENTER);
+        c.setMinimumHeight(PUi.dp(a, Math.max(260, heightDp() - 120)));
+        FrameLayout disc = new FrameLayout(a);
+        disc.setBackground(PUi.round(PUi.col(a, R.color.bn_tint), PUi.dp(a, 999), 0, 0));
+        ImageView icon = new ImageView(a);
+        icon.setImageResource(R.drawable.ic_ganupi_logo);
+        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        int d = PUi.dp(a, 132);
+        disc.addView(icon, new FrameLayout.LayoutParams(PUi.dp(a, 96), PUi.dp(a, 96), Gravity.CENTER));
+        c.addView(disc, new LinearLayout.LayoutParams(d, d));
+        TextView title = PUi.text(a, "No game ready to play yet", 22, R.color.bn_text, 800);
+        title.setGravity(Gravity.CENTER);
+        PUi.add(c, title, 20);
+        TextView line = PUi.small(a, "Add your games and build them native in Settings › Library. They show here once they are ready.");
+        line.setGravity(Gravity.CENTER);
+        line.setMaxWidth(PUi.dp(a, 420));
+        PUi.add(c, line, 6, PUi.wrap());
+        Button go = PUi.button(a, "Open Library", PUi.Kind.PRIMARY, Haptics.on(Haptics.Word.CLICK, v -> { if (BottomScreen.toSettings()) SettingsPage.go(a, "Your games"); }));
+        go.setOnKeyListener(shoulders);
+        PUi.add(c, go, 18, PUi.wrap());
+        PUi.add(box, c, 0, PUi.fill());
+        return title;
+    }
 
     /** A game as Settings › Library lists it */
     static final class GameItem {
@@ -1561,7 +1596,7 @@ public final class Library {
                     : "No games found in your " + dirs.size() + " game folders. Put NSP, NSZ, XCI, XCZ, .nup files or dump folders in one of them") + ", then Rescan (Settings › Library)."), 8);
         }
         if (note == null && !scanning && rd.isEmpty() && !rows.isEmpty() && find.isEmpty())   // GANUPI: Home with no game ready yet
-            note = PUi.add(box, PUi.small(a, "No game is ready to play yet. Add and build your games in Settings › Library."), 8);
+            note = emptyHome();   // GANUPI: in the middle of the screen, with the logo and Open Library
         SettingsGames.refresh();   // GANUPI: Settings › Library's list follows the scan and the builds
         if (note != null && !hadNote) Motion.fadeIn(note);
         hadNote = note != null;
