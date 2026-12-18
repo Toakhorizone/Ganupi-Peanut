@@ -30,12 +30,21 @@ Playable on Turnip: boots to the title screen, plays the opening movie, and runs
 ## Open
 
 - The Qualcomm system driver crashes: the Flower Cup, frame 44,712 (about 14.2 minutes), `CRASH sig=11 addr=0x18` with `pc=art::StackVisitor::WalkStack...`; the fault at 0x18 is in no mapping, the crash thread is not a guest thread, and Android reports reason 5 (APP CRASH(NATIVE)). The run's log and keys are attached; the cause is open. Turnip is unaffected.
-- The stadium crowd fills in over the first seconds of a court view (the spectators appear gradually and are then complete); seen on the fresh pack at the Mushroom Cup aerial shot and at court view on serve. It is not a flicker; the old `NVN format 0x97` and no-view lines are gone. The cause is open (the `cs_audience` compute and the game's texture streaming are the leads).
+- The stadium crowd fills in over the first seconds of a court view (the spectators appear gradually and are then complete); seen on the fresh pack at the Mushroom Cup aerial shot and at court view on serve. It is not a flicker; the old `NVN format 0x97` and no-view lines are gone. The cause: a new sprite target's depth started at 0 (The crowd's sprites, below).
 - GANUPI, 2026-12-18 on a Lenovo TB323FU (Turnip v27.0.0-R4): with **Crowd flicker fix** on the crowd was whole in every frame of a Marina Stadium match, so the
   profile recommends it on Turnip (`recommend driver.id=18`). The crowd filling in late was the pipelines made in the background one at a time on Turnip (17,334
   draws skipped in the first match, the longest wait 1.5 s); the next start makes the run's list ahead and the second match skipped 302 (longest 0.2 s).
   `present_interval display`: the menus and the Adventure map ask for 30 fps; at 60 the game's clock stayed 1.00 of real time.
 - A player saw the crowd vanish now and then during a match (2026-12-18, not yet reproduced). Two things to try, one at a time: Game settings › Game options › **Crowd flicker fix** (`DM_VK_NO_OCCLUSION`: the engine culls by samples-passed reports, which have read 0 on Turnip for what was in view, as with Crisis Core's Behemoth), then Background pipelines off (with them on a compute pipeline still being made, the `cs_audience` compute among them, has its dispatches skipped: `DM_VK_CS_ASYNC`). Which one helps decides whether this becomes a recommendation.
+- **The crowd's sprites** (GANUPI, 2026-12-19, Lenovo TB323FU, Turnip v27.0.0-R4): each spectator group is drawn into its own small target (40x40 to 128x128:
+  colour sRGB, normals, D16 depth), and the `cs_audience` compute (`307f0d94a75f3a2b`) measures each sprite's covered box (alpha at least 0.5) for the billboards; an
+  empty sprite gives an empty box, so that group is not drawn. The game makes these targets anew as the camera moves (the same memory, a new texture, up to 18 times
+  in one intro) and never clears a new one's depth: it calls `nvnCommandBufferDiscardDepthStencil` (a no-op here) and draws the figure with LESS in a depth slice that
+  steps 1/136 nearer each frame, clearing the depth to 1 only when the slice wraps. The host started a new depth image at 0, so every draw failed until that wrap:
+  17.6 % of the sprites read empty, in runs of 3 to 132 frames, and the crowd came in group by group and blinked as the camera cut. **Crowd fill-in fix**
+  (`DM_VK_DEPTH_FAR`, recommended on every phone) starts a new depth image at 1: 8 of 52,347 sprites read empty, none in view, and the intro's crowd shots show
+  no blink. Ruled out on the way: barriers, the depth slice's own clears (queued outside the pass correctly), occlusion reports (none in the intro: **Crowd
+  flicker fix** changes nothing there), the system driver, sysmem rendering, LRZ, the zero-shared images and the order of the draws and the compute.
 - The one heavy window (frame 77,100) is CPU-side: the GPU takes 7.02 ms of its 33.24 ms frame and the main thread is the busiest. The cause is open.
 - Single-frame spikes up to 681.37 ms occur through the run (window ending frame 54,300); the cause is open.
 - The fresh pack (`v-67daf7a35f16`) cleared the `[RED]` `NVN format 0x97` line, the 8 `texture ID ... has no view of shape 0x1` (960x540) lines and the 64 `NV-only geometry passthrough` skipped draws. The remaining game-side `[RED]` lines are `SRC1 blend` and `virtual pool` (sparse pools have no GPU side on Android; `vpool_map`); the 13 `mtl_*` lines are the Mac renderer's statistics stubs, as on every Android profile.

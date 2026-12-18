@@ -57,3 +57,8 @@ option	DM_VK_NO_OCCLUSION	Crowd flicker fix	Counts every object as visible so th
 # GANUPI: on by default on Turnip (driver.id 18), where the crowd vanished: measured 2026-12-18 on a Lenovo TB323FU (Adreno, Turnip v27.0.0-R4), the crowd
 # whole in every frame of a Marina Stadium match with the option on (README.md). The player can still turn it off in Game settings
 recommend	driver.id=18	option.DM_VK_NO_OCCLUSION=on
+# GANUPI: the crowd's sprite targets are made anew as the camera moves and their depth is never cleared before the first draw (README.md, The crowd's sprites).
+# A new depth image started at 0 and every LESS draw into it failed until the game's own clear, up to 136 frames: the crowd compute found 17.6 % of the
+# sprites empty; with the option 8 of 52,347 (Lenovo TB323FU, Turnip v27.0.0-R4, 2026-12-19). Not a driver matter: recommended on every phone
+option	DM_VK_DEPTH_FAR	Crowd fill-in fix	Starts new depth targets at the far plane so the stadium crowd shows at once instead of filling in late and blinking. Restart the game to apply.	restart
+recommend	any	option.DM_VK_DEPTH_FAR=on
