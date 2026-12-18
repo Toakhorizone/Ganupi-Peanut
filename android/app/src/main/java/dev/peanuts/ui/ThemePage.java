@@ -66,7 +66,7 @@ public final class ThemePage extends Activity {
             watchFocus();
             return;
         }
-        content.addView(PUi.header(this, PUi.back(this, v -> finish()), "Theme", "The background, the colours and the look of every part. Games never change.", files(false)));
+        content.addView(PUi.header(this, PUi.back(this, v -> finish()), "Theme", "How the app looks. Games never change.", files(false)));
         PUi.add(content, glassRow(now), 12);
         boolean wide = getResources().getConfiguration().screenWidthDp >= 600;
         GridLayout grid = new GridLayout(this);
@@ -192,7 +192,7 @@ public final class ThemePage extends Activity {
             again(Themes.current(c));
         });
         row.value(!can ? Themes.name(now) + " has no background for glass to bend."
-                : "Panels of clear glass that bend your theme's background, a gliding focus ring and soft springs.");
+                : "Clear glass panels over the background.");
         if (!can) {
             row.toggle.setEnabled(false);
             row.view.setAlpha(0.6f);
