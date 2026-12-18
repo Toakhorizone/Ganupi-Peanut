@@ -35,7 +35,7 @@ public final class HomeViewsJvmTest {
         check("strips", HomeViews.shelf(ROW) + "," + HomeViews.shelf(CAROUSEL) + "," + HomeViews.shelf(GRID) + "," + HomeViews.shelf(COVERS) + "," + HomeViews.shelf(HomeViews.CONSOLE), "true,true,false,false,true");
 
         // the dock: a phone held upright only
-        check("phone upright", HomeViews.dock(411, 891, 411), true);
+        check("phone upright", HomeViews.dock(411, 891, 411), false);   // GANUPI: the bar at the top right, upright too
         check("phone on its side", HomeViews.dock(891, 411, 411), false);
         check("Thor", HomeViews.dock(731, 411, 411), false);
         check("tablet upright", HomeViews.dock(800, 1280, 800), false);

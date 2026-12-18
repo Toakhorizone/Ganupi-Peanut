@@ -70,10 +70,10 @@ public final class ThemePage extends Activity {
         PUi.add(content, glassRow(now), 12);
         boolean wide = getResources().getConfiguration().screenWidthDp >= 600;
         GridLayout grid = new GridLayout(this);
-        grid.setColumnCount(wide ? 4 : 1);   // a phone held upright: one theme a row, its picture beside its words; more themes are more rows
+        grid.setColumnCount(wide ? 4 : 2);   // GANUPI: Light and Dark side by side, upright too
         View first = null;
         for (String k : Themes.shown(this)) {
-            View card = card(k, k.equals(now), !wide);
+            View card = card(k, k.equals(now), false);
             GridLayout.LayoutParams lp = new GridLayout.LayoutParams(GridLayout.spec(GridLayout.UNDEFINED), GridLayout.spec(GridLayout.UNDEFINED, 1f));
             lp.width = 0;
             int m = PUi.dp(this, 6);
@@ -82,7 +82,7 @@ public final class ThemePage extends Activity {
             if (k.equals(now)) first = card;
         }
         PUi.add(content, grid, 12);
-        TextView hint = PUi.small(this, "A tap uses the theme at once; Custom opens its own page. Classic is the app's own look.");
+        TextView hint = PUi.small(this, "A tap uses the theme at once.");
         PUi.add(content, hint, 12);
         if (first != null) first.setFocusedByDefault(true);
         watchFocus();

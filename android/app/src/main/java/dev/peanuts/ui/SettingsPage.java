@@ -327,8 +327,8 @@ public final class SettingsPage {
         c.addView(t, PUi.weight());
         c.addView(chevron(a));
         Runnable g = () -> {
-            long n = Cracked.total(a);
-            line.setText(n > 0 ? AboutPage.number(n) + (n == 1 ? " peanut cracked" : " peanuts cracked") : SettingsSections.brief(s));
+            String id = dev.nxnative.android.BuildConfig.NX_PEANUTS_ID;   // GANUPI: the version, not the peanuts cracked
+            line.setText(!id.isEmpty() ? id : SettingsSections.brief(s));
             c.setContentDescription(s.label + ", Ganupi Native. " + line.getText());
         };
         g.run();
@@ -508,6 +508,15 @@ public final class SettingsPage {
         return true;
     }
 
+    /** GANUPI: a loose line in a card (a note under a row, as "Firmware and keys should be the same version.") keeps clear of the card's edge */
+    private static View inset(Activity a, View v) {
+        if (v instanceof TextView && !(v instanceof android.widget.Button) && v.getPaddingLeft() < PUi.dp(a, 12)) {
+            int side = PUi.dp(a, 18);
+            v.setPadding(side, Math.max(v.getPaddingTop(), PUi.dp(a, 6)), side, Math.max(v.getPaddingBottom(), PUi.dp(a, 12)));
+        }
+        return v;
+    }
+
     // ---- The rows ----
 
     /** The rows of upstream's column in order, each with the heading it was under; the header and the loose lines between the cards are left out */
@@ -650,7 +659,7 @@ public final class SettingsPage {
             LinearLayout card = PUi.add(into, PUi.listCard(a), 6);
             for (Item it : items) {
                 card.addView(it.view);
-                for (View v : it.after) card.addView(v);
+                for (View v : it.after) card.addView(inset(a, v));
             }
             first = false;
         }

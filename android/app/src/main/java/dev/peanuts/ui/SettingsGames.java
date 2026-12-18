@@ -76,19 +76,22 @@ final class SettingsGames {
         if (games.isEmpty()) return;
         if (tab != ALL && count(games, tab) == 0 && !(tab == Library.GameItem.BUILD && count(games, Library.GameItem.BUILDING) > 0)) tab = ALL;
 
-        LinearLayout tabs = PUi.row(a);
-        tabs.setPadding(PUi.dp(a, 16), PUi.dp(a, 4), PUi.dp(a, 16), PUi.dp(a, 4));
-        tabButton(tabs, "All " + games.size(), ALL);
         int build = count(games, Library.GameItem.BUILD) + count(games, Library.GameItem.BUILDING);
-        if (build > 0) tabButton(tabs, "Build needed " + build, Library.GameItem.BUILD);
         int ready = count(games, Library.GameItem.READY);
-        if (ready > 0) tabButton(tabs, "Ready " + ready, Library.GameItem.READY);
         int none = count(games, Library.GameItem.NO_PROFILE);
-        if (none > 0) tabButton(tabs, a.getString(R.string.not_supported_yet) + " " + none, Library.GameItem.NO_PROFILE);
-        HorizontalScrollView sc = new HorizontalScrollView(a);
-        sc.setHorizontalScrollBarEnabled(false);
-        sc.addView(tabs);
-        list.addView(sc);
+        int kinds = (build > 0 ? 1 : 0) + (ready > 0 ? 1 : 0) + (none > 0 ? 1 : 0);
+        if (kinds > 1) {   // one state for every game: no tabs, the list says it
+            LinearLayout tabs = PUi.row(a);
+            tabs.setPadding(PUi.dp(a, 16), PUi.dp(a, 2), PUi.dp(a, 16), PUi.dp(a, 8));
+            tabButton(tabs, "All " + games.size(), ALL);
+            if (build > 0) tabButton(tabs, "Build needed " + build, Library.GameItem.BUILD);
+            if (ready > 0) tabButton(tabs, "Ready " + ready, Library.GameItem.READY);
+            if (none > 0) tabButton(tabs, a.getString(R.string.not_supported_yet) + " " + none, Library.GameItem.NO_PROFILE);
+            HorizontalScrollView sc = new HorizontalScrollView(a);
+            sc.setHorizontalScrollBarEnabled(false);
+            sc.addView(tabs);
+            list.addView(sc);
+        } else tab = ALL;
 
         List<Library.GameItem> rows = new ArrayList<>();
         for (Library.GameItem g : games)
@@ -98,27 +101,35 @@ final class SettingsGames {
 
     private static void tabButton(LinearLayout row, String words, int which) {
         Activity a = (Activity) row.getContext();
-        Button b = PUi.button(a, words, which == tab ? PUi.Kind.TONAL : PUi.Kind.QUIET, v -> {
+        boolean on = which == tab;
+        TextView t = PUi.text(a, words, 13, on ? R.color.bn_on_banana : R.color.bn_text_2, on ? 700 : 600);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(PUi.dp(a, 14), 0, PUi.dp(a, 14), 0);
+        t.setMinHeight(PUi.dp(a, 32));
+        t.setBackground(PUi.round(PUi.col(a, on ? R.color.bn_banana : R.color.bn_tint), PUi.dp(a, 999), 0, 0));
+        t.setClickable(true);
+        t.setFocusable(true);
+        t.setOnClickListener(v -> {
             if (tab == which) return;
             Haptics.play(v, Haptics.Word.CLICK);
             tab = which;
             fill();
         });
-        LinearLayout.LayoutParams lp = PUi.wrap();
-        if (row.getChildCount() > 0) lp.leftMargin = PUi.dp(a, 6);
-        row.addView(b, lp);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, PUi.dp(a, 32));
+        if (row.getChildCount() > 0) lp.leftMargin = PUi.dp(a, 8);
+        row.addView(t, lp);
     }
 
-    /** One game: its cover (or its first letter), its name and state, its button and ⋯ */
+    /** One game, light: a small soft tile (its cover or first letter), its name, a dot and its state, a compact button and a borderless ⋯ */
     private static View gameRow(Activity a, Library.GameItem g) {
         LinearLayout r = PUi.row(a);
         r.setGravity(Gravity.CENTER_VERTICAL);
-        r.setMinimumHeight(PUi.dp(a, 72));
-        r.setPadding(PUi.dp(a, 16), PUi.dp(a, 8), PUi.dp(a, 12), PUi.dp(a, 8));
+        r.setMinimumHeight(PUi.dp(a, 64));
+        r.setPadding(PUi.dp(a, 16), PUi.dp(a, 6), PUi.dp(a, 8), PUi.dp(a, 6));
 
-        int size = PUi.dp(a, 52);
+        int size = PUi.dp(a, 44);
         FrameLayout cover = new FrameLayout(a);
-        cover.setBackground(PUi.round(PUi.col(a, R.color.bn_banana), PUi.dp(a, 12), 0, 0));
+        cover.setBackground(PUi.round(PUi.col(a, R.color.bn_tint), PUi.dp(a, 12), 0, 0));
         cover.setClipToOutline(true);
         if (g.icon != null) {
             ImageView i = new ImageView(a);
@@ -126,7 +137,7 @@ final class SettingsGames {
             i.setScaleType(ImageView.ScaleType.CENTER_CROP);
             cover.addView(i, new FrameLayout.LayoutParams(size, size));
         } else {
-            TextView l = PUi.text(a, g.name.isEmpty() ? "?" : g.name.substring(0, 1).toUpperCase(java.util.Locale.ROOT), 22, R.color.bn_on_banana, 900);
+            TextView l = PUi.text(a, g.name.isEmpty() ? "?" : g.name.substring(0, 1).toUpperCase(java.util.Locale.ROOT), 18, R.color.bn_accent, 800);
             l.setGravity(Gravity.CENTER);
             cover.addView(l, new FrameLayout.LayoutParams(size, size));
         }
@@ -135,34 +146,52 @@ final class SettingsGames {
 
         LinearLayout words = new LinearLayout(a);
         words.setOrientation(LinearLayout.VERTICAL);
-        TextView name = PUi.text(a, g.name, 16, R.color.bn_text, 700);
+        TextView name = PUi.text(a, g.name, 15, R.color.bn_text, 700);
         name.setSingleLine(true);
         name.setEllipsize(TextUtils.TruncateAt.END);
         words.addView(name);
-        int stateColor = g.kind == Library.GameItem.READY ? R.color.bn_leaf : g.kind == Library.GameItem.NO_PROFILE ? R.color.bn_danger : R.color.bn_accent;
-        words.addView(PUi.text(a, g.state, 13, stateColor, 600));
+        LinearLayout state = PUi.row(a);
+        state.setGravity(Gravity.CENTER_VERTICAL);
+        int dotColor = g.kind == Library.GameItem.READY ? R.color.bn_leaf : g.kind == Library.GameItem.NO_PROFILE ? R.color.bn_danger : R.color.bn_banana;
+        View dot = new View(a);
+        dot.setBackground(PUi.round(PUi.col(a, dotColor), PUi.dp(a, 999), 0, 0));
+        int ds = PUi.dp(a, 7);
+        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(ds, ds);
+        dl.rightMargin = PUi.dp(a, 6);
+        state.addView(dot, dl);
+        state.addView(PUi.text(a, g.state, 12, R.color.bn_text_2, 600));
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        sl.topMargin = PUi.dp(a, 2);
+        words.addView(state, sl);
         LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         wl.leftMargin = PUi.dp(a, 14);
+        wl.rightMargin = PUi.dp(a, 8);
         r.addView(words, wl);
 
         if (g.kind == Library.GameItem.READY || g.kind == Library.GameItem.BUILD || g.kind == Library.GameItem.BUILDING) {
             String w = g.kind == Library.GameItem.READY ? "Play" : g.kind == Library.GameItem.BUILDING ? "Progress" : "Build native";
             Button main = PUi.button(a, w, g.kind == Library.GameItem.BUILD ? PUi.Kind.PRIMARY : PUi.Kind.TONAL,
                     v -> { Haptics.play(v, Haptics.Word.CLICK); Library.primary(a, g.id); });
+            main.setTextSize(14);
+            main.setMinHeight(PUi.dp(a, 36));
+            main.setMinimumHeight(PUi.dp(a, 36));
+            main.setPadding(PUi.dp(a, 16), 0, PUi.dp(a, 16), 0);
             main.setContentDescription(w + ", " + g.name);
-            r.addView(main, PUi.wrap());
+            r.addView(main, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, PUi.dp(a, 36)));
         }
-        Button more = PUi.button(a, "⋯", PUi.Kind.QUIET, v -> { Haptics.play(v, Haptics.Word.TICK); Library.more(a, g.id); });
-        more.setContentDescription("More for " + g.name + ": manage or remove");
-        LinearLayout.LayoutParams ml = PUi.wrap();
+        ImageView more = PUi.more(a, "More for " + g.name + ": manage or remove", v -> { Haptics.play(v, Haptics.Word.TICK); Library.more(a, g.id); });
+        LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(PUi.dp(a, 40), PUi.dp(a, 40));
         ml.leftMargin = PUi.dp(a, 4);
         r.addView(more, ml);
 
-        View line = new View(a);
-        line.setBackgroundColor(PUi.col(a, R.color.bn_card_stroke));
         LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.addView(line, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Math.max(1, PUi.dp(a, 1))));
+        View line = new View(a);   // a hairline under the text, not under the tile: the list reads as one card
+        line.setBackgroundColor(PUi.col(a, R.color.bn_card_stroke));
+        LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Math.max(1, PUi.dp(a, 0.75f)));
+        ll.leftMargin = PUi.dp(a, 74);
+        ll.rightMargin = PUi.dp(a, 16);
+        box.addView(line, ll);
         box.addView(r);
         return box;
     }

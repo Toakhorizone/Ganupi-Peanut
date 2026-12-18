@@ -266,7 +266,7 @@ class Winter(unittest.TestCase):
         java = THEMES_JAVA.read_text(encoding='utf-8')
         self.assertNotIn('WINTER', re.search(r'String\[\] ALL = \{([^}]*)\}', java).group(1))
         self.assertIn('static final String[] LIMITED = {WINTER};', java)
-        self.assertIn('if (WINTER.equals(k) && !unlocked(c, k)) k = CLASSIC;', java)
+        self.assertIn('if (k != null) for (String a : ALL) if (a.equals(k)) return a;', java)   # GANUPI: Light and Dark only; Winter is never shown
         page = (self.UI / 'ThemePage.java').read_text(encoding='utf-8')
         self.assertIn('for (String k : Themes.shown(this))', page)
         self.assertNotIn('Themes.ALL', page)
@@ -359,7 +359,7 @@ class StartFrame(unittest.TestCase):
 
     def test_every_frame_is_the_covers_shape_with_glass_on_and_off(self):
         themes = self.themes()
-        self.assertGreaterEqual(len(themes), 13)
+        self.assertGreaterEqual(len(themes), 2)   # GANUPI: Light and Dark
         start = self.src('StartView.java')
         # the frame's corner at its bounds is the cover's corner, in the chosen look (Glass or not), plus the gap between them; Classic's frame takes it too
         self.assertIn('float corner = ' + self.COVER + 'PUi.dp(c, 16)) + gap;', start)

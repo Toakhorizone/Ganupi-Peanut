@@ -26,14 +26,13 @@ public final class Themes {
             MONO = "mono", FROST = "frost", IRIDESCENT = "iridescent", GLASS = "glass", GAMEART = "gameart", CUSTOM = "custom", WINTER = "winter",
             SLATE = "slate", CHALK = "chalk";
     /** In the order the Theme page shows them */
-    public static final String[] ALL = {CLASSIC, SLATE, CHALK, BLACK, AURORA, CONTOURS, HORIZON, PAPER, MONO, FROST, IRIDESCENT, GLASS, GAMEART, CUSTOM};
+    public static final String[] ALL = {CHALK, SLATE};   // GANUPI: two themes, Light (Chalk) and Dark (Slate); the others' styles stay for upstream merges
     /** Limited themes: on the Theme page (first) only once a file unlocked them (ThemeUnlock, Winter) */
     static final String[] LIMITED = {WINTER};
 
     /** The themes the Theme page shows: the unlocked limited ones first, then ALL */
     static java.util.List<String> shown(Context c) {
         java.util.List<String> out = new java.util.ArrayList<>();
-        for (String k : LIMITED) if (unlocked(c, k)) out.add(k);
         out.addAll(java.util.Arrays.asList(ALL));
         return out;
     }
@@ -49,12 +48,11 @@ public final class Themes {
     /** The application, from ThemeStart: Game art hears of a focused cover where no context is at hand (BottomScreen.focus) */
     static volatile Context app;
 
-    /** The chosen theme's key (one of {@link #ALL}; an unknown one reads as Classic) */
+    /** The chosen theme's key (one of {@link #ALL}; an unknown one reads as Light or Dark, as Android's dark mode is) */
     public static String current(Context c) {
         String k = key;
         if (k == null) {
             k = known(PeanutsPrefs.theme(c));
-            if (WINTER.equals(k) && !unlocked(c, k)) k = CLASSIC;   // a limited theme's key without its unlock (a restored setting): Classic
             key = k;
         }
         return k;
@@ -70,6 +68,7 @@ public final class Themes {
         Motion.refreshSoon();
         Context app = c.getApplicationContext();
         apply(app, app.getTheme(), false);
+        if (c instanceof Activity) splash((Activity) c);   // GANUPI: the next start's splash in the new theme
         if (ThemeParts.partsStyle(app, k) == null) {   // a style put on a theme cannot be taken off: the application's gets the built widgets back after a theme with parts
             int built = id(app, "PeanutsParts.Built", "style");
             if (built != 0) app.getTheme().applyStyle(built, true);
@@ -91,8 +90,8 @@ public final class Themes {
             case GAMEART: return "Game art";
             case CUSTOM: return "Custom";
             case WINTER: return "Winter";
-            case SLATE: return "Slate";
-            case CHALK: return "Chalk";
+            case SLATE: return "Dark";
+            case CHALK: return "Light";
             default: return "Classic";
         }
     }
@@ -112,18 +111,19 @@ public final class Themes {
             case GAMEART: return "The game you are on fills both screens, softly blurred.";
             case CUSTOM: return "Your own picture or colour, with your accent.";
             case WINTER: return "Limited edition, winter 2026. Snow falls softly over both screens.";
-            case SLATE: return "A console home at night: cool dark grey with cyan. Made for the Console view.";
-            case CHALK: return "A console home by day: light grey, white cards and teal. Made for the Console view.";
+            case SLATE: return "Dark grey with cyan, easy on the eyes at night.";
+            case CHALK: return "Light grey, white cards and teal.";
             default: return "Peanuts drifting across both screens. Follows Android’s dark mode.";
         }
     }
 
     static String known(String k) {
-        if (k != null) {
-            for (String a : ALL) if (a.equals(k)) return a;
-            for (String a : LIMITED) if (a.equals(k)) return a;
-        }
-        return CLASSIC;
+        if (k != null) for (String a : ALL) if (a.equals(k)) return a;
+        return systemDark() ? SLATE : CHALK;   // GANUPI: no theme chosen yet, or one no longer offered: Light or Dark as Android's dark mode is
+    }
+
+    private static boolean systemDark() {
+        return (Resources.getSystem().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
     }
 
     /** Whether a theme has a background glass can bend (Theme page › Glass): every one but Classic (its peanuts are drawn apart) and Black */
@@ -135,6 +135,8 @@ public final class Themes {
     /** The theme's PeanutsColors style name (its name on screen, but for the two whose name has a space and the one named for its look) */
     static String style(String k) {
         switch (known(k)) {
+            case SLATE: return "Slate";
+            case CHALK: return "Chalk";
             case GAMEART: return "GameArt";
             case FROST: return "Frost";
             case GLASS: return "Glass";
@@ -234,7 +236,7 @@ public final class Themes {
             @Override public void onActivityPreCreated(Activity a, Bundle saved) { apply(a, a.getTheme(), banana != 0 && themeOf(a) == banana); }
             @Override public void onActivityCreated(Activity a, Bundle saved) {}
             @Override public void onActivityStarted(Activity a) {}
-            @Override public void onActivityResumed(Activity a) { resumed = new java.lang.ref.WeakReference<>(banana != 0 && themeOf(a) == banana ? a : null); }
+            @Override public void onActivityResumed(Activity a) { resumed = new java.lang.ref.WeakReference<>(banana != 0 && themeOf(a) == banana ? a : null); if (banana != 0 && themeOf(a) == banana) splash(a); }
             @Override public void onActivityPaused(Activity a) { if (resumed.get() == a) resumed = new java.lang.ref.WeakReference<>(null); Toasts.paused(a); }
             @Override public void onActivityStopped(Activity a) {}
             @Override public void onActivitySaveInstanceState(Activity a, Bundle out) {}
@@ -248,6 +250,14 @@ public final class Themes {
             ActivityInfo i = a.getPackageManager().getActivityInfo(a.getComponentName(), 0);
             return i.getThemeResource();
         } catch (PackageManager.NameNotFoundException | RuntimeException e) { return 0; }
+    }
+
+    /** GANUPI: the splash of the app's next start in the theme's colours (Ganupi.Splash.Light or .Dark; Android 13 and up keep it per app) */
+    static void splash(Activity a) {
+        if (android.os.Build.VERSION.SDK_INT < 33) return;
+        int s = id(a, light(a, current(a)) ? "Ganupi.Splash.Light" : "Ganupi.Splash.Dark", "style");
+        if (s == 0) return;
+        try { a.getSplashScreen().setSplashScreenTheme(s); } catch (RuntimeException e) { android.util.Log.w("Themes", "splash theme: " + e); }
     }
 
     static int id(Context c, String name, String type) {

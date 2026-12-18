@@ -37,7 +37,7 @@ final class HomeViews {
     static boolean shelf(int view) { return view == ROW || view == CAROUSEL || view == CONSOLE; }
 
     /** A phone held upright: Find, Sort, View and Build all sit in the dock at the bottom. A tablet, or a phone on its side, keeps them in the header */
-    static boolean dock(int widthDp, int heightDp, int smallestWidthDp) { return smallestWidthDp < 600 && heightDp > widthDp; }
+    static boolean dock(int widthDp, int heightDp, int smallestWidthDp) { return false; }   // GANUPI: upright too, the buttons stay in the bar at the top right, as on its side
 
     /**
      * Which of the library's buttons show, in their order (Find, Sort, View, Build all), in the bar or the dock that holds them: none there without games

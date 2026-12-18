@@ -42,7 +42,7 @@ import dev.nxnative.android.R;
 final class AboutPage {
     private AboutPage() {}
 
-    static final String[] TABS = {"Overview", "Games", "Credits", "Licenses"};
+    static final String[] TABS = {"Overview", "Credits", "Licenses"};   // GANUPI: the games are on Overview, under Check for updates
     private static int tab, filter;
 
     /** The About section's page below its top: the tabs and the one picked. update and faq press the App and Help rows' own actions */
@@ -66,13 +66,11 @@ final class AboutPage {
         body.removeAllViews();
         field = null;
         switch (tab) {
-            case 1: games(a, body, wide); break;
-            case 2: credits(a, body, wide); break;
-            case 3: licenses(a, body, wide); break;
+            case 1: credits(a, body, wide); break;
+            case 2: licenses(a, body, wide); break;
             default: overview(a, body, wide, buildTag, update, faq);
         }
-        View first = tab == 1 && body.getChildCount() > 1 ? SettingsPage.firstClickable(body.getChildAt(1)) : null;   // Games: the first chip, not the search field (Y goes there)
-        if (first == null) first = SettingsPage.firstClickable(body);   // a controller: right from the sidebar, or down from the tabs, lands here (Overview: Check for updates)
+        View first = SettingsPage.firstClickable(body);   // a controller: right from the sidebar, or down from the tabs, lands here (Overview: Check for updates)
         if (first == null) return;
         first.setFocusedByDefault(true);
         if (first.getId() == View.NO_ID) first.setId(View.generateViewId());
@@ -109,6 +107,11 @@ final class AboutPage {
         buttons.addView(PUi.button(a, "Check for updates", PUi.Kind.PRIMARY, v -> update.run()));
         PUi.add(info, buttons, 14);
         body.addView(info, PUi.fill());
+        PUi.add(body, PUi.section(a, "Games"), 22);   // GANUPI: the list of games, under Check for updates
+        LinearLayout games = new LinearLayout(a);
+        games.setOrientation(LinearLayout.VERTICAL);
+        games(a, games, wide);
+        PUi.add(body, games, 8, PUi.fill());
     }
 
     /** Peanuts cracked: the peanut, open, in a round tile; the count under it, kept up to date while it shows */
@@ -150,7 +153,7 @@ final class AboutPage {
     private static Runnable typed, explaining;
 
     /** Home's Find matched none of the player's games: About opens on Games with its words (Library.noHit, then Settings › About) */
-    static void search(String q) { tab = 1; filter = 0; query = q == null ? "" : q.trim(); }
+    static void search(String q) { tab = 0; filter = 0; query = q == null ? "" : q.trim(); }
 
     /** How many games of the catalog the search finds for these words (Home's Find, when none of the player's games has them) */
     static int matches(Context c, String q) {
