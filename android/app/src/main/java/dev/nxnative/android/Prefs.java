@@ -110,7 +110,6 @@ final class Prefs {
     static boolean stretch(Context c, String titleId) { return of(c).getBoolean(gameKey("stretch", titleId), false); }
     static void stretch(Context c, String titleId, boolean on) { of(c).edit().putBoolean(gameKey("stretch", titleId), on).commit(); }
     /** GANUPI: Game settings › Display › Zoom to fill (per game): the picture fills the screen with nothing stretched, its overflow cut off (DM_VK_ZOOM=1) */
-    static final String ZOOM_NAME = "Zoom to fill (no stretching; the edges are cut off)";
     static boolean zoom(Context c, String titleId) { return of(c).getBoolean(gameKey("zoom", titleId), false); }
     static void zoom(Context c, String titleId, boolean on) { of(c).edit().putBoolean(gameKey("zoom", titleId), on).commit(); }
     /** The in-game panel's Picture size (per game): the picture's share of its fitted or stretched size, PictureFit.SIZE_MIN..100 % (DM_VK_PICTURE_SIZE; 100, the default, is not passed) */
