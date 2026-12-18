@@ -533,14 +533,12 @@ public final class Library {
         if (p != null) p.post(() -> p.scrollTo(0, 0));
     }
 
-    /** GANUPI: Home's button to the Library page, with how many games there are and how many build */
-    private void libraryButton(LinearLayout row, int all, int building) {
-        String words = "Library · " + all + (all == 1 ? " game" : " games") + (building > 0 ? " · building " + building : "");
-        Button b = PUi.button(a, words, PUi.Kind.TONAL, v -> { Haptics.play(v, Haptics.Word.CLICK); showLibrary(true); });
-        b.setOnKeyListener(shoulders);
-        focusRing(b, Color.TRANSPARENT);
-        track(b, "library", null);
-        row.addView(b, PUi.wrap());
+    /** GANUPI: Settings › Library › All games: Home in the Library page's place */
+    public static void openPage(Activity a) {
+        libraryPage = true;
+        dev.nxnative.android.GamePagePort.showHome(a);
+        Library l = current;
+        if (l != null && l.a == a) l.showLibrary(true);
     }
 
     /** GANUPI: the Library page's top: Home, its title, and its round buttons (ConsoleHome.dock) */
@@ -1528,8 +1526,7 @@ public final class Library {
         boolean any = !rows.isEmpty();
         tools(rows, any);
         LinearLayout chipRow = PUi.row(a);
-        if (libraryPage) PUi.add(box, libraryBar(), 0);   // GANUPI: the Library page's top
-        else libraryButton(chipRow, all, building);   // GANUPI: Home: the way to the Library page instead of the filters
+        if (libraryPage) PUi.add(box, libraryBar(), 0);   // GANUPI: the Library page's top (Home is only for picking a game: the way here is Settings › Library › All games)
         if (libraryPage) {
         if (chipsOn[ALL]) chip(chipRow, "All " + all, ALL);
         if (building > 0) {
@@ -1597,7 +1594,7 @@ public final class Library {
                     : "No games found in your " + dirs.size() + " game folders. Put NSP, NSZ, XCI, XCZ, .nup files or dump folders in one of them") + ", then Rescan (Settings › Library)."), 8);
         }
         if (note == null && !scanning && !libraryPage && rd.isEmpty() && !rows.isEmpty() && find.isEmpty())   // GANUPI: Home with no game ready yet
-            note = PUi.add(box, PUi.small(a, "No game is ready to play yet. Open the Library to build one."), 8);
+            note = PUi.add(box, PUi.small(a, "No game is ready to play yet. Add and build your games in Settings › Library › All games."), 8);
         if (note != null && !hadNote) Motion.fadeIn(note);
         hadNote = note != null;
         if (last != null && docked() && !HomeViews.shelf(view) && filter != BUILDING) PUi.add(box, continueCard(last), 6);   // a phone upright: a card over the games

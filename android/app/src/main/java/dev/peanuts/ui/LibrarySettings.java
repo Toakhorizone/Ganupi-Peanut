@@ -50,6 +50,8 @@ public final class LibrarySettings {
         PUi.add(content, PUi.section(a, "Library"), 16);
         LinearLayout card = PUi.add(content, PUi.listCard(a), 8);
         // a row that opens a picker or another screen ticks; Rescan, which acts at once, clicks (Haptics)
+        card.addView(new PUi.Setting(a, "🎮", "All games", Haptics.on(Haptics.Word.TICK, v -> Library.openPage(a)))   // GANUPI: the Library page: every game, to add, scan, build and remove
+                .value("Add, scan, build and remove your games").chevron(a).view);
         LibraryFolders.rows(a, card);   // each folder a row, then Add folder (issue #546)
         keysRow = new PUi.Setting(a, "🔑", "Keys", Haptics.on(Haptics.Word.TICK, v -> pickKeys(a))).chevron(a);
         card.addView(keysRow.view);

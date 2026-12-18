@@ -73,7 +73,7 @@ class Library(unittest.TestCase):
 
     def test_buttons_and_dock(self):
         tools = method(self.src, 'private void tools(List<Row> rows, boolean any) {')
-        self.assertIn('canBuildAll = any && offersBuildAll(rows)', tools)
+        self.assertIn('canBuildAll = libraryPage && any && offersBuildAll(rows)', tools)
         self.assertIn('headerTools.show(a, find, view, HomeViews.tools(any && !docked, several, !find.isEmpty(), canBuildAll));', tools,
                       "no library buttons in the bar without games, nor on a phone upright (the dock's then)")
         self.assertIn('dockTools.show(a, find, view, HomeViews.tools(true, several, !find.isEmpty(), canBuildAll));', tools)
@@ -186,7 +186,7 @@ class Library(unittest.TestCase):
         views = (UI / 'HomeViews.java').read_text(encoding='utf-8')
         for name in ('view_row', 'view_carousel', 'view_covers', 'stop'):
             self.assertIn(f'"{name}":', icons)
-        self.assertIn('{"library", "view_row", "list", "view_carousel", "view_covers"}', views)
+        self.assertIn('{"library", "view_row", "list", "view_carousel", "view_covers", "console"}', views)
 
 
 if __name__ == '__main__':
