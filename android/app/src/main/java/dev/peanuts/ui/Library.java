@@ -207,6 +207,8 @@ public final class Library {
     private LinearLayout stage;          // Row and Carousel: the strip and its facts, between the tabs and the key bar (stageBox)
     private boolean stageLocked;         // the stage holds the page at its top (stageBox; let go when even the least cover does not fit, fit)
     private LinearLayout keyBar;         // Row and Carousel on a wide screen with a controller: what A and Y do, at the bottom as on a console's home
+    /** GANUPI: Home shows only the games ready to play; the Library page (true) shows every game, with Add game, Rescan, Build and Remove */
+    private static boolean libraryPage;   // static: a game's page and back (a new Library) stay on the Library page
     private LinearLayout consoleDock;    // Console (HomeViews.CONSOLE): the round buttons under the strip (ConsoleHome), null in the other views
     // ---- What a rebuild keeps (the grid is torn down and built again by every render that changes something) ----
     private String shown;   // the signature of what the box shows now (see render); null: build it again whatever it would be
@@ -510,6 +512,68 @@ public final class Library {
     /** Returning from a game page: let the next Home render find the cover by title ID. */
     public static void restoreCover(Activity a, String id) {
         if (current != null && current.a == a) current.restoreKey = "cover:" + id;
+    }
+
+    /** GANUPI: Back on the Library page goes to Home; false elsewhere */
+    public static boolean onBack(Activity a) {
+        Library l = current;
+        if (l == null || l.a != a || !l.libraryPage || l.box == null || !l.box.isAttachedToWindow()) return false;
+        l.showLibrary(false);
+        return true;
+    }
+
+    /** GANUPI: the Library page (on) or Home, from the top */
+    private void showLibrary(boolean on) {
+        libraryPage = on;
+        filter = ALL;
+        restoreKey = null;
+        animateNext = true;
+        render();
+        android.widget.ScrollView p = page();
+        if (p != null) p.post(() -> p.scrollTo(0, 0));
+    }
+
+    /** GANUPI: Home's button to the Library page, with how many games there are and how many build */
+    private void libraryButton(LinearLayout row, int all, int building) {
+        String words = "Library · " + all + (all == 1 ? " game" : " games") + (building > 0 ? " · building " + building : "");
+        Button b = PUi.button(a, words, PUi.Kind.TONAL, v -> { Haptics.play(v, Haptics.Word.CLICK); showLibrary(true); });
+        b.setOnKeyListener(shoulders);
+        focusRing(b, Color.TRANSPARENT);
+        track(b, "library", null);
+        row.addView(b, PUi.wrap());
+    }
+
+    /** GANUPI: the Library page's top: Home, its title, and its round buttons (ConsoleHome.dock) */
+    private View libraryBar() {
+        LinearLayout col = new LinearLayout(a);
+        col.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout line = PUi.row(a);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        Button home = PUi.button(a, "‹ Home", PUi.Kind.QUIET, v -> { Haptics.play(v, Haptics.Word.CLICK); showLibrary(false); });
+        home.setOnKeyListener(shoulders);
+        focusRing(home, Color.TRANSPARENT);
+        track(home, "library_home", null);
+        line.addView(home, PUi.wrap());
+        TextView title = PUi.text(a, "Library", 24, R.color.bn_text, 800);
+        LinearLayout.LayoutParams tl = PUi.wrap();
+        tl.leftMargin = PUi.dp(a, 12);
+        tl.gravity = Gravity.CENTER_VERTICAL;
+        line.addView(title, tl);
+        col.addView(line, PUi.fill());
+        TextView hint = PUi.small(a, "Every game in your folders. Tap a game to build it, play it or remove it.");
+        LinearLayout.LayoutParams hl = PUi.fill();
+        hl.topMargin = PUi.dp(a, 4);
+        col.addView(hint, hl);
+        HorizontalScrollView sc = new HorizontalScrollView(a);
+        sc.setHorizontalScrollBarEnabled(false);
+        sc.setClipToPadding(false);
+        sc.setClipChildren(false);
+        sc.addView(ConsoleHome.dock(a), new ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams sl = PUi.fill();
+        sl.topMargin = PUi.dp(a, 8);
+        sl.bottomMargin = PUi.dp(a, 10);
+        col.addView(sc, sl);
+        return col;
     }
 
     /** Settings › Library › Rescan, a folder change: the folders are read again */
@@ -1410,12 +1474,13 @@ public final class Library {
         Comparator<Row> order = LibrarySort.order(sort, Row::name, Row::used, this::added, this::playMs);
         List<Row> allRows = LibrarySort.all(bl, rd, bd, np, order, PeanutsPrefs.librarySortGrouped(a));   // sorts rd, bd and np too
         List<Row> show = new ArrayList<>();   // the cover grid: one grid, the filters are the sections (the Building filter shows the full cards instead)
+        if (!libraryPage) filter = ALL;   // GANUPI: Home has no filters: it shows the games ready to play (default below)
         switch (filter) {
             case BUILDING: break;
             case READY: show.addAll(rd); break;
             case BUILD: show.addAll(bd); break;
             case NO_PROFILE: show.addAll(np); break;
-            default: show.addAll(allRows);
+            default: show.addAll(libraryPage ? allRows : rd);   // GANUPI: Home: only the games ready to play
         }
         int hidden = hiddenGameCount();
         view = HomeViews.of(PeanutsPrefs.homeView(a));
@@ -1429,7 +1494,7 @@ public final class Library {
         if (!rows.isEmpty() && filter != BUILDING) BottomScreen.only(gridPos.keySet());
 
         // nothing visible changed: the views stay, with their focus, their scroll position and whatever is animating
-        String sig = signature(show, pc, b, buildCard, building, all, ready, toBuild, noProfile, hidden, cols) + queueSignature();
+        String sig = signature(show, pc, b, buildCard, building, all, ready, toBuild, noProfile, hidden, cols) + queueSignature() + (libraryPage ? "|library" : "|home");   // GANUPI: Home and the Library page differ
         boolean user = animateNext;
         animateNext = false;
         if (sig != null && sig.equals(shown) && box.getChildCount() > 0) {
@@ -1463,6 +1528,9 @@ public final class Library {
         boolean any = !rows.isEmpty();
         tools(rows, any);
         LinearLayout chipRow = PUi.row(a);
+        if (libraryPage) PUi.add(box, libraryBar(), 0);   // GANUPI: the Library page's top
+        else libraryButton(chipRow, all, building);   // GANUPI: Home: the way to the Library page instead of the filters
+        if (libraryPage) {
         if (chipsOn[ALL]) chip(chipRow, "All " + all, ALL);
         if (building > 0) {
             SpannableString s = new SpannableString("Building " + building);
@@ -1485,6 +1553,7 @@ public final class Library {
             if (chipRow.getChildCount() > 0) hlp.leftMargin = PUi.dp(a, 8);
             chipRow.addView(hideB, hlp);
         }
+        }   // GANUPI: end of the Library page's chips
         if (chipRow.getChildCount() == 0) { HomeDock dk = HomeDock.of(frame()); if (dk != null) dk.pinTabs(null, null); }
         Row last = filter == ALL && find.isEmpty() ? lastPlayed(rows) : null;   // Continue: the game played last
         View goOn = last != null && !docked() ? continuePill(last) : null;
@@ -1514,7 +1583,7 @@ public final class Library {
                 PUi.add(box, accessNeeded ? underAccess(line, PUi.dp(a, 4)) : line, 0, clp);
             }
             HomeDock dk = HomeDock.of(frame());
-            if (dk != null && dk.getVisibility() == View.VISIBLE) dk.pinTabs(chips, pinnedTabs(all, building, ready, toBuild, noProfile, chipsOn));   // a phone upright: the tabs stay at the top
+            if (dk != null && dk.getVisibility() == View.VISIBLE) dk.pinTabs(libraryPage ? chips : null, libraryPage ? pinnedTabs(all, building, ready, toBuild, noProfile, chipsOn) : null);   // GANUPI: Home has no tabs to pin   // a phone upright: the tabs stay at the top
             View on = keyed.get("chip:" + filter);
             if (on != null) chips.post(() -> { if (on.getRight() > chips.getWidth() + chips.getScrollX() || on.getLeft() < chips.getScrollX()) chips.smoothScrollTo(Math.max(0, on.getLeft() - PUi.dp(a, 16)), 0); });   // large type: the chosen tab stays in sight
         }
@@ -1527,6 +1596,8 @@ public final class Library {
             note = PUi.add(box, PUi.small(a, (dirs.size() == 1 ? "No games found in " + dirs.get(0) + ". Put NSP, NSZ, XCI, XCZ, .nup files or dump folders there"
                     : "No games found in your " + dirs.size() + " game folders. Put NSP, NSZ, XCI, XCZ, .nup files or dump folders in one of them") + ", then Rescan (Settings › Library)."), 8);
         }
+        if (note == null && !scanning && !libraryPage && rd.isEmpty() && !rows.isEmpty() && find.isEmpty())   // GANUPI: Home with no game ready yet
+            note = PUi.add(box, PUi.small(a, "No game is ready to play yet. Open the Library to build one."), 8);
         if (note != null && !hadNote) Motion.fadeIn(note);
         hadNote = note != null;
         if (last != null && docked() && !HomeViews.shelf(view) && filter != BUILDING) PUi.add(box, continueCard(last), 6);   // a phone upright: a card over the games
@@ -2713,12 +2784,7 @@ public final class Library {
             PUi.add(stage, facts, 12);
             factsKeys = facts;
         }
-        if (view == HomeViews.CONSOLE) {   // Console: the round buttons for the app's pages under the strip (ConsoleHome)
-            consoleDock = ConsoleHome.dock(a);
-            LinearLayout.LayoutParams dl = PUi.fill();
-            dl.topMargin = PUi.dp(a, 6);
-            box.addView(consoleDock, dl);
-        }
+        // GANUPI: Console's round buttons moved to the Library page (libraryBar)
         if (!docked() && Pads.connected(a)) {   // a wide screen with a controller: what the keys do, at the bottom, as a console's home says it
             keyBar = new LinearLayout(a);
             keyBar.setOrientation(LinearLayout.HORIZONTAL);
@@ -3021,7 +3087,7 @@ public final class Library {
 
     /** The header bar's buttons, or the dock's: what they say, and whether they show (a library with games; on a phone upright the dock, else the bar) */
     private void tools(List<Row> rows, boolean any) {
-        boolean docked = docked(), several = rows.size() > 1, canBuildAll = any && offersBuildAll(rows);
+        boolean docked = docked(), several = rows.size() > 1, canBuildAll = libraryPage && any && offersBuildAll(rows);   // GANUPI: Build all on the Library page only
         if (headerTools != null) headerTools.show(a, find, view, HomeViews.tools(any && !docked, several, !find.isEmpty(), canBuildAll));
         FrameLayout f = frame();
         HomeDock d = docked && any && f != null ? HomeDock.in(f) : HomeDock.of(f);

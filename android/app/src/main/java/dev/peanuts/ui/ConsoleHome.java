@@ -24,7 +24,7 @@ import java.util.Locale;
 
 /**
  * Home's Console view (HomeViews.CONSOLE), the parts around Row's strip that Library.shelf adds: a status line over it (the time, the date and the
- * battery, as a console's home shows them) and a dock of round buttons under it for the app's own pages (GPU driver, Builds, Themes, Settings).
+ * battery, as a console's home shows them). GANUPI: its dock of round buttons (Add game, Add folder, Rescan, GPU driver, Builds, Themes, Settings) is the Library page's (Library.libraryBar).
  * Every colour is the theme's (R.color.bn_*), so each theme dresses it, Slate and Chalk being made for it. The buttons are focus stops: a controller
  * goes down from the strip into the dock and along it with left and right.
  */
@@ -113,13 +113,16 @@ final class ConsoleHome {
 
     // ---- The dock ----
 
-    /** The round buttons in a row in the middle: GPU driver, Builds, Themes, Settings */
+    /** GANUPI: the Library page's round buttons in a row in the middle (Library.libraryBar): Add game, Add folder, Rescan, GPU driver, Builds, Themes, Settings */
     static LinearLayout dock(Activity a) {
         LinearLayout row = PUi.row(a);
         row.setGravity(Gravity.CENTER);
         row.setClipChildren(false);
         row.setClipToPadding(false);
         row.setPadding(0, PUi.dp(a, 6), 0, PUi.dp(a, 2));
+        button(row, "add", "Add game", () -> { if (a instanceof dev.nxnative.android.MainActivity) ((dev.nxnative.android.MainActivity) a).addGame(); });
+        button(row, "folder", "Add folder", () -> LibraryFolders.addSheet(a));
+        button(row, "search", "Rescan", () -> Library.rescan(a));
         button(row, "driver", "GPU driver", () -> DriverActivity.open(a));
         button(row, "build", "Builds", () -> BuildsPage.open(a, null));
         button(row, "prism", "Themes", () -> ThemePage.open(a));
