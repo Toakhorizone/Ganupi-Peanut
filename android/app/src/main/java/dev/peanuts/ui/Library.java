@@ -2970,7 +2970,8 @@ public final class Library {
             if (k.ownBuild) factsBuild = sw;
         }
         dev.peanuts.launch.PlayLedger.Entry e = playTimes.get(k.r.id().toUpperCase(Locale.ROOT));
-        if (!k.building && st == READY && k.r.game != null) {
+        boolean homeTimes = false;   // GANUPI: Home says only Play and Game page; when and how long it was played is on the game page
+        if (homeTimes && !k.building && st == READY && k.r.game != null) {
             long last = e != null && e.last > 0 ? e.last : k.r.used();
             TextView when = PUi.text(a, HomeViews.played(last, System.currentTimeMillis()), 15, R.color.bn_text_2, 400);
             when.setSingleLine(true);
@@ -2984,7 +2985,7 @@ public final class Library {
         facts.addView(line, lineLp);
         if (dual) return;   // the bottom screen's card has the rest
 
-        if (e != null && e.ms > 0) {   // the play time, the numbers bold: its own line upright, on the state's line on a wide screen (room is in height there)
+        if (homeTimes && e != null && e.ms > 0) {   // the play time, the numbers bold: its own line upright, on the state's line on a wide screen (room is in height there)
             TextView pt = playText(e);
             if (upright) {
                 pt.setGravity(along);
@@ -3024,7 +3025,7 @@ public final class Library {
         LinearLayout keys = factsKeys != null && factsKeys != facts ? factsKeys : line;
         LinearLayout row = keys;
         row.setGravity(Gravity.CENTER_VERTICAL | along);
-        if (row == line) {
+        if (row == line && line.getChildCount() > 0) {
             View gap = new View(a);
             row.addView(gap, new LinearLayout.LayoutParams(PUi.dp(a, 18), 1));
         }
