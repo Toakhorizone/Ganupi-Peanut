@@ -263,7 +263,7 @@ public final class GamePage {
         }
         View unsigned = unsignedChip(a, f);
         if (unsigned != null) PUi.add(col, unsigned, 6, PUi.wrap());
-        CharSequence played = dev.peanuts.launch.PlayTime.line(a, f.titleId);
+        CharSequence played = dev.peanuts.launch.PlayTime.labelled(a, f.titleId);   // GANUPI: in words
         if (played != null) PUi.add(col, PUi.small(a, played), 6);
         head.addView(col, PUi.weight());
         PUi.add(p, head, 8);
@@ -377,10 +377,10 @@ public final class GamePage {
         }
         View unsigned = unsignedChip(a, f);
         if (unsigned != null) PUi.add(side, unsigned, 6, PUi.wrap());
-        CharSequence played = dev.peanuts.launch.PlayTime.line(a, f.titleId);
+        CharSequence played = dev.peanuts.launch.PlayTime.labelled(a, f.titleId);   // GANUPI: in words, a line each
         if (played != null) {
             TextView pt = PUi.small(a, played);
-            pt.setMaxLines(2);
+            pt.setMaxLines(3);
             PUi.add(side, pt, 6);
         }
         View whatsNew = newsLine(a, f);
@@ -482,12 +482,12 @@ public final class GamePage {
         File kept = new File(dev.peanuts.PeanutsPrefs.iconsDir(a), f.titleId.toUpperCase(java.util.Locale.ROOT) + ".png");
         new Thread(() -> {
             Bitmap b = kept.isFile() ? BitmapFactory.decodeFile(kept.getPath()) : null;
-            if (b != null) a.runOnUiThread(() -> { if (cover.getDrawable() == null) cover.setImageBitmap(b); });
+            if (b != null) a.runOnUiThread(() -> { if (cover.getDrawable() == null) cover.setImageBitmap(b); cover.post(() -> CoverBackdrop.under(cover, b)); });   // GANUPI: and behind the page, as on Home
         }, "peanuts-game-cover").start();
         if (f.meta == null) return;
         boolean chosen = GamePictures.ownCover(a, f.titleId);   // the player's cover (Game options › Pictures) wins over the game's own, whichever is read first
         f.meta.accept((icon, v, p) -> a.runOnUiThread(() -> {
-            if (icon != null && !chosen && cover.getDrawable() == null) cover.setImageBitmap(icon);
+            if (icon != null && !chosen && cover.getDrawable() == null) { cover.setImageBitmap(icon); cover.post(() -> CoverBackdrop.under(cover, icon)); }
             boolean any = false;
             if (v != null && !v.isEmpty()) { version.setText(v); version.setVisibility(View.VISIBLE); any = true; }
             if (p != null && !p.isEmpty()) { publisher.setText(p); publisher.setVisibility(View.VISIBLE); any = true; }
