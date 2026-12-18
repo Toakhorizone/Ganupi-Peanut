@@ -46,6 +46,9 @@ public final class SettingsSections {
         @Override public String toString() { return section.key + "/" + group; }
     }
 
+    /** GANUPI: sections Settings does not show (their rows are still made, so their defaults hold): Developer, for testing and adb only */
+    public static boolean hidden(Section s) { return s != null && "developer".equals(s.key); }
+
     public static final String MORE = "More";
     private static final String DEFAULTS = "For every game. A game's own settings come first.";
 
@@ -53,9 +56,9 @@ public final class SettingsSections {
 
     public static final List<Section> ALL = Collections.unmodifiableList(java.util.Arrays.asList(
             new Section("library", "Library", "library", "Where the app finds your games, the space they take and the time you played.",
-                    new Group("Games", r("All games", "library")),   // GANUPI: the Library page (Library.openPage)
+                    new Group("Games", r("Your games", "library"), r("Add game", "add"), r("Rescan", "search")),   // GANUPI: the game list (SettingsGames)
                     new Group("Folders", r("Game folder", "folder-games"), r("Update and DLC folder", "addons"), r("Build folder", "folder-build"), r("Saves folder", "folder-saves"), r("Frontend pictures", "picture"), r("Frontend folder", "external"), r("Add folder", "add"),
-                            r("Folders", "folder"), r("Rescan", "search")),
+                            r("Folders", "folder")),
                     new Group("Builds", r("Only while charging", "battery"), r("Overnight", "sleep")),
                     new Group("PC", r("Ignore PCs", "link")),
                     new Group("Space", r("Load NSP / XCI directly", "storage"), r("Free up space", "trash"), r("Storage", "storage")),

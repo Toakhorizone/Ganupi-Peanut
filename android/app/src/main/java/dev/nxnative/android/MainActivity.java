@@ -221,7 +221,6 @@ public final class MainActivity extends Activity {
         if (dev.peanuts.ui.SettingsPage.onBack(this)) return;   // PEANUTS: a tablet's Settings: from a section's page back to the tiles of the sections (dev.peanuts.ui.SettingsPage)
         if (advancedOpen) closeAdvanced();
         else if (settingsPage || settingsGame != null) page(false);
-        else if (dev.peanuts.ui.Library.onBack(this)) return;   // GANUPI: the Library page: back to Home
         else super.onBackPressed();
     }
 
@@ -1046,7 +1045,7 @@ public final class MainActivity extends Activity {
     }
 
     /** Add game: the dump is a folder (base/, updates/) or one .nup file (NUP.md); the user says which, then the system picker opens for it */
-    public void addGame() {   // GANUPI: public, for the Library page's Add game (dev.peanuts.ui.ConsoleHome.dock)
+    public void addGame() {   // GANUPI: public, for Settings › Library's Add game (dev.peanuts.ui.SettingsGames)
         if (!Environment.isExternalStorageManager()) { addWithoutAccess(); return; }
         new dev.peanuts.ui.Sheet(this).setTitle("Add game: your dump is…")
                 .setItems(new String[] {"A folder (with base/, and updates/ if any)", "A .nup file, or an NSP Box .nsp file"}, (d, w) -> {

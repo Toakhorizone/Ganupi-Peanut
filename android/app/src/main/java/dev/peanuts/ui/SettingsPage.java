@@ -100,7 +100,7 @@ public final class SettingsPage {
             pages.put(s.key, column(a, s, placed.getOrDefault(s.key, new HashMap<>()), loose.getOrDefault(s.key, new ArrayList<>())));
         entries.clear();
         if (wide) sidebar(a, content);
-        if (SettingsSections.section(current) == null) current = "library";
+        if (SettingsSections.section(current) == null || SettingsSections.hidden(SettingsSections.section(current))) current = "library";
         hubPage = wide ? null : hub(a);
         boolean hub = atHub;   // a phone turned on its side shows the sidebar; upright again, its list comes back unless a section was picked meanwhile
         if (!wide && hub) showHub(false);
@@ -243,6 +243,7 @@ public final class SettingsPage {
         LinearLayout row = null;
         int n = 0;
         for (SettingsSections.Section s : SettingsSections.ALL) {
+            if (SettingsSections.hidden(s)) continue;   // GANUPI
             if (n % cols == 0) { row = PUi.row(a); row.setBaselineAligned(false); PUi.add(col, row, n == 0 ? 14 : 12); }
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
             if (n % cols > 0) lp.setMarginStart(PUi.dp(a, 12));
@@ -306,13 +307,7 @@ public final class SettingsPage {
                 row.addView(k < grid.size() ? card(a, grid.get(k)) : new android.widget.Space(a), lp);
             }
         }
-        SettingsSections.Section dev = SettingsSections.section("developer");
-        LinearLayout list = PUi.add(col, PUi.listCard(a), 14);
-        PUi.Setting r = new PUi.Setting(a, "", dev.label, v -> open(v, dev.key)).value(SettingsSections.brief(dev)).chevron(a);
-        likeUpstream(r.view);
-        tileIcon(r.view, icon(dev));
-        r.view.setTag(new Entry(dev.key));   // showHub puts a controller back on it
-        list.addView(r.view);
+        // GANUPI: no Developer entry (SettingsSections.hidden)
     }
 
     /** About as the overview's head: the app's badge (its theme's), its name, and the peanuts cracked so far */
@@ -828,6 +823,7 @@ public final class SettingsPage {
         int p = PUi.dp(a, 5);
         card.setPadding(p, p, p, p);
         for (SettingsSections.Section s : SettingsSections.ALL) {
+            if (SettingsSections.hidden(s)) continue;   // GANUPI
             View e = entry(a, s, v -> picked(v, s.key));
             entries.add(e);
             PUi.add(card, e, 1, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
@@ -1198,7 +1194,7 @@ public final class SettingsPage {
         List<String> titles = new ArrayList<>(), texts = new ArrayList<>();
         for (SettingsSections.Section s : SettingsSections.ALL) {   // in the order Settings shows them
             LinearLayout page = pages.get(s.key);
-            if (page == null) continue;
+            if (page == null || SettingsSections.hidden(s)) continue;   // GANUPI: a hidden section is not searched
             for (int i = 0; i < page.getChildCount(); i++) {
                 if (!(page.getChildAt(i) instanceof LinearLayout)) continue;
                 LinearLayout card = (LinearLayout) page.getChildAt(i);

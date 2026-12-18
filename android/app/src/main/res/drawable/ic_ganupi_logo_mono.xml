@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Ganupi Native: the logo in one colour, for the themed (monochrome) launcher icon -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp" android:viewportWidth="650" android:viewportHeight="650">
-    <group android:translateX="67.5">
-        <path android:fillColor="#FF000000" android:pathData="M28,103 H122 Q147,103 147,128 V332 Q147,357 122,357 H28 Q3,357 3,332 V128 Q3,103 28,103 Z M3,330 L333,0 H495 Q515,0 510,20 L180,338 Q160,357 130,357 H28 Q3,357 3,345 Z M393,293 H487 Q512,293 512,318 V522 Q512,547 487,547 H393 Q368,547 368,522 V318 Q368,293 393,293 Z M512,320 L182,650 H20 Q0,650 5,630 L335,312 Q355,293 385,293 H487 Q512,293 512,305 Z" />
-    </group>
-</vector>

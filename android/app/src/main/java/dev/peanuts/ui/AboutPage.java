@@ -28,9 +28,7 @@ import dev.nxnative.android.R;
 /**
  * Settings › About: a Segmented at its top right, Overview, Games, Credits and Licenses.
  * <ul>
- * <li>Overview: the app's badge, its name and version (the build tag below, to copy), what it is, Check for updates, the website, GitHub, the
- *     project's own Forgejo and Questions and answers; beside it Peanuts
- * cracked, the app's own peanut cracked open (CrackedPeanut) over the count.</li>
+ * <li>Overview: the app's badge, its name and version (the build tag below, to copy) and Check for updates (GANUPI: only these).</li>
  * <li>Games: the games this version includes (GameCatalog), a search over them (GameSearch: names, short names, title IDs, a file's name), All, the ones
  * new in this version and the ones with a companion, each a card with the cover the library shows or its letter, its name, versions and tag, In your
  * library, and why a search found it; a card opens the game's page (GameCatalogPage). With a controller Y goes to the search, ZL and ZR jump by letter,
@@ -106,29 +104,11 @@ final class AboutPage {
             tag.setTextIsSelectable(true);
             PUi.add(info, tag, 10, PUi.wrap());
         }
-        TextView what = PUi.body(a, "Plays your own Switch games natively on this device.");
-        what.setLineSpacing(0, 1.3f);
-        PUi.add(info, what, 12);
+        // GANUPI: About shows the app (its name and version) and Check for updates only: no website, GitHub, Forgejo, answers or Peanuts cracked
         Flow buttons = new Flow(a, PUi.dp(a, 8));
         buttons.addView(PUi.button(a, "Check for updates", PUi.Kind.PRIMARY, v -> update.run()));
-        buttons.addView(PUi.button(a, "Website", PUi.Kind.TONAL, v -> open(a, AboutData.SITE)));
-        buttons.addView(PUi.button(a, "GitHub", PUi.Kind.TONAL, v -> open(a, AboutData.REPO)));
-        buttons.addView(PUi.button(a, "Forgejo", PUi.Kind.TONAL, v -> open(a, AboutData.MIRROR)));
-        buttons.addView(PUi.button(a, "Questions and answers", PUi.Kind.TONAL, v -> faq.run()));
         PUi.add(info, buttons, 14);
-        View cracked = crackedCard(a, wide);
-        if (wide) {
-            LinearLayout row = PUi.row(a);
-            row.setGravity(Gravity.TOP);
-            row.addView(info, PUi.weight());
-            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(PUi.dp(a, 200), ViewGroup.LayoutParams.WRAP_CONTENT);
-            cp.setMarginStart(PUi.dp(a, 14));
-            row.addView(cracked, cp);
-            body.addView(row, PUi.fill());
-        } else {
-            body.addView(info, PUi.fill());
-            PUi.add(body, cracked, 16);
-        }
+        body.addView(info, PUi.fill());
     }
 
     /** Peanuts cracked: the peanut, open, in a round tile; the count under it, kept up to date while it shows */
