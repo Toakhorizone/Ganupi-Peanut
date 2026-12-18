@@ -54,7 +54,7 @@ public final class GamePage {
     private GamePage() {}
 
     public static final String SAVES_AREA = GameAreas.SAVES;
-    static final int WIDE_DP = 600, PANEL_DP = 210, GAP_DP = 18;
+    static final int WIDE_DP = 600, PANEL_DP = 250, GAP_DP = 28;   // GANUPI: a larger game at the left, more room between it and the tiles
 
     /** What GamePagePort hands over: the game, its harvested tabs, and what the page does */
     public static final class Facts {
@@ -196,6 +196,7 @@ public final class GamePage {
         Pane p = new Pane(a);
         p.setOrientation(LinearLayout.VERTICAL);
         content.addView(p, PUi.fill());
+        content.setGravity(area == null && wide(a) ? Gravity.CENTER_VERTICAL : Gravity.TOP);   // GANUPI: the tiles in the middle of the screen's height, beside the game (a console's page)
         pane = p;
         paneLast = null;
         boolean wide = wide(a);
@@ -361,16 +362,18 @@ public final class GamePage {
         panelView = side;
         ImageView back = PUi.back(a, v -> backKey(a));
         side.addView(back, new LinearLayout.LayoutParams(PUi.dp(a, 40), PUi.dp(a, 40)));
+        side.addView(new View(a), new LinearLayout.LayoutParams(1, 0, 1));   // GANUPI: the game in the middle of the height, Back at the top
         ImageView cover = coverView(a);
         side.cover = cover;
+        cover.setElevation(PUi.dp(a, 8));
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(PUi.dp(a, 140), PUi.dp(a, 140));
-        cp.topMargin = PUi.dp(a, 10);
+        cp.topMargin = PUi.dp(a, 12);
         side.addView(cover, cp);
-        TextView name = PUi.text(a, f.name, 18, R.color.bn_text, 800);
+        TextView name = PUi.text(a, f.name, 22, R.color.bn_text, 800);
         name.setMaxLines(3);
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         name.setAccessibilityHeading(true);
-        PUi.add(side, name, 10);
+        PUi.add(side, name, 14);
         LinearLayout facts = PUi.row(a);
         TextView version = chip(a), publisher = chip(a);
         facts.addView(version, PUi.wrap());
@@ -386,22 +389,17 @@ public final class GamePage {
         }
         View unsigned = unsignedChip(a, f);
         if (unsigned != null) PUi.add(side, unsigned, 6, PUi.wrap());
-        CharSequence played = dev.peanuts.launch.PlayTime.labelled(a, f.titleId);   // GANUPI: in words, a line each
-        if (played != null) {
-            TextView pt = PUi.small(a, played);
-            pt.setMaxLines(3);
-            PUi.add(side, pt, 6);
-        }
+        View stats = stats(a, f.titleId);   // GANUPI: play time and last played as a console's two figures
+        if (stats != null) PUi.add(side, stats, 14, PUi.fill());
         View whatsNew = newsLine(a, f);
         if (whatsNew != null) PUi.add(side, whatsNew, 10);
         if (got != null && got.shader != null) PUi.add(side, shaderLine(a, got.shader), 12);   // the optional shader update: one line, not a card over the tiles
         PUi.add(side, PcBar.updateButton(a, f.titleId), 12);   // an update the connected PC has for this game
-        side.addView(new View(a), new LinearLayout.LayoutParams(1, 0, 1));
         View pb = f.play == null ? primaryButton(a, f) : null;
         if (f.play != null) {
             Button b = playButton(a, f);
-            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, PUi.dp(a, 48));
-            bp.topMargin = PUi.dp(a, 12);
+            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, PUi.dp(a, 56));   // GANUPI: under the game's figures, large
+            bp.topMargin = PUi.dp(a, 18);
             side.addView(b, bp);
             play = b;
         } else if (pb != null) {
@@ -413,6 +411,8 @@ public final class GamePage {
             m.setMaxLines(6);
             PUi.add(side, m, 12);
         }
+        side.addView(new View(a), new LinearLayout.LayoutParams(1, 0, 1));   // GANUPI: (the other half of the room round the game)
+        side.addView(new View(a), new LinearLayout.LayoutParams(1, PUi.dp(a, 40)));   // as tall as Back: the game sits in the middle of the screen
         cover(a, f, cover, version, publisher, facts);
         FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(PUi.dp(a, PANEL_DP), ViewGroup.LayoutParams.MATCH_PARENT);
         frame.addView(side, at + 1, sp);
@@ -728,12 +728,49 @@ public final class GamePage {
         d.show();
     }
 
+    /** GANUPI: "PLAY TIME 3 h 5 min" and "LAST PLAYED 20 Nov 2026" side by side, a small accent label over each figure; null when never played */
+    private static View stats(Activity a, String titleId) {
+        dev.peanuts.launch.PlayLedger.Entry e = dev.peanuts.launch.PlayTime.of(a, titleId);
+        if (e == null) return null;
+        LinearLayout row = PUi.row(a);
+        row.setBaselineAligned(false);
+        row.addView(stat(a, "PLAY TIME", dev.peanuts.launch.PlayLedger.text(e.ms)), PUi.weight());
+        if (e.last > 0) {
+            LinearLayout.LayoutParams lp = PUi.weight();
+            lp.setMarginStart(PUi.dp(a, 12));
+            row.addView(stat(a, "LAST PLAYED", java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(new java.util.Date(e.last))), lp);
+        }
+        return row;
+    }
+
+    private static View stat(Activity a, String label, String value) {
+        LinearLayout c = new LinearLayout(a);
+        c.setOrientation(LinearLayout.VERTICAL);
+        TextView l = PUi.text(a, label, 11, R.color.bn_accent, 800);
+        l.setLetterSpacing(0.08f);
+        l.setSingleLine(true);
+        c.addView(l);
+        TextView v = PUi.text(a, value, 15, R.color.bn_text, 700);
+        v.setSingleLine(true);
+        v.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams vl = PUi.wrap();
+        vl.topMargin = PUi.dp(a, 2);
+        c.addView(v, vl);
+        return c;
+    }
+
     // ---- The tiles ----
 
     private static void hub(Activity a, LinearLayout p, Got got, Facts f, boolean wide) {
         int right = Math.min(a.getResources().getConfiguration().screenWidthDp, 1040) - 40 - (wide ? PANEL_DP + GAP_DP : 0);   // the page's right side, in dp
         int cols = right >= 700 ? 3 : 2;
         boolean upright = !wide;   // a phone: icon over name over two lines
+        if (wide) {   // GANUPI: the tiles under a heading, as a console's settings
+            TextView h = PUi.text(a, "GAME SETTINGS", 12, R.color.bn_text_2, 800);
+            h.setLetterSpacing(0.1f);
+            h.setPadding(PUi.dp(a, 4), 0, 0, 0);
+            PUi.add(p, h, 0);
+        }
         List<View> tiles = new ArrayList<>();
         for (String key : shown) if (!key.equals(GameAreas.ADVANCED) && !key.equals(GameAreas.ONLINE)) tiles.add(tile(a, GameAreas.area(key), got.line(key), false, upright));
         View local = localTile(a, f, upright);   // Peanuts Local: after the areas, for a game with local wireless
@@ -742,26 +779,26 @@ public final class GamePage {
         LinearLayout row = null;
         int n = 0;
         for (View t : tiles) {
-            if (n % cols == 0) { row = PUi.row(a); row.setBaselineAligned(false); PUi.add(p, row, n == 0 ? (wide ? 4 : 16) : 8); }
+            if (n % cols == 0) { row = PUi.row(a); row.setBaselineAligned(false); PUi.add(p, row, n == 0 ? (wide ? 12 : 16) : 10); }
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
-            if (n % cols > 0) lp.setMarginStart(PUi.dp(a, 8));
+            if (n % cols > 0) lp.setMarginStart(PUi.dp(a, 10));
             row.addView(t, lp);
             n++;
         }
         int free = n % cols == 0 ? 0 : cols - n % cols;   // the last row's empty places
         if (free > 0 && shown.contains(GameAreas.ADVANCED)) {   // Advanced takes them, so no gap stays beside the last tiles; a full row only after a full row
             // width: the empty places' gaps as its base, their places as its weight, so the tiles beside it keep the width of the tiles above
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(PUi.dp(a, 8) * (free - 1), ViewGroup.LayoutParams.MATCH_PARENT, free);
-            lp.setMarginStart(PUi.dp(a, 8));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(PUi.dp(a, 10) * (free - 1), ViewGroup.LayoutParams.MATCH_PARENT, free);
+            lp.setMarginStart(PUi.dp(a, 10));
             row.addView(tile(a, GameAreas.area(GameAreas.ADVANCED), got.line(GameAreas.ADVANCED), true, upright), lp);
             return;
         }
         for (int k = n % cols; row != null && k > 0 && k < cols; k++) {   // the last row's empty places keep the tiles' width
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
-            lp.setMarginStart(PUi.dp(a, 8));
+            lp.setMarginStart(PUi.dp(a, 10));
             row.addView(new android.widget.Space(a), lp);
         }
-        if (shown.contains(GameAreas.ADVANCED)) PUi.add(p, tile(a, GameAreas.area(GameAreas.ADVANCED), got.line(GameAreas.ADVANCED), true, false), n == 0 ? 4 : 8);
+        if (shown.contains(GameAreas.ADVANCED)) PUi.add(p, tile(a, GameAreas.area(GameAreas.ADVANCED), got.line(GameAreas.ADVANCED), true, false), n == 0 ? 12 : 10);
     }
 
     /** An area's tile: its icon, its name and what is set in it; A or a tap opens the area */
