@@ -297,7 +297,7 @@ public final class RoomsView {
         /** What stands in the way of joining, in player words; null when nothing does */
         String state(Room room, boolean inLibrary) {
             switch (room.compat) {
-                case OTHER_PROTOCOL: return newer(room) ? "Needs a newer Peanuts" : "Host needs to update Peanuts";
+                case OTHER_PROTOCOL: return newer(room) ? "Needs a newer Ganupi" : "Host needs to update Ganupi";
                 case OTHER_GAME: return !inLibrary ? "Not in your games" : built.contains(room.titleId) ? "Other game" : "Build first";
                 case NOT_BUILT: return "Build first";
                 case OTHER_VERSION: return LocalText.otherVersion(room.display, here.display);

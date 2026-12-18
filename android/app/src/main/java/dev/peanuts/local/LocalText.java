@@ -9,13 +9,13 @@ public final class LocalText {
 
     public static final String PLAY_TOGETHER = "Play together";
     /** The game page's tile (GamePage), after the game's areas, and what the bottom screen says about it */
-    public static final String TILE = "Peanuts Local", TILE_LINE = "Play together on this Wi-Fi",
+    public static final String TILE = "Ganupi Local", TILE_LINE = "Play together on this Wi-Fi",
             TILE_TEXT = "Play this game with others on the same Wi-Fi. Start it with Play and use the game's own local play, or host or join a room here. "
                     + "Every device plays its own copy with its own save.";
     public static final String HOST = "Host a room", HOST_LINE = "Others on your Wi-Fi join you";
     public static final String JOIN = "Join a room";
     public static final String START = "Start game";
-    public static final String IN_GAME = "In the game, open its local play. Everyone else joins from Peanuts on their device.";
+    public static final String IN_GAME = "In the game, open its local play. Everyone else joins from Ganupi on their device.";
     public static final String NO_ROOMS = "No rooms on this Wi-Fi yet";
     public static final String HOTSPOT = "Some Wi-Fi networks keep devices apart, often guest and public ones. A phone's hotspot works: one player turns it on and "
             + "everyone else connects to it.";
@@ -79,7 +79,7 @@ public final class LocalText {
 
     /** T4: the same beside the code on a wide screen */
     public static String hostNow(String[] play) {
-        return "After the game starts, open " + mode(play) + " and make a room. Players see it in Peanuts as soon as the game runs.";
+        return "After the game starts, open " + mode(play) + " and make a room. Players see it in Ganupi as soon as the game runs.";
     }
 
     // ---- P3, P4 and T3: Join a room ----
@@ -120,8 +120,8 @@ public final class LocalText {
         String room = room(host), what = game != null ? game : "this game";
         switch (compat) {
             case OTHER_PROTOCOL:
-                return newer ? new Why(room + " needs a newer Peanuts", "Update Peanuts on this device, then join.", false)
-                        : new Why(room + " runs an older Peanuts", "The host needs to update Peanuts first.", false);
+                return newer ? new Why(room + " needs a newer Ganupi", "Update Ganupi on this device, then join.", false)
+                        : new Why(room + " runs an older Ganupi", "The host needs to update Ganupi first.", false);
             case OTHER_GAME:
                 if (!inLibrary) return new Why(game != null ? game + " is not in your games" : room + " plays a game you don't have",
                         "Everyone in a room needs the game. Add it to your games and build it, then join.", false);
@@ -202,7 +202,7 @@ public final class LocalText {
         switch (k) {
             case OTHER_MODS: return "Other mods";
             case OTHER_VERSION: return "Other version";
-            case OTHER_PROTOCOL: return "Other Peanuts";
+            case OTHER_PROTOCOL: return "Other Ganupi";
             case OTHER_GAME: return "Other game";
             case NOT_BUILT: return "Build first";
             default: return null;

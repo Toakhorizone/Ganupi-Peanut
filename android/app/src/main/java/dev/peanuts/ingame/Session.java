@@ -205,7 +205,7 @@ public final class Session {
         String settings = settingsNow(), driver = driverNow(), av = appVersion();
         ShaderWatch.Status sw = ShaderWatch.status(app, titleId);
         StringBuilder s = new StringBuilder();
-        s.append("Peanuts session report\n");
+        s.append("Ganupi session report\n");
         s.append("Game: ").append(name).append(" (").append(titleId).append(version != null ? ", " + version : "").append(")\n");
         if (av != null) s.append("App: Ganupi Native ").append(av).append('\n');
         s.append("Device: ").append(android.os.Build.MANUFACTURER).append(' ').append(android.os.Build.MODEL).append(", Android ").append(android.os.Build.VERSION.RELEASE).append('\n');

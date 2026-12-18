@@ -106,7 +106,7 @@ public final class LocalStart {
 
     /** No LAN address to host on (C8's reach sentence, said for the host) */
     public static final String NO_WIFI = "Connect to a Wi-Fi network or turn on a phone's hotspot first. Others join you there.";
-    static final String NOT_ARMED = "The game was not started. Peanuts could not write to its own storage. Try again.";
+    static final String NOT_ARMED = "The game was not started. Ganupi could not write to its own storage. Try again.";
 
     /** The device's LAN IPv4 others reach it at (LanAddress.of), null when there is none */
     public static RoomCode.Endpoint hostAddress(Context c) { return LanAddress.of(c); }

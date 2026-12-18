@@ -1571,7 +1571,9 @@ public final class Library {
         // GANUPI: Home has no filter tabs: every game, with its state, is in Settings › Library
         if (chipRow.getChildCount() == 0) { HomeDock dk = HomeDock.of(frame()); if (dk != null) dk.pinTabs(null, null); }
         Row last = filter == ALL && find.isEmpty() ? lastPlayed(rows) : null;   // Continue: the game played last
-        View goOn = last != null && !docked() ? continuePill(last) : null;
+        continueId = last != null ? last.id() : null;   // GANUPI: Continue is a tag on that game's own cover (continueTag), not a pill or card of its own
+        last = null;
+        View goOn = null;
         if (goOn != null && chipRow.getChildCount() == 0) {   // no tabs: Continue alone, at the end of their line
             LinearLayout line = PUi.row(a);
             line.addView(PUi.spacer(a));
@@ -2399,6 +2401,7 @@ public final class Library {
         if (k.companion && marks) cover.addView(companionBadge(false));
         k.fresh = isNew(r);
         if (k.fresh && marks) cover.addView(CoverMarks.newPill(a, CoverMarks.size(coverDp), k.letter));
+        else if (marks && st == READY && !k.building && continueId != null && continueId.equalsIgnoreCase(r.id())) cover.addView(continueTag(coverDp));   // GANUPI
         if (crackFor == k && crackMark != null) {   // its build ended in front of the player: the peanut cracks open on the cover, then the check pops in
             View check = crackMark;
             crackFor = null; crackMark = null;
@@ -2441,6 +2444,7 @@ public final class Library {
         } else if (st == READY && k.found != null) m = k.askFound ? round(markDp, R.color.bn_banana, edge, "update", R.color.bn_on_banana) : round(markDp, R.color.bn_tint, 0, "update", R.color.bn_accent);
         else if (st == READY && k.kitFix) m = round(markDp, R.color.bn_banana, edge, "update", R.color.bn_on_banana);   // a newer build kit: a tap asks, as an update's (askKitFix)
         else if (st == READY) {
+            if (k.r.game != null) { popReady = null; return null; }   // GANUPI: Home lists only games that play: no check on their covers
             m = round(markDp, R.color.bn_leaf, 0, "check", R.color.bn_on_leaf);
             if (popReady != null && popReady.equalsIgnoreCase(k.r.id())) {   // its build ended a moment ago, in front of the user: the check is new
                 if (android.os.SystemClock.uptimeMillis() - popReadyAt < 60_000L) {
@@ -2931,6 +2935,7 @@ public final class Library {
      */
     private void fillFacts(Cover k) {
         if (facts == null || k == null) return;
+        backdrop(k.r.id());   // GANUPI: the selected game's cover behind Home
         facts.removeAllViews();
         if (factsKeys != null && factsKeys != facts) factsKeys.removeAllViews();
         factsBuild = null;
@@ -2954,25 +2959,23 @@ public final class Library {
         LinearLayout line = PUi.row(a);
         line.setGravity(Gravity.CENTER_VERTICAL | along);
         int st = k.r.status();
-        if (!k.building && st == READY && k.found == null) {
-            ImageView ok = round(20, R.color.bn_leaf, 0, "check", R.color.bn_on_leaf);
-            LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(PUi.dp(a, 20), PUi.dp(a, 20));
-            olp.rightMargin = PUi.dp(a, 8);
-            ok.setElevation(0);
-            line.addView(ok, olp);
+        // GANUPI: Home lists only games that play, so it does not say Ready (nor its check): only what else there is to say (an update, a fix)
+        String said = String.valueOf(k.state);
+        if (!k.building && st == READY) said = said.equals("Ready") ? "" : said.startsWith("Ready, ") ? said.substring(7) : said;
+        if (!said.isEmpty()) {
+            TextView sw = PUi.text(a, said, 15, k.stateColor, 600);
+            sw.setSingleLine(true);
+            sw.setEllipsize(TextUtils.TruncateAt.END);
+            line.addView(sw, PUi.wrap());
+            if (k.ownBuild) factsBuild = sw;
         }
-        TextView sw = PUi.text(a, k.state, 15, k.stateColor, 600);
-        sw.setSingleLine(true);
-        sw.setEllipsize(TextUtils.TruncateAt.END);
-        line.addView(sw, PUi.wrap());
-        if (k.ownBuild) factsBuild = sw;
         dev.peanuts.launch.PlayLedger.Entry e = playTimes.get(k.r.id().toUpperCase(Locale.ROOT));
         if (!k.building && st == READY && k.r.game != null) {
             long last = e != null && e.last > 0 ? e.last : k.r.used();
             TextView when = PUi.text(a, HomeViews.played(last, System.currentTimeMillis()), 15, R.color.bn_text_2, 400);
             when.setSingleLine(true);
             LinearLayout.LayoutParams wl = PUi.wrap();
-            wl.leftMargin = PUi.dp(a, 12);
+            wl.leftMargin = line.getChildCount() > 0 ? PUi.dp(a, 12) : 0;
             line.addView(when, wl);
         }
         line.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -3390,6 +3393,55 @@ public final class Library {
             if (Upstream.launch(a, r.game)) Motion.launched(a);
             else { BottomScreen.launchCancelled(); Haptics.play(anchor(), Haptics.Word.REJECT); manage.accept(r.game); }
         });
+    }
+
+    /** GANUPI: the game played last: "Continue" with the play mark, bottom-left of its cover, sized by the cover (Home's Continue pill was moved here) */
+    private String continueId;
+    private View continueTag(int coverDp) {
+        float k = Math.max(0.6f, Math.min(1.3f, coverDp / 160f));
+        TextView t = PUi.text(a, "Continue", Math.round(12 * k), R.color.bn_on_banana, 800);
+        t.setSingleLine(true);
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        Drawable play = PUi.icon(a, R.drawable.ic_play, R.color.bn_on_banana);
+        if (play != null) { int s = PUi.dp(a, Math.round(12 * k)); play.setBounds(0, 0, s, s); t.setCompoundDrawablesRelative(play, null, null, null); t.setCompoundDrawablePadding(PUi.dp(a, Math.round(5 * k))); }
+        t.setPadding(PUi.dp(a, Math.round(9 * k)), PUi.dp(a, Math.round(4 * k)), PUi.dp(a, Math.round(11 * k)), PUi.dp(a, Math.round(4 * k)));
+        t.setBackground(PUi.round(PUi.col(a, R.color.bn_banana), PUi.dp(a, 999), 0, 0));
+        t.setElevation(PUi.dp(a, 2));
+        t.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.START);
+        int m = PUi.dp(a, Math.round(10 * k));
+        lp.setMargins(m, m, m, m);
+        t.setLayoutParams(lp);
+        return t;
+    }
+
+    /** GANUPI: Home's backdrop: the selected game's cover over the whole screen, blurred and darkened under the theme's colour so the words stay clear */
+    private ImageView backdrop;
+    private String backdropId;
+    private void backdrop(String titleId) {
+        FrameLayout f = frame();
+        if (f == null) return;
+        Bitmap bm = titleId == null ? null : icons.get(titleId);
+        if (backdrop == null || backdrop.getParent() != f) {
+            if (backdrop != null && backdrop.getParent() instanceof ViewGroup) ((ViewGroup) backdrop.getParent()).removeView(backdrop);
+            backdrop = new ImageView(a);
+            backdrop.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            backdrop.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            if (android.os.Build.VERSION.SDK_INT >= 31) backdrop.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(PUi.dp(a, 18), PUi.dp(a, 18), android.graphics.Shader.TileMode.CLAMP));
+            int bg = PUi.col(a, R.color.bn_bg);
+            backdrop.setForeground(new ColorDrawable((0xB8 << 24) | (bg & 0xFFFFFF)));   // the theme's screen colour over it
+            int at = f.indexOfChild(page());   // over the theme's own background layer, under the page
+            f.addView(backdrop, Math.max(0, at), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            backdropId = null;
+        }
+        String id = bm == null ? null : titleId;
+        if (id == null ? backdropId == null : id.equalsIgnoreCase(backdropId)) return;
+        backdropId = id;
+        ImageView v = backdrop;
+        v.animate().cancel();
+        if (bm == null) { v.animate().alpha(0f).setDuration(180).withEndAction(() -> v.setImageDrawable(null)).start(); return; }
+        if (v.getDrawable() == null) { v.setAlpha(0f); v.setImageBitmap(bm); v.animate().alpha(1f).setDuration(260).start(); return; }
+        v.animate().alpha(0.35f).setDuration(120).withEndAction(() -> { v.setImageBitmap(bm); v.animate().alpha(1f).setDuration(220).start(); }).start();
     }
 
     /** The green two-screen badge, bottom-right of a cover whose game has a companion installed (above the strip while it builds) */
