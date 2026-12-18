@@ -398,6 +398,7 @@ public final class Library {
         void show(Activity a, String findText, int homeView, boolean[] on) {
             View[] all = {find, sort, view, buildAll};
             for (int i = 0; i < all.length; i++) all[i].setVisibility(on[i] ? View.VISIBLE : View.GONE);
+            if (!dock) sort.setVisibility(View.GONE);   // GANUPI: Sort is at Home's footer, bottom left
             findCaption.setText(findText.isEmpty() ? "Find" : findText);
             if (!dock) findCaption.setVisibility(findText.isEmpty() ? View.GONE : View.VISIBLE);   // the bar: Find's words beside its icon while it filters
             press(find).setContentDescription(findText.isEmpty() ? "Find a game" : "Find: " + findText);
@@ -3034,34 +3035,22 @@ public final class Library {
      * GANUPI: the footer's bottom left corner: the controller in use (its name, "+1" with another) or "No controller", the theme's controller icon before it;
      * it follows a pad coming or going (Pads.watch) while the footer shows
      */
-    private View padHint() {
+    /** GANUPI: Sort at the footer's bottom left (the top bar keeps Find and Settings) */
+    private View sortHint() {
         LinearLayout h = PUi.row(a);
         h.setGravity(Gravity.CENTER_VERTICAL);
-        h.setPadding(PUi.dp(a, 10), PUi.dp(a, 6), PUi.dp(a, 10), PUi.dp(a, 6));
+        h.setPadding(PUi.dp(a, 12), PUi.dp(a, 6), PUi.dp(a, 12), PUi.dp(a, 6));
+        h.setBackground(ThemeParts.pressable(a, ThemeParts.Part.BUTTON, Color.TRANSPARENT, PUi.dp(a, 12), 0, 0));
         ImageView g = new ImageView(a);
-        g.setImageDrawable(Icons.get(a, "controller", Icons.Ink.NORMAL));
-        h.addView(g, new LinearLayout.LayoutParams(PUi.dp(a, 26), PUi.dp(a, 26)));
-        TextView t = PUi.text(a, "", 15, R.color.bn_text, 600);
-        t.setSingleLine(true);
-        t.setEllipsize(TextUtils.TruncateAt.END);
-        t.setMaxWidth(PUi.dp(a, 260));
+        g.setImageResource(R.drawable.ic_sort);
+        g.setImageTintList(android.content.res.ColorStateList.valueOf(PUi.col(a, R.color.bn_text)));
+        h.addView(g, new LinearLayout.LayoutParams(PUi.dp(a, 24), PUi.dp(a, 24)));
+        TextView t = PUi.text(a, "Sort", 15, R.color.bn_text, 600);
         LinearLayout.LayoutParams tl = PUi.wrap();
         tl.leftMargin = PUi.dp(a, 8);
         h.addView(t, tl);
-        Runnable say = () -> {
-            String[] names = Pads.names(a);
-            boolean none = names.length == 0;
-            t.setText(none ? "No controller" : names.length == 1 ? names[0] : names[0] + "  +" + (names.length - 1));
-            t.setTextColor(PUi.col(a, none ? R.color.bn_text_2 : R.color.bn_text));
-            g.setAlpha(none ? 0.5f : 1f);
-            h.setContentDescription(none ? "No controller connected" : "Controller connected: " + String.join(", ", names));
-        };
-        say.run();
-        Runnable change = () -> { if (h.isAttachedToWindow()) say.run(); };
-        h.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-            @Override public void onViewAttachedToWindow(View v) { Pads.watch(a.getApplicationContext(), change); say.run(); }
-            @Override public void onViewDetachedFromWindow(View v) { Pads.unwatch(change); }
-        });
+        h.setContentDescription("Sort");
+        h.setOnClickListener(Haptics.on(Haptics.Word.CLICK, v -> sortDialog()));
         h.setFocusable(false);
         return h;
     }
@@ -3111,8 +3100,11 @@ public final class Library {
         Runnable primary = k.tap, second = k.secondAction();
         if (keyBar != null) {   // the console's footer: what A and Y do for this game
             keyBar.removeAllViews();
-            // GANUPI: at the footer's left the controller in use; the keys at its right
-            keyBar.addView(padHint(), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            // GANUPI: at the footer's left Sort; the keys at its right
+            LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            LinearLayout sortBox = PUi.row(a);
+            sortBox.addView(sortHint(), PUi.wrap());
+            keyBar.addView(sortBox, sl);
             keyHint("A", p, primary, k.plays);
             keyHint("Y", q, second, false);
         }

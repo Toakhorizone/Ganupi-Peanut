@@ -79,6 +79,14 @@ public final class MainActivity extends Activity {
         });
         dev.peanuts.ui.BottomScreen.onPop(this, () -> { long n = Prefs.addBananaPopped(this); if (poppedText != null) poppedText.setText(poppedLine(n)); });   // PEANUTS: a peanut popped on the bottom screen counts as these do (dev.peanuts.ui.BottomPanel; its own tick)
         setContentView(frame);
+        // GANUPI: after a page or a tab changes its layout, every frame redraws the whole window for 1.2 s. On this tablet (Android 16,
+        // Vulkan renderer, Adreno 840) a frame that redraws only part of the window (a row fading in) can land in an older buffer of the
+        // window's chain, so the rest of the screen showed what that buffer held: the last tab's rows, or the last page's header. Once
+        // the page has settled every buffer holds it, and the small redraws after that are right
+        View decor = getWindow().getDecorView();
+        long[] fullUntil = {0};
+        decor.getViewTreeObserver().addOnGlobalLayoutListener(() -> { fullUntil[0] = android.os.SystemClock.uptimeMillis() + 1200; decor.invalidate(); });
+        decor.getViewTreeObserver().addOnPreDrawListener(() -> { if (android.os.SystemClock.uptimeMillis() < fullUntil[0]) decor.invalidate(); return true; });
         PadFocus.watch(getWindow());   // a controller: the focus frame (PadFocus)
         build();
         if (!onHome()) dev.peanuts.ui.PagePlace.restore(saved, pageScroll());   // PEANUTS: made again (a fold, dark mode, Android ended the process): the page where it was (dev.peanuts.ui.PagePlace)
