@@ -416,7 +416,7 @@ public final class ThemePage extends Activity {
                         }
                     }
                     done = unlocked != null ? Themes.name(unlocked) + " is unlocked. Happy holidays!"
-                            : ok ? null : request == REQ_PICTURE ? "That file is not a picture this phone can read." : "That file is not a theme from Peanuts Native.";
+                            : ok ? null : request == REQ_PICTURE ? "That file is not a picture this phone can read." : "That file is not a theme from Ganupi Native.";
                 }
             } catch (java.io.IOException | SecurityException e) {
                 Log.w(TAG, "Custom " + request + ": " + e);

@@ -172,7 +172,7 @@ public final class Themes {
 
     private static int markOf(Context c) {
         String k = current(c);
-        return CLASSIC.equals(k) ? 0 : id(c, "pn_icon_" + k, "drawable");
+        return 0;   // GANUPI: every theme shows the Ganupi logo (PUi.badge); the pn_icon_<theme> marks are kept for upstream merges
     }
 
     // ---- Putting it on a theme ----

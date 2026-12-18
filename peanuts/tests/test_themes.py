@@ -66,7 +66,7 @@ class ThemeColours(unittest.TestCase):
         declared = set(re.findall(r'<attr name="(pn[A-Za-z0-9]+)" format="color" />', THEMES_XML.read_text(encoding='utf-8')))
         self.assertEqual(declared, attrs)
         s = styles()
-        self.assertEqual(sorted(s), sorted(['Classic', 'Black', 'Aurora', 'Contours', 'Horizon', 'Paper', 'Monochrome', 'Frost', 'Iridescent', 'Glass', 'GameArt', 'Winter']))
+        self.assertEqual(sorted(s), sorted(['Classic', 'Slate', 'Chalk', 'Black', 'Aurora', 'Contours', 'Horizon', 'Paper', 'Monochrome', 'Frost', 'Iridescent', 'Glass', 'GameArt', 'Winter']))
         for name, items in s.items():
             self.assertEqual(set(items), attrs, name)
 

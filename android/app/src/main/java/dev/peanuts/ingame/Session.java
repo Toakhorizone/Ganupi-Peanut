@@ -207,7 +207,7 @@ public final class Session {
         StringBuilder s = new StringBuilder();
         s.append("Peanuts session report\n");
         s.append("Game: ").append(name).append(" (").append(titleId).append(version != null ? ", " + version : "").append(")\n");
-        if (av != null) s.append("App: Peanuts Native ").append(av).append('\n');
+        if (av != null) s.append("App: Ganupi Native ").append(av).append('\n');
         s.append("Device: ").append(android.os.Build.MANUFACTURER).append(' ').append(android.os.Build.MODEL).append(", Android ").append(android.os.Build.VERSION.RELEASE).append('\n');
         if (driver != null) s.append("GPU driver: ").append(driver).append('\n');
         s.append("Played: ").append(GameStats.duration((int) (playedMs() / 60000))).append('\n');

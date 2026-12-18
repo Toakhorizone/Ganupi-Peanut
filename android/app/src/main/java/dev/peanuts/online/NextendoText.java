@@ -154,7 +154,7 @@ public final class NextendoText {
     public static final String NOTICE_TITLE = "Online play with Nextendo";
     public static final String NOTICE_SUBTITLE = "Shown once on this device";
     public static final String[] NOTICE = {
-        "Online play connects a game to Nextendo Network (nextendo.network), an independent community service. It is not part of Peanuts Native or Nintendo.",
+        "Online play connects a game to Nextendo Network (nextendo.network), an independent community service. It is not part of Ganupi Native or Nintendo.",
         "Nextendo gets your Nextendo account, the game and its version, and your internet address.",
         "In a match, the other players' consoles and phones connect to yours directly and see your name and internet address.",
         "Your friends on Nextendo see which game you play only after you turn on Show friends what I play, on your Online account in Settings › Users.",
