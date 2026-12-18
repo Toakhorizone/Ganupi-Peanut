@@ -546,6 +546,13 @@ public final class Library {
         go.setOnKeyListener(shoulders);
         PUi.add(c, go, 18, PUi.wrap());
         PUi.add(box, c, 0, PUi.fill());
+        c.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {   // the middle of the screen, not of the page (its gutters differ left and right)
+            View root = v.getRootView();
+            int[] at = new int[2];
+            v.getLocationOnScreen(at);
+            float shift = root.getWidth() / 2f - (at[0] - v.getTranslationX() + v.getWidth() / 2f);
+            if (Math.abs(shift - v.getTranslationX()) > 1) v.setTranslationX(shift);
+        });
         return title;
     }
 
