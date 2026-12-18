@@ -143,6 +143,16 @@ final class Prepare {
                 existing = null;   // another format or damaged: a new job replaces it
             }
         }
+        try {
+            if (existing != null && otherAppsPack(c, Upstream.jobPack(existing))) {
+                // GANUPI: the work folder beside the game (an SD card's, shared by every app that builds it) holds a job of another app: its pack is in that
+                // app's own storage (Android/data/<its package>), which this app cannot read or write, so it can neither be resumed nor finished here. This app
+                // builds anew into its own destination (its job.json replaces that one); the other app's pack stays where it is
+                log("prepare: the work folder's job belongs to another app (" + Upstream.jobPack(existing) + "): building anew here");
+                existing = null;
+                anyBuild = false;
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) { /* no pack named: kept as it was */ }
         long firstRead = existing == null ? -1 : updatedOf(existing);   // job.json's "updated" as this run first read it: a job the packer still holds from then is not this run's
         // The game file was imported again since the job's pack was made (BuildService's import marked it: PackNote). The old job says nothing about the new
         // file: it is left below, and its Try anyway with it, unless the version itself needed that (had). Without this a job that finished without the DLC's
@@ -435,6 +445,21 @@ final class Prepare {
 
     /** Whether the pack fits this APK as it is: startable code of this rewriter (PackCheck.blocking / code) and this APK's shader library (PackCheck.shaders) */
     /** A pack whose main was rewritten before the rewriter kept the file's own bytes of what it changed (main.orig.bin) */
+    /** GANUPI: whether pack lies in another app's own storage (Android/data/<package> or /data/data/<package>, not this app's): a job that writes there is that app's */
+    static boolean otherAppsPack(android.content.Context c, File pack) {
+        if (pack == null) return false;
+        String path = pack.getAbsolutePath(), own = c.getPackageName();
+        for (String root : new String[] {"/Android/data/", "/data/data/", "/data/user/0/"}) {
+            int i = path.indexOf(root);
+            if (i < 0) continue;
+            String rest = path.substring(i + root.length());
+            int slash = rest.indexOf('/');
+            String pkg = slash < 0 ? rest : rest.substring(0, slash);
+            if (!pkg.isEmpty() && !pkg.equals(own)) return true;
+        }
+        return false;
+    }
+
     private static boolean noOrig(File packDir) { return new File(packDir, "main.changed.tsv").isFile() && !new File(packDir, "main.orig.bin").isFile(); }
 
     private boolean current(File packDir, File dump, String id) throws IOException {
