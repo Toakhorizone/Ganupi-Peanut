@@ -85,29 +85,29 @@ final class AboutPage {
     // ---- Overview ----
 
     private static void overview(Activity a, LinearLayout body, boolean wide, CharSequence buildTag, Runnable update, Runnable faq) {
-        LinearLayout info = new LinearLayout(a);
-        info.setOrientation(LinearLayout.VERTICAL);
+        // GANUPI: one compact row: the gamepad alone (no white disc), the name and version, Check for updates at its right
         LinearLayout top = PUi.row(a);
-        top.addView(Themes.badge(a, 68));
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        android.widget.ImageView pad = new android.widget.ImageView(a);
+        pad.setImageResource(R.drawable.ic_ganupi_logo);
+        pad.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        pad.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        top.addView(pad, new LinearLayout.LayoutParams(PUi.dp(a, 52), PUi.dp(a, 52)));
         LinearLayout names = new LinearLayout(a);
         names.setOrientation(LinearLayout.VERTICAL);
-        names.setPadding(PUi.dp(a, 14), 0, 0, 0);
-        names.addView(PUi.text(a, "Ganupi Native", 24, R.color.bn_text, 800));
+        names.setPadding(PUi.dp(a, 12), 0, PUi.dp(a, 12), 0);
+        names.addView(PUi.text(a, "Ganupi Native", 20, R.color.bn_text, 800));
         String id = dev.nxnative.android.BuildConfig.NX_PEANUTS_ID;
-        if (!id.isEmpty()) PUi.add(names, PUi.text(a, id, 15, R.color.bn_text_2, 600), 2);
-        top.addView(names, PUi.weight());
-        info.addView(top);
+        if (!id.isEmpty()) PUi.add(names, PUi.text(a, id, 14, R.color.bn_text_2, 600), 1);
         if (buildTag != null && buildTag.length() > 0 && !buildTag.toString().equals(id)) {   // which build this is, to copy into a report (every log starts with it)
-            TextView tag = PUi.chip(a, buildTag);
+            TextView tag = PUi.text(a, buildTag.toString(), 13, R.color.bn_text_2, 500);
             tag.setTextIsSelectable(true);
-            PUi.add(info, tag, 10, PUi.wrap());
+            PUi.add(names, tag, 1);
         }
-        // GANUPI: About shows the app (its name and version) and Check for updates only: no website, GitHub, Forgejo, answers or Peanuts cracked
-        Flow buttons = new Flow(a, PUi.dp(a, 8));
-        buttons.addView(PUi.button(a, "Check for updates", PUi.Kind.PRIMARY, v -> update.run()));
-        PUi.add(info, buttons, 14);
-        body.addView(info, PUi.fill());
-        PUi.add(body, PUi.section(a, "Games"), 22);   // GANUPI: the list of games, under Check for updates
+        top.addView(names, PUi.weight());
+        top.addView(PUi.button(a, "Check for updates", PUi.Kind.PRIMARY, v -> update.run()), PUi.wrap());
+        body.addView(top, PUi.fill());
+        PUi.add(body, PUi.section(a, "Games"), 16);   // GANUPI: the list of games, under Check for updates
         LinearLayout games = new LinearLayout(a);
         games.setOrientation(LinearLayout.VERTICAL);
         games(a, games, wide);
