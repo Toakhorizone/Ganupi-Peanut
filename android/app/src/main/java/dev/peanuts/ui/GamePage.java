@@ -410,6 +410,7 @@ public final class GamePage {
             PUi.add(side, m, 12);
         }
         keyHint(a, keys, "B", "Back", () -> backKey(a), false);
+        keys.setVisibility(View.GONE);   // GANUPI: no key words at the bottom; Y still plays (keyPlays), B goes back
         side.addView(new View(a), new LinearLayout.LayoutParams(1, 0, 1));   // GANUPI: (the other half of the room round the game)
         cover(a, f, cover, version, publisher, facts);
         FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(PUi.dp(a, PANEL_DP), ViewGroup.LayoutParams.MATCH_PARENT);
@@ -514,6 +515,14 @@ public final class GamePage {
     @SuppressWarnings("deprecation")   // MainActivity's own Back (onBackPressed): an area to the tiles, the tiles to Home
     private static void backKey(Activity a) { a.onBackPressed(); }
 
+    /** GANUPI: whether Y may press v: shown, or the hidden footer's Play on a page that shows */
+    private static boolean keyPlays(View v) {
+        if (v.isShown()) return true;
+        if (!(v.getParent() instanceof View)) return false;
+        View bar = (View) v.getParent();
+        return bar.getVisibility() == View.GONE && bar.getParent() instanceof View && ((View) bar.getParent()).isShown();
+    }
+
     /**
      * The game's panel: its cover takes the height Back, the name, the facts and Play leave (square, at most as wide as the panel). Right goes into the
      * page (where the focus was last, else its first item); up and down stay in the panel. Y plays
@@ -576,7 +585,7 @@ public final class GamePage {
      * release is not a Play, issue #599); in Mods &amp; Cheats Y stays its rows' (their details)
      */
     private static boolean playKey(KeyEvent e) {
-        if (e.getKeyCode() != KeyEvent.KEYCODE_BUTTON_Y || GameAreas.MODS.equals(area) || play == null || !play.isShown()) return false;
+        if (e.getKeyCode() != KeyEvent.KEYCODE_BUTTON_Y || GameAreas.MODS.equals(area) || play == null || !keyPlays(play)) return false;
         if (playPress.released(e.getKeyCode(), e.getAction(), e.getRepeatCount(), e.getDownTime(), e.getFlags())) play.performClick();
         return true;
     }

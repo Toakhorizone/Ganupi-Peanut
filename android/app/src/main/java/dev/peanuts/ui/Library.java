@@ -477,7 +477,7 @@ public final class Library {
 
     /**
      * GANUPI: the time and the date in the screen's top left corner, as a console's home: level with the bar of buttons at the top right (the same 12 dp
-     * under the status bar, as tall as the bar, its middle on the bar's), 16 dp in from the left edge; the system's 12 or 24 hour clock
+     * under the status bar, as tall as the bar, its middle on the bar's), 16 dp in from the left edge as the bar from the right; the system's 12 or 24 hour clock
      */
     private static void clock(FrameLayout frame, View bar) {
         View old = frame.findViewWithTag(CLOCK_TAG);
@@ -515,7 +515,7 @@ public final class Library {
             android.view.WindowInsets in = box.getRootWindowInsets();
             android.graphics.Insets i = in == null ? android.graphics.Insets.NONE : in.getInsets(android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout());
             FrameLayout.LayoutParams l = (FrameLayout.LayoutParams) box.getLayoutParams();
-            int top = i.top + PUi.dp(c, 12), left = i.left + PUi.dp(c, 24), h = bar.getHeight();
+            int top = i.top + PUi.dp(c, 12), left = i.left + PUi.dp(c, 16), h = bar.getHeight();   // GANUPI: the bar's own margins, mirrored
             if (l.topMargin != top || l.leftMargin != left || (h > 0 && l.height != h)) {
                 l.topMargin = top; l.leftMargin = left; if (h > 0) l.height = h;
                 box.setLayoutParams(l);
@@ -1669,7 +1669,7 @@ public final class Library {
         // GANUPI: Home has no filter tabs: every game, with its state, is in Settings › Library
         if (chipRow.getChildCount() == 0) { HomeDock dk = HomeDock.of(frame()); if (dk != null) dk.pinTabs(null, null); }
         Row last = filter == ALL && find.isEmpty() ? lastPlayed(rows) : null;   // Continue: the game played last
-        continueId = last != null ? last.id() : null;   // GANUPI: Continue is a tag on that game's own cover (continueTag), not a pill or card of its own
+        continueId = last != null ? last.id() : null;   // GANUPI: Continue: the play mark before that game's name on Home (fillFacts)
         last = null;
         View goOn = null;
         if (goOn != null && chipRow.getChildCount() == 0) {   // no tabs: Continue alone, at the end of their line
@@ -2499,7 +2499,6 @@ public final class Library {
         if (k.companion && marks) cover.addView(companionBadge(false));
         k.fresh = isNew(r);
         if (k.fresh && marks) cover.addView(CoverMarks.newPill(a, CoverMarks.size(coverDp), k.letter));
-        else if (marks && st == READY && !k.building && continueId != null && continueId.equalsIgnoreCase(r.id())) cover.addView(continueTag(coverDp));   // GANUPI
         if (crackFor == k && crackMark != null) {   // its build ended in front of the player: the peanut cracks open on the cover, then the check pops in
             View check = crackMark;
             crackFor = null; crackMark = null;
@@ -3095,15 +3094,30 @@ public final class Library {
             LinearLayout sortBox = PUi.row(a);
             sortBox.setGravity(Gravity.CENTER_VERTICAL);
             keyBar.addView(sortBox, sl);
-            keyHint("A", p, primary, k.plays);
-            keyHint("Y", q, second, false);
+            // GANUPI: no words for A and Y at the bottom: the keys do it, a finger taps the cover (its page: a long press)
         }
         TextView n = PUi.text(a, k.name, upright ? 24 : dual ? 18 : 21, R.color.bn_text, 800);
         n.setMaxLines(upright ? 2 : 1);   // a wide screen's stage keeps its height whatever the name
         n.setEllipsize(TextUtils.TruncateAt.END);
         n.setGravity(along);
         n.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);   // the strip says it
-        facts.addView(n, PUi.wrap());
+        boolean cont = k.r.status() == READY && !k.building && continueId != null && continueId.equalsIgnoreCase(k.r.id());
+        if (cont) {   // GANUPI: the game played last (Continue): the play mark alone, before its name; a tap plays it
+            LinearLayout title = PUi.row(a);
+            title.setGravity(Gravity.CENTER_VERTICAL | along);
+            int ts = PUi.dp(a, upright ? 30 : 26);
+            ImageView pm = new ImageView(a);
+            pm.setImageDrawable(BottomScreen.keyGlyph(a, "play", upright ? 30 : 26));
+            pm.setContentDescription("Continue");
+            pm.setOnClickListener(v -> { Haptics.play(v, Haptics.Word.HEAVY); primary.run(); });
+            LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(ts, ts);
+            pl.rightMargin = PUi.dp(a, 10);
+            title.addView(pm, pl);
+            LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            n.setLayoutParams(nl);
+            title.addView(n);
+            facts.addView(title, PUi.wrap());
+        } else facts.addView(n, PUi.wrap());
 
         LinearLayout line = PUi.row(a);
         line.setGravity(Gravity.CENTER_VERTICAL | along);
@@ -3553,25 +3567,7 @@ public final class Library {
         });
     }
 
-    /** GANUPI: the game played last: "Continue" with the play mark, bottom-left of its cover, sized by the cover (Home's Continue pill was moved here) */
-    private String continueId;
-    private View continueTag(int coverDp) {
-        float k = Math.max(0.6f, Math.min(1.3f, coverDp / 160f));
-        TextView t = PUi.text(a, "Continue", Math.round(12 * k), R.color.bn_on_banana, 800);
-        t.setSingleLine(true);
-        t.setGravity(Gravity.CENTER_VERTICAL);
-        Drawable play = PUi.icon(a, R.drawable.ic_play, R.color.bn_on_banana);
-        if (play != null) { int s = PUi.dp(a, Math.round(12 * k)); play.setBounds(0, 0, s, s); t.setCompoundDrawablesRelative(play, null, null, null); t.setCompoundDrawablePadding(PUi.dp(a, Math.round(5 * k))); }
-        t.setPadding(PUi.dp(a, Math.round(9 * k)), PUi.dp(a, Math.round(4 * k)), PUi.dp(a, Math.round(11 * k)), PUi.dp(a, Math.round(4 * k)));
-        t.setBackground(PUi.round(PUi.col(a, R.color.bn_banana), PUi.dp(a, 999), 0, 0));
-        t.setElevation(PUi.dp(a, 2));
-        t.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.START);
-        int m = PUi.dp(a, Math.round(10 * k));
-        lp.setMargins(m, m, m, m);
-        t.setLayoutParams(lp);
-        return t;
-    }
+    private String continueId;   // GANUPI: the game played last: the play mark before its name on Home (fillFacts)
 
     /** GANUPI: Home's backdrop: the selected game's cover behind every page (CoverBackdrop); read off the main thread when the cache has none yet */
     private String backdropLoading;
