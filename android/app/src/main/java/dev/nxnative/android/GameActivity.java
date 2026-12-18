@@ -1191,7 +1191,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
             }
             runCtl = ctl == null || ctl.isEmpty() ? null : ctl;
             controls.setAspect(picAspect);
-            controls.setZoom(zoom);   // GANUPI: Zoom to fill: touches map to the picture as drawn, beyond the screen's edges
+            controls.setZoom(runZoom = zoom && !stretch);   // GANUPI: Zoom to fill: touches map to the picture as drawn, beyond the screen's edges
             controls.setPicture(runStretch = stretch, runPictureSize = picSize);
             String[] args = {"nxhost", packDir.getPath()};
             int r = Native.start(args, env.toArray(new String[0]), log.getPath(), files.getPath());
@@ -1254,7 +1254,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
     /** Native.start returned 0 in this process: the game runs (until the process ends), and a new screen attaches to it instead of starting it */
     private static boolean hostRunning;
     /** The run's DM_VK_STRETCH (Game settings › Display, the in-game panel) and DM_VK_PICTURE_SIZE, as the host has them now, for a screen that attaches to the running game */
-    private static boolean runStretch;
+    private static boolean runStretch, runZoom;   // GANUPI: runZoom, DM_VK_ZOOM as the host has it now
     private static int runPictureSize = PictureFit.SIZE_MAX;
     /** The run's live control file (DM_CTL), null when an env line turned it off: the in-game panel's changes then apply at the next start */
     private static String runCtl;
@@ -1265,6 +1265,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
     /** Whether the running game takes live switches (DM_CTL): the in-game panel says "applies at the next start" otherwise */
     boolean live() { return hostRunning && runCtl != null; }
     boolean runStretch() { return runStretch; }
+    boolean runZoom() { return runZoom; }   // GANUPI
     private static boolean runFill;   // PEANUTS: this run started with Display > Fill (the screen's own shape asked of the game), for the in-game panel's restart line
     boolean runFill() { return runFill; }   // PEANUTS
     int runPictureSize() { return runPictureSize; }
@@ -1274,17 +1275,23 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
      * (DM_CTL, read within 100 ms and applied at the next present: vka_present.c), while the touch mapping takes the same rectangle at once (PictureFit.rect).
      * Without a live control file only the next start changes.
      */
-    void picture(boolean stretch, int sizePct) {
+    void picture(boolean stretch, int sizePct) { picture(stretch, false, sizePct); }
+
+    /** GANUPI: with Zoom to fill (DM_VK_ZOOM): Fit, Stretch or Zoom, live as the others */
+    void picture(boolean stretch, boolean zoom, int sizePct) {
         String id = titleId();
         int sz = PictureFit.size(sizePct);
+        zoom = zoom && !stretch;
         Prefs.stretch(this, id, stretch);
+        Prefs.zoom(this, id, zoom);
         Prefs.pictureSize(this, id, sz);
         if (!live()) return;
         try (java.io.FileWriter w = new java.io.FileWriter(runCtl, true)) {
-            w.write("env DM_VK_STRETCH=" + (stretch ? 1 : 0) + "\nenv DM_VK_PICTURE_SIZE=" + sz + "\n");
+            w.write("env DM_VK_STRETCH=" + (stretch ? 1 : 0) + "\nenv DM_VK_ZOOM=" + (zoom ? 1 : 0) + "\nenv DM_VK_PICTURE_SIZE=" + sz + "\n");
         } catch (IOException e) { Native.note("[RED] picture: the setting could not be sent to the game (" + e.getMessage() + "); it applies at the next start"); return; }
-        if (stretch != runStretch || sz != runPictureSize) Native.note("picture: " + (stretch ? "stretched" : "fitted") + " at " + sz + " % (the in-game panel)");
-        runStretch = stretch; runPictureSize = sz;
+        if (stretch != runStretch || zoom != runZoom || sz != runPictureSize) Native.note("picture: " + (stretch ? "stretched" : zoom ? "zoomed to fill" : "fitted") + " at " + sz + " % (the in-game panel)");
+        runStretch = stretch; runZoom = zoom; runPictureSize = sz;
+        controls.setZoom(zoom);
         controls.setPicture(stretch, sz);
     }
 
@@ -1330,6 +1337,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         overlay.setVisibility(View.GONE);
         input = Native.hasInput();
         started = true;
+        controls.setZoom(runZoom);   // GANUPI
         controls.setPicture(runStretch, runPictureSize);
         hostSetup();
         prewarmTick();   // PEANUTS: restore the progress cover after recreation

@@ -698,6 +698,7 @@ final class SidePanel extends FrameLayout {
         GameActivity ga = act instanceof GameActivity ? (GameActivity) act : null;
         boolean live = ga != null && ga.live();
         boolean st = live ? ga.runStretch() : Prefs.stretch(act, game());   // what the game shows now (an env.txt line may have set it), else what the next start uses
+        boolean zm = !st && (live ? ga.runZoom() : Prefs.zoom(act, game()));   // GANUPI: Zoom to fill, live as Fit and Stretch
         int sz = live ? ga.runPictureSize() : Prefs.pictureSize(act, game());
         RadioGroup fit = new RadioGroup(act);
         fit.setOrientation(RadioGroup.HORIZONTAL);
@@ -705,8 +706,11 @@ final class SidePanel extends FrameLayout {
         boolean canFill = noFill == null;   // PEANUTS: Display > Fill for a game whose view follows the screen's shape (GameSettings.fillable)
         boolean fillRun = ga != null && ga.runFill();   // PEANUTS: whether this run started with Fill
         String[] names = canFill ? new String[] {"Fit", "Stretch", "Fill"} : new String[] {"Fit", "Stretch"};   // PEANUTS: Fill
-        for (int i = 0; i < names.length; i++) { RadioButton b = new RadioButton(act); b.setId(ID_FIT + i); b.setText(names[i]); fit.addView(b); }
-        fit.check(ID_FIT + (canFill && GameSettings.filling(act, game()) ? 2 : st ? 1 : 0));   // PEANUTS: Fill
+        for (int i = 0; i < names.length; i++) {
+            RadioButton b = new RadioButton(act); b.setId(ID_FIT + i); b.setText(names[i]); fit.addView(b);
+            if (i == 1) { RadioButton z = new RadioButton(act); z.setId(ID_FIT + 3); z.setText("Zoom"); fit.addView(z); }   // GANUPI: Zoom after Stretch (its id after Fill's)
+        }
+        fit.check(ID_FIT + (canFill && GameSettings.filling(act, game()) ? 2 : zm ? 3 : st ? 1 : 0));   // PEANUTS: Fill; GANUPI: Zoom
         box.addView(fit);
         TextView sl = new TextView(act);
         SeekBar ss = new SeekBar(act);
@@ -715,7 +719,7 @@ final class SidePanel extends FrameLayout {
         ss.setKeyProgressIncrement(1);   // the D-pad's left / right: 5 % a press
         Runnable label = () -> sl.setText("Size " + PictureFit.sizeOfStep(ss.getProgress()) + " %" + (ss.getProgress() == PictureFit.steps() ? " (full)" : ""));
         label.run();
-        Runnable send = () -> { if (ga != null) ga.picture(fit.getCheckedRadioButtonId() == ID_FIT + 1, PictureFit.sizeOfStep(ss.getProgress())); };
+        Runnable send = () -> { if (ga != null) ga.picture(fit.getCheckedRadioButtonId() == ID_FIT + 1, fit.getCheckedRadioButtonId() == ID_FIT + 3, PictureFit.sizeOfStep(ss.getProgress())); };   // GANUPI: zoom
         // PEANUTS begin: Fill is kept at once and applies at the next start (the game's own shape number is set before its code is sealed: aspect_plan.h);
         // Fit and Stretch after Fill clear it. One line says when this run and the stored choice differ
         TextView fillNow = new TextView(act);
