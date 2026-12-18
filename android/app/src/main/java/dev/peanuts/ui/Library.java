@@ -369,7 +369,7 @@ public final class Library {
             this.dock = dock;
             find = tool(a, dock, R.drawable.ic_search, "Find", "Find a game", Haptics.on(Haptics.Word.CLICK, v -> act(a, l -> l.findPressed(dock))));
             sort = tool(a, dock, R.drawable.ic_sort, "Sort", "Sort", Haptics.on(Haptics.Word.CLICK, v -> act(a, Library::sortDialog)));
-            view = tool(a, dock, R.drawable.ic_sort, dock ? "View" : "All games", dock ? "View" : "All games", Haptics.on(Haptics.Word.CLICK, v -> act(a, l -> { if (dock) l.nextView((View) v.getParent()); else l.toggleAll(); })));   // the name shows under the button; GANUPI: the bar's opens every game as a grid
+            view = tool(a, dock, R.drawable.ic_sort, dock ? "View" : "All games", dock ? "View" : "All games", Haptics.on(Haptics.Word.CLICK, v -> act(a, l -> { if (dock) l.nextView((View) v.getParent()); else if (allGames) l.nextColumns(); else l.toggleAll(); })));   // the name shows under the button; GANUPI: the bar's opens every game as a grid
             buildAll = tool(a, dock, R.drawable.ic_build, "Build all", "Build all that need it", v -> act(a, Library::buildAllAsk));
             findCaption = (TextView) ((ViewGroup) find).getChildAt(1);
             findCaption.setMaxWidth(PUi.dp(a, 88));
@@ -399,13 +399,25 @@ public final class Library {
             View[] all = {find, sort, view, buildAll};
             for (int i = 0; i < all.length; i++) all[i].setVisibility(on[i] ? View.VISIBLE : View.GONE);
             if (!dock) sort.setVisibility(View.GONE);   // GANUPI: Sort is at Home's footer, bottom left
-            if (!dock) view.setVisibility(on[0] || allGames ? View.VISIBLE : View.GONE);   // GANUPI: All games, while there is more than one
+            if (!dock) view.setVisibility(allGames ? View.VISIBLE : View.GONE);   // GANUPI: the columns, while All games shows; Home opens it from the footer   // GANUPI: All games, while there is more than one
             findCaption.setText(findText.isEmpty() ? "Find" : findText);
-            if (!dock) findCaption.setVisibility(findText.isEmpty() ? View.GONE : View.VISIBLE);   // the bar: Find's words beside its icon while it filters
+            if (!dock) {   // GANUPI: the bar: Find's name beside its icon, the words it filters by in the accent
+                findCaption.setVisibility(View.VISIBLE);
+                findCaption.setTextColor(PUi.col(a, findText.isEmpty() ? R.color.bn_text : R.color.bn_accent));
+                findCaption.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15);
+            }
             press(find).setContentDescription(findText.isEmpty() ? "Find a game" : "Find: " + findText);
-            Drawable d = CoverMarks.icon(a, dock ? HomeViews.ICONS[homeView] : allGames ? "view_carousel" : "library", PUi.col(a, R.color.bn_text));
+            Drawable d;
+            if (dock) d = CoverMarks.icon(a, HomeViews.ICONS[homeView], PUi.col(a, R.color.bn_text));
+            else if (allGames && current != null && current.gridCols >= 3) d = new ColumnsMark(current.gridCols, PUi.col(a, R.color.bn_text));   // GANUPI: as many squares across as the grid has
+            else { d = a.getDrawable(R.drawable.ic_menu_box); if (d != null) { d = d.mutate(); d.setTint(PUi.col(a, R.color.bn_text)); } }   // GANUPI: All games' own mark
             if (d != null) viewIcon.setImageDrawable(d);
-            press(view).setContentDescription(dock ? "View: " + HomeViews.NAMES[homeView] + ". Press for the next view, hold to choose" : allGames ? "Back to Home" : "All games");
+            int cols = current != null ? current.gridCols : 0;
+            press(view).setContentDescription(dock ? "View: " + HomeViews.NAMES[homeView] + ". Press for the next view, hold to choose" : allGames ? cols + " columns. Press for more or fewer" : "All games");
+            if (!dock && view instanceof ViewGroup && ((ViewGroup) view).getChildCount() > 1 && ((ViewGroup) view).getChildAt(1) instanceof TextView) {   // GANUPI: All games: how many columns, beside the icon
+                TextView n = (TextView) ((ViewGroup) view).getChildAt(1);
+                n.setVisibility(View.GONE);   // the squares say it
+            }
         }
     }
 
@@ -1623,6 +1635,7 @@ public final class Library {
         dual = BottomScreen.twoScreens(a);
         split = !allGames && HomeViews.split(view, dual, docked(), widthDp(), heightDp()) && filter != BUILDING;   // GANUPI: All games: the grid alone, across the screen
         int cols = HomeViews.shelf(view) ? Math.max(1, show.size()) : HomeViews.columns(view, split ? gridDp() : widthDp(), PeanutsPrefs.homeZoom(a, HomeViews.KEYS[view]));   // a pinch's change kept per view   // the bottom screen slides the way the D-pad went: a strip is one row
+        if (allGames && widthDp() >= 540) cols = Math.max(3, Math.min(5, cols));   // GANUPI: All games: 3 to 5 across (the columns button)
         gridPos.clear();
         for (int i = 0; i < show.size(); i++) gridPos.put(show.get(i).id(), i);
         showNow = filter == BUILDING ? Collections.emptyList() : new ArrayList<>(show);
@@ -3038,21 +3051,24 @@ public final class Library {
      * it follows a pad coming or going (Pads.watch) while the footer shows
      */
     /** GANUPI: Sort at the footer's bottom left (the top bar keeps Find and Settings) */
-    private View sortHint() {
+    private View sortHint() { return iconHint(R.drawable.ic_sort, "Sort", this::sortDialog); }
+
+    /** GANUPI: a footer word with its icon (Sort, All games), tappable */
+    private View iconHint(int icon, String word, Runnable r) {
         LinearLayout h = PUi.row(a);
         h.setGravity(Gravity.CENTER_VERTICAL);
         h.setPadding(PUi.dp(a, 12), PUi.dp(a, 6), PUi.dp(a, 12), PUi.dp(a, 6));
         h.setBackground(ThemeParts.pressable(a, ThemeParts.Part.BUTTON, Color.TRANSPARENT, PUi.dp(a, 12), 0, 0));
         ImageView g = new ImageView(a);
-        g.setImageResource(R.drawable.ic_sort);
+        g.setImageResource(icon);
         g.setImageTintList(android.content.res.ColorStateList.valueOf(PUi.col(a, R.color.bn_text)));
         h.addView(g, new LinearLayout.LayoutParams(PUi.dp(a, 24), PUi.dp(a, 24)));
-        TextView t = PUi.text(a, "Sort", 15, R.color.bn_text, 600);
+        TextView t = PUi.text(a, word, 15, R.color.bn_text, 600);
         LinearLayout.LayoutParams tl = PUi.wrap();
         tl.leftMargin = PUi.dp(a, 8);
         h.addView(t, tl);
-        h.setContentDescription("Sort");
-        h.setOnClickListener(Haptics.on(Haptics.Word.CLICK, v -> sortDialog()));
+        h.setContentDescription(word);
+        h.setOnClickListener(Haptics.on(Haptics.Word.CLICK, v -> r.run()));
         h.setFocusable(false);
         return h;
     }
@@ -3110,7 +3126,6 @@ public final class Library {
             // GANUPI: at the footer's left All games (Start) and Sort; the keys at its right
             LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
             LinearLayout sortBox = PUi.row(a);
-            sortBox.addView(hintView("+", "All games", this::toggleAll, false), PUi.wrap());
             sortBox.addView(sortHint(), PUi.wrap());
             keyBar.addView(sortBox, sl);
             keyHint("A", p, primary, k.plays);
@@ -3369,6 +3384,37 @@ public final class Library {
 
     /** Start on Home: All games, or Home again */
     public static void startKey(Activity a) { act(a, Library::toggleAll); }
+
+    /** GANUPI: the columns button's mark: two rows of as many rounded squares as All games has columns, in the text colour */
+    private static final class ColumnsMark extends Drawable {
+        private final int n;
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        ColumnsMark(int n, int color) { this.n = n; paint.setColor(color); }
+        @Override public void draw(android.graphics.Canvas c) {
+            android.graphics.Rect b = getBounds();
+            float w = b.width() * 0.78f, gap = w * (n >= 5 ? 0.09f : 0.11f), cell = (w - gap * (n - 1)) / n;
+            float x0 = b.left + (b.width() - w) / 2f, y0 = b.top + (b.height() - (cell * 2 + gap)) / 2f, r = cell * 0.28f;
+            for (int row = 0; row < 2; row++)
+                for (int i = 0; i < n; i++) {
+                    float x = x0 + i * (cell + gap), y = y0 + row * (cell + gap);
+                    c.drawRoundRect(x, y, x + cell, y + cell, r, r, paint);
+                }
+        }
+        private static int side() { return Math.round(24 * android.content.res.Resources.getSystem().getDisplayMetrics().density); }   // an icon's 24dp, as the bar's vectors
+        @Override public int getIntrinsicWidth() { return side(); }
+        @Override public int getIntrinsicHeight() { return side(); }
+        @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); }
+        @Override public void setColorFilter(android.graphics.ColorFilter f) { paint.setColorFilter(f); }
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+    }
+
+    /** GANUPI: All games' columns, one more each press: 3, 4, 5, then 3 again (kept: Grid's pinch zoom) */
+    private void nextColumns() {
+        int base = HomeViews.columns(HomeViews.GRID, widthDp());
+        int next = gridCols >= 5 || gridCols < 3 ? 3 : gridCols + 1;   // 3, 4, 5
+        PeanutsPrefs.homeZoom(a, HomeViews.KEYS[HomeViews.GRID], next - base);
+        glide();
+    }
 
     /** Back on Home while All games shows: Home again. False when it does not show */
     public static boolean backFromAll(Activity a) {

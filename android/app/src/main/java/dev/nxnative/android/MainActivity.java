@@ -313,7 +313,7 @@ public final class MainActivity extends Activity {
     private void headerButtons(LinearLayout bar) {
         // GANUPI: the guide (FAQ) is at the bottom left of Home's footer (dev.peanuts.ui.Library.fillFacts), not in this bar
         bar.addView(dev.peanuts.ui.HomeBar.item(this, R.drawable.ic_settings, "Settings",
-                "Settings (X)", dev.peanuts.ui.BottomScreen.settingsGlyph(this, 14), v -> page(true)));
+                "Settings (X)", dev.peanuts.ui.BottomScreen.settingsGlyph(this, 14), v -> page(true)).labeled("Settings"));   // GANUPI: its name beside it
         bar.addView(dev.peanuts.users.ProfileButton.make(this, () -> page(true)));   // the user playing now, with two users or more: Profile and switching (dev.peanuts.users)
     }
     // PEANUTS end

@@ -110,6 +110,15 @@ public final class HomeBar extends LinearLayout {
             addView(word, wl);
         }
 
+        /** GANUPI: its name beside the icon, always (Find, Settings), in the text's colour; returns itself */
+        public Item labeled(CharSequence text) {
+            word.setText(text);
+            word.setTextColor(PUi.col(getContext(), R.color.bn_text));
+            word.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15);
+            word.setVisibility(VISIBLE);
+            return this;
+        }
+
         /** Its icon or face: v takes the place of the one before */
         public void content(View v) {
             removeViewAt(0);
