@@ -491,21 +491,21 @@ public final class Library {
         android.widget.TextClock time = new android.widget.TextClock(c);
         time.setFormat24Hour("HH:mm");
         time.setFormat12Hour("h:mm");
-        time.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 24);
+        time.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 32);   // GANUPI: its digits as tall as the Settings icon
         time.setTextColor(PUi.col(c, R.color.bn_text));
         time.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, 700, false));
         time.setIncludeFontPadding(false);
         box.addView(time, PUi.wrap());
         View rule = new View(c);   // a hairline between the time and the date
         rule.setBackgroundColor((PUi.col(c, R.color.bn_text_2) & 0x00FFFFFF) | 0x66000000);
-        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(Math.max(1, PUi.dp(c, 1)), PUi.dp(c, 22));
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(Math.max(1, PUi.dp(c, 1)), PUi.dp(c, 28));
         rl.leftMargin = PUi.dp(c, 14);
         rl.rightMargin = PUi.dp(c, 14);
         box.addView(rule, rl);
         android.widget.TextClock date = new android.widget.TextClock(c);
         date.setFormat24Hour("EEE, d MMM");
         date.setFormat12Hour("EEE, d MMM");
-        date.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16);
+        date.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 18);
         date.setTextColor(PUi.col(c, R.color.bn_text_2));
         date.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, 500, false));
         date.setIncludeFontPadding(false);
@@ -515,7 +515,12 @@ public final class Library {
             android.view.WindowInsets in = box.getRootWindowInsets();
             android.graphics.Insets i = in == null ? android.graphics.Insets.NONE : in.getInsets(android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout());
             FrameLayout.LayoutParams l = (FrameLayout.LayoutParams) box.getLayoutParams();
-            int top = i.top + PUi.dp(c, 12), left = i.left + PUi.dp(c, 16), h = bar.getHeight();   // GANUPI: the bar's own margins, mirrored
+            // GANUPI: level with the bar (its top, its height, the digits in its middle as the icons are), and as far in from the left as the digits are
+            // under the screen's top: the same room above and beside them
+            int h = bar.getHeight();
+            android.graphics.Rect d = new android.graphics.Rect();
+            time.getPaint().getTextBounds("0", 0, 1, d);
+            int top = i.top + PUi.dp(c, 12), left = i.left + PUi.dp(c, 12) + Math.max(0, (h - d.height()) / 2);
             if (l.topMargin != top || l.leftMargin != left || (h > 0 && l.height != h)) {
                 l.topMargin = top; l.leftMargin = left; if (h > 0) l.height = h;
                 box.setLayoutParams(l);
