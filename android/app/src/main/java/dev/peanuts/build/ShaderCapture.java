@@ -4,7 +4,6 @@ import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Color;
 import android.view.Gravity;
-import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
@@ -59,21 +58,14 @@ public final class ShaderCapture {
         LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER);
-        box.setBackgroundColor(0xff101714);
+        // GANUPI: a console's loading in the theme's colours: the game's logo and the ring
+        box.setBackgroundColor(dev.peanuts.ui.PUi.col(a, dev.nxnative.android.R.color.bn_bg));
         box.setClickable(true);
-        box.addView(new ProgressBar(a));
-        TextView text = new TextView(a);
-        text.setText("Finishing graphics setup\n\nThis step finishes automatically.");
-        text.setGravity(Gravity.CENTER);
-        text.setTextColor(Color.WHITE);
-        text.setTextSize(20);
-        int pad = Math.round(24 * a.getResources().getDisplayMetrics().density);
-        text.setPadding(pad, pad, pad, pad);
-        box.addView(text);
-        Button cancel = new Button(a);
-        cancel.setText("Cancel");
-        cancel.setOnClickListener(v -> cancel(a));
-        box.addView(cancel, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        box.addView(dev.peanuts.ui.Loader.gameArt(a, a.getIntent().getStringExtra("title_id"), 160));
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(dev.peanuts.ui.PUi.dp(a, 36), dev.peanuts.ui.PUi.dp(a, 36));
+        rp.topMargin = dev.peanuts.ui.PUi.dp(a, 28);
+        box.addView(new dev.peanuts.ui.Loader(a), rp);
+        // Back cancels it (GameActivity.onBackPressed): no button on the screen
         root.addView(box, new FrameLayout.LayoutParams(-1, -1));
     }
 

@@ -92,7 +92,7 @@ class Counting(unittest.TestCase):
 
     def test_one_peanut(self):
         """PrepareCover, About and the background crack draw the same peanut"""
-        for f in ('PrepareCover.java', 'CrackedPeanut.java', 'Crack.java'):
+        for f in ('CrackedPeanut.java', 'Crack.java'):   # GANUPI: PrepareCover shows a loading bar, no peanut
             self.assertIn('PeanutArt', (UI / f).read_text(encoding='utf-8'), f)
         self.assertNotIn('cubicTo', (UI / 'PrepareCover.java').read_text(encoding='utf-8'), 'the shell is PeanutArt\'s only')
         breath = (UI / 'CrackedPeanut.java').read_text(encoding='utf-8')

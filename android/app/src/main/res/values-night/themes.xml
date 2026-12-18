@@ -9,6 +9,9 @@
         <item name="android:windowBackground">@color/bn_bg</item>
         <item name="android:textColorPrimary">@color/bn_text</item>
         <item name="android:textColorSecondary">@color/bn_text_2</item>
+        <item name="android:textColorHint">@color/bn_text_2</item>
+        <item name="android:textColorTertiary">@color/bn_text_2</item>
+        <item name="android:colorControlNormal">@color/bn_text_2</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">false</item>

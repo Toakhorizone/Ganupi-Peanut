@@ -686,7 +686,7 @@ public final class GameSheet {
 
     private void files(long[] without, boolean building) {
         section("Game files");
-        boolean wide = GamePage.wide(a);
+        boolean wide = false;   // GANUPI: Base, Update and DLC as a list, like the options under them
         LinearLayout row = null;
         if (wide) {
             row = PUi.row(a);

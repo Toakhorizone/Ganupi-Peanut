@@ -63,7 +63,7 @@ public final class PadView extends View {
     public PadView(Context c) {
         super(c);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        boolean night = PadArt.night(c.getColor(R.color.bn_bg));   // the app's theme decides, not only Android's dark mode
+        boolean night = !PadArt.night(c.getColor(R.color.bn_bg));   // GANUPI: the opposite of the theme: a black controller on Light, a white one on Dark
         theme = night ? 0 : 1;
         fill.setStyle(Paint.Style.FILL);
         line.setStyle(Paint.Style.STROKE);

@@ -34,7 +34,7 @@ public final class SmoothItems {
     }
 
     public static final List<Item> ALL = Collections.unmodifiableList(java.util.Arrays.asList(
-            new Item(START_LOG, "Start screen", "The game's cover and a peanut instead of log lines, until the game shows."),
+            // GANUPI: no Start screen part: a game always starts on its loading screen (Smooth.hides)
             new Item(WARM, "Preparing graphics notice", "No notice while the game makes graphics in the background. On a first run parts of the picture may be missing for a moment."),
             new Item(SKIP, "Graphics driver notice", "No notice when the graphics driver left out parts of the picture.")));
 

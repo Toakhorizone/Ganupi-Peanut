@@ -118,6 +118,11 @@ public final class GamePage {
     /** GameSettings.openOn (GamePagePort.at): the page opens at this area (null: the tiles) */
     public static void openAt(String key) { pending = key; }
 
+    private static boolean fromSettings;   // GANUPI: the page was opened from Settings › Library: Back goes straight back there
+
+    /** GANUPI: Settings › Library's game list opens this page next (Library.primary, more) */
+    static void fromSettings() { fromSettings = true; }
+
     /** L1 / R1 (GamePagePort.step): the area before or after; false on the tiles; null when this page does not show */
     public static Boolean step(String titleId, int delta) {
         if (pane == null || !pane.isAttachedToWindow() || !titleId.equals(areaFor)) return null;
@@ -134,6 +139,12 @@ public final class GamePage {
     public static boolean onBack(Activity a) {
         if (a != owner || pane == null || !pane.isAttachedToWindow() || area == null || facts == null) return false;
         if (GameAreas.AMIIBO.equals(area) && dev.peanuts.amiibo.AmiiboPage.back()) return true;   // an amiibo's page, or a search: back to the pictures
+        if (fromSettings) {   // GANUPI: opened from Settings › Library: straight back to the list, not to the game's tiles
+            fromSettings = false;
+            left();
+            if (BottomScreen.toSettings() || dev.nxnative.android.GamePagePort.showSettings(a)) { SettingsPage.goSoon(a, "Games"); return true; }
+            return false;
+        }
         cameFrom = area;
         leaveArea(null);
         area = null;

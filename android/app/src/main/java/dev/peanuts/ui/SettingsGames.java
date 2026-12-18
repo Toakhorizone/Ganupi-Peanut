@@ -52,10 +52,10 @@ final class SettingsGames {
         fill();
     }
 
-    private static String summary(List<Library.GameItem> games) {
+    private static CharSequence summary(List<Library.GameItem> games) {
         if (games.isEmpty()) return "No games found yet. Add a game or a folder, then Rescan";
         int ready = count(games, Library.GameItem.READY), build = count(games, Library.GameItem.BUILD) + count(games, Library.GameItem.BUILDING);
-        return games.size() + (games.size() == 1 ? " game" : " games") + " · " + ready + " ready · " + build + " to build";
+        return PUi.joined(games.size() + (games.size() == 1 ? " game" : " games"), ready + " ready", build + " to build");
     }
 
     private static int count(List<Library.GameItem> games, int kind) {

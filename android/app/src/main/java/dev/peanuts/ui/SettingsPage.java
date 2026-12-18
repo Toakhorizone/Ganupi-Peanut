@@ -106,6 +106,11 @@ public final class SettingsPage {
         if (!wide && hub) showHub(false);
         else show(current, false);
         atHub = hub;
+        if (pendingGo != null) {   // GANUPI: goSoon's section, now that Settings is laid out
+            String n = pendingGo;
+            pendingGo = null;
+            if (android.os.SystemClock.uptimeMillis() - pendingAt < 2000) content.post(() -> go(a, n));
+        }
         if (wide && !content.isInTouchMode()) content.post(() -> {   // a controller: the focus starts on the selected section (a page that keeps its place moves it on after)
             if (pane != content) return;
             for (View e : entries) if (e.isSelected()) { e.requestFocus(); break; }
@@ -506,6 +511,21 @@ public final class SettingsPage {
         direct = !wide && !tablet;   // a phone: Back leaves Settings from here, as it did before the sections
         if (p.group != null) scrollToGroup(p.group);
         return true;
+    }
+
+    /** GANUPI: go, once Settings that was just opened is laid out (go is false until its pane is on the window): tried again each frame, for up to a second */
+    public static void goSoon(Activity a, String name) {
+        pendingGo = name;   // and once more when Settings is laid out next, within the next two seconds (opening it from Home lays it out after this)
+        pendingAt = android.os.SystemClock.uptimeMillis();
+        goSoon(a, name, 60);
+    }
+
+    private static String pendingGo;
+    private static long pendingAt;
+
+    private static void goSoon(Activity a, String name, int tries) {
+        if (go(a, name) || tries <= 0 || a.isFinishing()) return;
+        a.getWindow().getDecorView().postOnAnimation(() -> goSoon(a, name, tries - 1));
     }
 
     /** GANUPI: a loose line in a card (a note under a row, as "Firmware and keys should be the same version.") keeps clear of the card's edge */

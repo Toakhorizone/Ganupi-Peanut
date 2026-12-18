@@ -3,7 +3,7 @@
      circle behind the logo take the theme's background, Light (Chalk) or Dark (Slate) -->
 <resources>
     <style name="Ganupi.Splash.Light" parent="">
-        <item name="android:windowSplashScreenBackground">#FFEEF1FB</item>
+        <item name="android:windowSplashScreenBackground">#FFEEF4FC</item>
         <item name="android:windowSplashScreenIconBackgroundColor">#FFFFFFFF</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
     </style>

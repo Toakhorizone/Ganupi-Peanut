@@ -132,6 +132,19 @@ public final class GamePagePort {
      * dev.peanuts.ui.BuildsPage: Home's place drawn again (the Builds page opened or closed there, or from a game's page or Settings). MainActivity's page and
      * build are its own (private): called as its Back and a rebuild would
      */
+    public static boolean showSettings(android.app.Activity act) {   // GANUPI: Settings from a game's page (Back to Settings › Library), as Home's Settings button opens it
+        if (!(act instanceof MainActivity) || act.isFinishing() || act.isDestroyed()) return false;
+        try {
+            java.lang.reflect.Method page = MainActivity.class.getDeclaredMethod("page", boolean.class);
+            page.setAccessible(true);
+            page.invoke(act, true);
+            return true;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            android.util.Log.w("peanuts", "settings: " + e);
+            return false;
+        }
+    }
+
     public static void showHome(android.app.Activity act) {
         if (!(act instanceof MainActivity) || act.isFinishing() || act.isDestroyed()) return;
         try {

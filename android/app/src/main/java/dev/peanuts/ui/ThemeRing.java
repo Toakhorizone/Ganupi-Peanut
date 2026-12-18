@@ -132,7 +132,7 @@ final class ThemeRing {
                     c.translate(0, 2 * d);
                     stroke(c, cx, cy, r, 3);
                     c.restore();
-                    p.setColor(0xFF4F5BD5);   // GANUPI: Light's indigo
+                    p.setColor(0xFF1E6FD9);   // GANUPI: Light's blue
                     p.setAlpha(alpha);
                     stroke(c, cx, cy, r, 3);
                     break;

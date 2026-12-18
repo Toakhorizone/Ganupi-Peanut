@@ -541,16 +541,26 @@ public final class Library {
         line.setGravity(Gravity.CENTER);
         line.setMaxWidth(PUi.dp(a, 420));
         PUi.add(c, line, 6, PUi.wrap());
-        Button go = PUi.button(a, "Open Library", PUi.Kind.PRIMARY, Haptics.on(Haptics.Word.CLICK, v -> { if (BottomScreen.toSettings()) SettingsPage.go(a, "Your games"); }));
+        Button go = PUi.button(a, "Open Library", PUi.Kind.PRIMARY, Haptics.on(Haptics.Word.CLICK, v -> { if (BottomScreen.toSettings()) SettingsPage.goSoon(a, "Games"); }));
         go.setOnKeyListener(shoulders);
         PUi.add(c, go, 18, PUi.wrap());
         PUi.add(box, c, 0, PUi.fill());
         c.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {   // the middle of the screen, not of the page (its gutters differ left and right)
+            android.widget.ScrollView page = null;   // GANUPI: no game, nothing to scroll: the page is exactly as tall as the screen, upright or on its side
+            for (android.view.ViewParent p = v.getParent(); p != null && page == null; p = p.getParent()) if (p instanceof android.widget.ScrollView) page = (android.widget.ScrollView) p;
+            if (page != null && page.getChildCount() > 0 && page.getHeight() > 0) {
+                int over = page.getChildAt(0).getHeight() - (page.getHeight() - page.getPaddingTop() - page.getPaddingBottom());
+                int want = Math.max(PUi.dp(a, 260), v.getHeight() - over);
+                if (Math.abs(over) > 1 && want != v.getMinimumHeight()) { v.setMinimumHeight(want); v.post(v::requestLayout); }
+                if (page.getScrollY() != 0 && over <= 1) page.scrollTo(0, 0);
+            }
             View root = v.getRootView();
             int[] at = new int[2];
             v.getLocationOnScreen(at);
             float shift = root.getWidth() / 2f - (at[0] - v.getTranslationX() + v.getWidth() / 2f);
             if (Math.abs(shift - v.getTranslationX()) > 1) v.setTranslationX(shift);
+            float lift = root.getHeight() / 2f - (at[1] - v.getTranslationY() + v.getHeight() / 2f);   // GANUPI: and in the middle from top to bottom (the page starts under the top bar)
+            if (Math.abs(lift - v.getTranslationY()) > 1) v.setTranslationY(lift);
         });
         return title;
     }
@@ -595,7 +605,7 @@ public final class Library {
             dev.nxnative.android.GamePagePort.showHome(a);
             Library l = current;
             if (l != null) l.box.post(() -> l.play(r));
-        } else GameSheet.open(a, id);
+        } else { GamePage.fromSettings(); GameSheet.open(a, id); }
     }
 
     /** A game's ⋯ in the list: upstream's Manage (with Remove from list) for a game in its list, else the game's page */
@@ -603,7 +613,7 @@ public final class Library {
         Row r = rowOf(a, id);
         if (r == null) return;
         if (r.game != null) current.manage.accept(r.game);
-        else GameSheet.open(a, id);
+        else { GamePage.fromSettings(); GameSheet.open(a, id); }
     }
 
     /** Settings › Library › Rescan, a folder change: the folders are read again */

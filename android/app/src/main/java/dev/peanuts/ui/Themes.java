@@ -112,7 +112,7 @@ public final class Themes {
             case CUSTOM: return "Your own picture or colour, with your accent.";
             case WINTER: return "Limited edition, winter 2026. Snow falls softly over both screens.";
             case SLATE: return "Dark grey with cyan, easy on the eyes at night.";
-            case CHALK: return "Soft periwinkle, white cards and indigo.";
+            case CHALK: return "Sky blue, white cards and blue.";
             default: return "Peanuts drifting across both screens. Follows Android’s dark mode.";
         }
     }
