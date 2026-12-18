@@ -713,7 +713,12 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         if (prof != null) env.addAll(prof.optionsEnv(optEnv -> Prefs.gameOption(this, id, optEnv)));
         // PEANUTS: DM_VK_TU_FLUSHALL=1 (a game option) is TU_DEBUG=flushall, added here with the option's line: Turnip reads TU_DEBUG once, at the process's first Vulkan
         // device (the readiness check's), so a setenv in the host comes too late; a TU_DEBUG line of env.txt or the game's settings comes later and wins
-        if (env.contains("DM_VK_TU_FLUSHALL=1")) env.add("TU_DEBUG=flushall");
+        // GANUPI: DM_VK_TU_SYSMEM=1 (a game option) is TU_DEBUG=sysmem: Turnip draws every pass straight to memory instead of tile by tile, which takes most
+        // of the CPU cost of a pass's end away (each tile's commands are written there) for games with hundreds of passes a frame; joined with flushall
+        { List<String> tu = new ArrayList<>();
+          if (env.contains("DM_VK_TU_FLUSHALL=1")) tu.add("flushall");
+          if (env.contains("DM_VK_TU_SYSMEM=1")) tu.add("sysmem");
+          if (!tu.isEmpty()) env.add("TU_DEBUG=" + String.join(",", tu)); }
         // PEANUTS: DM_VK_IR3_NOPREAMBLE=1 (a game option) is IR3_SHADER_DEBUG=nopreamble for the same reason: Turnip's shader compiler reads it once, at its first device
         if (env.contains("DM_VK_IR3_NOPREAMBLE=1")) env.add("IR3_SHADER_DEBUG=nopreamble");
         // PEANUTS: DM_VK_BAR_SPLIT=1 (a game option; an option can only say 1) is DM_VK_BAR_KEEP=0: the replay ends the draw pass at every game barrier. A DM_VK_BAR_KEEP
@@ -792,7 +797,6 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         if (!padMap.isEmpty()) env.add("DM_PAD_MAP=" + padMap);
         env.add("DM_MOTION_SENS=" + Prefs.motionFactor(this, id));   // Game settings › Controls › Motion sensitivity (the phone's gyro, 50 % unless the player chose; env.txt lines come later and win)
         if (Prefs.stretch(this, id)) env.add("DM_VK_STRETCH=1");   // Game settings › Display › Stretch to screen (or the in-game panel's Picture rows)
-        else if (Prefs.zoom(this, id)) env.add("DM_VK_ZOOM=1");   // GANUPI: Game settings › Display › Zoom to fill
         String aspect = Prefs.aspect(this, id), variant = aspect == null || Profile.of(id) == null ? null : Profile.of(id).aspectVariant(aspect);
         // PEANUTS: aspect_plan rows (aspect_plan.h) are exact-build: pass them, and a shape, only for a main build they name
         boolean aspectPlanOk = prof == null || prof.aspectPlanMatches(BuildCheck.builds(pack).get("main"));

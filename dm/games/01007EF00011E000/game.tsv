@@ -56,6 +56,11 @@ shader_note	Breath of the Wild shaders
 present_interval	display
 fps_limit	60
 fps_limit_max	120
+# GANUPI: Turnip draws the game's ~370 passes a frame (up to ~410 after a reload) tile by tile, and writing each tile's commands at a pass's end cost the encoder
+# thread 4.4 ms a frame (8.3 ms at the Great Plateau tower after a death, 51 fps, GPU 7.5 ms). TU_DEBUG=sysmem (Lenovo TB323FU, Adreno 750, Turnip 27.0.0-R4,
+# 2026-12-19): passes 0.84 ms, recording 14.7 -> 7.6 ms a frame, GPU 9.0 -> 8.4 ms, 60 fps (README.md, Performance on Android)
+option	DM_VK_TU_SYSMEM	Smooth frame pacing	Turnip draws every pass straight to memory instead of tile by tile, which halves the CPU time of each frame and stops the drop to 50 fps after a reload. Turnip only. Restart the game to apply.	restart
+recommend	driver.id=18	option.DM_VK_TU_SYSMEM=on
 fpslocker	cd57b23fa4bbad65803d9788c01821ee	time_ratio_f32	%0x0	1	30:2
 fpslocker	cd57b23fa4bbad65803d9788c01821ee	target_scaled_f32	%0x8	1	30:100
 fpslocker	cd57b23fa4bbad65803d9788c01821ee	inverse_f32	@0x1dad0e0	1	30:1
@@ -118,11 +123,19 @@ fpslocker_plan	8e9978d50bdd20b4c8395a106c27ffde	c0x8	-	t0x21282a0
 fpslocker_plan	8e9978d50bdd20b4c8395a106c27ffde	d0x0	-	0000803f
 fpslocker_plan	8e9978d50bdd20b4c8395a106c27ffde	d0x8	-	6f12833a
 fpslocker_plan	8e9978d50bdd20b4c8395a106c27ffde	d0x10	-	01000000
-# PEANUTS begin: picture shapes without code of the game's own (aspect_plan, dm/host/aspect_plan.h): Game settings > Display > Fill, 1.6.0 only
+# PEANUTS begin: picture shapes without code of the game's own (aspect_plan, dm/host/aspect_plan.h): Game settings > Display > Fill, 1.6.0 and 1.9.0
 # The three sites of the community's any-aspect patch for 1.6.0 (BOTW-AAR by Fayaz), read on the 1.6.0 pack's main: two fdiv s0,s0,s1 that make the ratio from the
 # width and the height (main+0xe0ad68, main+0x15c2148) and the getter's ldr s0,[x0,#0xb0] (main+0x1271870) become fmov s0,#imm8, the nearest value that instruction
-# holds (within 3.2 % of the picture's shape). The 3D view follows; the 2D layer is still drawn for 16:9 and takes the picture's shape with it. 1.9.0 has no rows.
+# holds (within 3.2 % of the picture's shape). The 3D view follows; the 2D layer is still drawn for 16:9 and takes the picture's shape with it. 1.9.0's rows follow (GANUPI).
 aspect_plan	8e9978d50bdd20b4c8395a106c27ffde	ratio_fmov	m0xe0ad68	0018211e
 aspect_plan	8e9978d50bdd20b4c8395a106c27ffde	ratio_fmov	m0x1271870	00b040bd
 aspect_plan	8e9978d50bdd20b4c8395a106c27ffde	ratio_fmov	m0x15c2148	0018211e
+# GANUPI: 1.9.0 (main cd57b23f…), read on its main (2026-12-19): sead::PerspectiveProjection's aspect getter ldr s0,[x0,#0xb0] (main+0xeb4a28, the 1.6.0 getter's
+# twin among the near / far / fovy / offset getters), and three viewport ratios (max.x - min.x) / (max.y - min.y) by fdiv s0,s0,s1: the one stored as the main
+# camera projection's aspect (main+0x10edb0c, str s0,[x19,#0xc0] beside the fovy and near / far stores), the viewport aspect getter after it (main+0x10ee114) and
+# the one a camera object keeps (main+0xc2ab70, str s0,[x19,#0x88c])
+aspect_plan	cd57b23fa4bbad65803d9788c01821ee	ratio_fmov	m0xeb4a28	00b040bd
+aspect_plan	cd57b23fa4bbad65803d9788c01821ee	ratio_fmov	m0x10edb0c	0018211e
+aspect_plan	cd57b23fa4bbad65803d9788c01821ee	ratio_fmov	m0x10ee114	0018211e
+aspect_plan	cd57b23fa4bbad65803d9788c01821ee	ratio_fmov	m0xc2ab70	0018211e
 # PEANUTS end

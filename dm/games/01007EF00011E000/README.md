@@ -67,6 +67,13 @@ Used at `DM_FPS_TARGET=0` and for the interval the framework keeps while the VFR
 - **Address → memory pool lookups**: the game keeps about 1,760 memory pools alive, and `mtl_addr` / `mtl_gpu_addr` scanned them all for every buffer binding of every draw (about 1,000 samples of a submit-thread profile). Last hit, then a binary search (`pool_find`): host submit time in the shrine 21 → 7 ms a frame (p50), the median frame 38 → 21 ms.
 - Upload staging blocks are reused: the game used to allocate, make resident and free a 32 MB block for each re-upload of a small CPU-written texture, about 3 GB/s.
 
+<!-- GANUPI begin: Performance on Android -->
+### Performance on Android: passes drawn to memory (Turnip)
+
+**Lenovo TB323FU (Adreno 750, Turnip 27.0.0-R4), 2026-12-19, update 1.9.0, Great Plateau.** The game ends about 370 render passes a frame (about 410 at the tower after a death and a reload). Turnip renders a pass tile by tile and writes each tile's commands when the pass ends, so the encoder thread spent 4.4 ms a frame in pass begins and ends (12 µs a pass) and 8.3 ms after the reload (20 µs a pass): recording took 17.5 ms a frame there, and the game held 51 fps with the GPU busy only 7.5 ms. The game option **Smooth frame pacing** (`DM_VK_TU_SYSMEM`, on by default with Turnip) has the launcher set `TU_DEBUG=sysmem`, which draws every pass straight to memory. At the same place, pass calls took 0.84 ms a frame, recording took 7.6 ms (14.7 before), the GPU took 8.4 ms (9.0 before), and the game ran at 60 fps.
+
+<!-- GANUPI end -->
+
 ## GPU work
 
 - **Submissions in segments.** The game does not submit frame N+1 until frame N's GPU work is done: in the shrine the main thread sat in `nvnSyncWait` 59% of the time and the render thread in `nvnQueueSubmitCommands` 40%. That submit is the host's translation (about 3,600 draws and 347 passes, 7 ms), so the GPU ran 13–14 ms and then sat idle 7.7 ms a frame. The replay now commits every 64 draws between two passes (`sub_cut`, `DM_NVN_CUT`): GPU idle 7.7 → 3.8 ms, most of the rest the game's own work between its fence wait and the next submit (about 2.5 ms).
@@ -169,9 +176,11 @@ On this Mac the background prewarm also ends before the save loads, so the step 
 <!-- PEANUTS begin: picture shapes -->
 ## Picture shapes (Android)
 
-Game settings › Display offers **Fill the screen** on 1.6.0 (not 1.9.0) through three `aspect_plan` rows of kind `ratio_fmov`, at the sites of the community's any-aspect patch for 1.6.0 (BOTW-AAR by Fayaz), read on the 1.6.0 pack's main: two `fdiv s0,s0,s1` that make the ratio from the width and the height (`main+0xe0ad68`, `main+0x15c2148`) and the getter's `ldr s0,[x0,#0xb0]` (`main+0x1271870`) become `fmov s0,#imm8`. That instruction holds only some values, so the view's ratio is the nearest one (1.125 for a 1.148 screen, 2.375 for 21:9: within 3.2 %) while the picture is shown at the screen's exact shape. The rows change the 3D view only: the HUD and the menus are still drawn for 16:9 and take the picture's shape with it (the community tool edits the layout files for that, which these rows do not).
+Game settings › Display offers **Fill the screen** on 1.6.0 and 1.9.0; on 1.6.0 through three `aspect_plan` rows of kind `ratio_fmov`, at the sites of the community's any-aspect patch for 1.6.0 (BOTW-AAR by Fayaz), read on the 1.6.0 pack's main: two `fdiv s0,s0,s1` that make the ratio from the width and the height (`main+0xe0ad68`, `main+0x15c2148`) and the getter's `ldr s0,[x0,#0xb0]` (`main+0x1271870`) become `fmov s0,#imm8`. That instruction holds only some values, so the view's ratio is the nearest one (1.125 for a 1.148 screen, 2.375 for 21:9: within 3.2 %) while the picture is shown at the screen's exact shape. The rows change the 3D view only: the HUD and the menus are still drawn for 16:9 and take the picture's shape with it (the community tool edits the layout files for that, which these rows do not).
 
 **On an AYN Thor (2026-11-21, Turnip 27.0.0-R2, main `8e9978d5…`, the second screen, window 1240x1080 → 31:27):** the log has `aspect plan: 3 words for the 1.1481 picture`, and two runs of 82 s and about 130 s have no `CRASH` line. **No picture was taken** (the Thor's screens were off by then), so the view, the HUD and the menus are all still to be looked at.
+
+**1.9.0 (GANUPI, 2026-12-19, main `cd57b23f…`).** Four `ratio_fmov` rows, read on 1.9.0's main: `sead::PerspectiveProjection`'s aspect getter `ldr s0,[x0,#0xb0]` (`main+0xeb4a28`, beside the near, far, fovy and offset getters, the 1.6.0 getter's twin) and three viewport ratios `(max.x - min.x) / (max.y - min.y)` by `fdiv s0,s0,s1`: the main camera projection's aspect (`main+0x10edb0c`, stored at `+0xc0` beside the fovy, near and far), the viewport aspect getter after it (`main+0x10ee114`) and a camera object's copy (`main+0xc2ab70`, `+0x88c`). **On a Lenovo TB323FU (3040x1904, Turnip 27.0.0-R4):** the log has `aspect plan: 4 words for the 1.5966 picture`. The save list, the Great Plateau (Link, the ruins and the round boulders in proportion) and the Inventory filled the screen, its text and buttons whole; the HUD and menus are drawn for 16:9 and are about 11 % taller. 60 fps on foot, GPU 8.4 ms, no `CRASH` line.
 
 <!-- PEANUTS end -->
 
