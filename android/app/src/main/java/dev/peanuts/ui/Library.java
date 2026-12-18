@@ -368,7 +368,7 @@ public final class Library {
         Tools(Activity a, boolean dock) {
             this.dock = dock;
             find = tool(a, dock, R.drawable.ic_search, "Find", "Find a game", Haptics.on(Haptics.Word.CLICK, v -> act(a, l -> l.findPressed(dock))));
-            sort = tool(a, dock, R.drawable.ic_sort, "Sort", "Sort", Haptics.on(Haptics.Word.CLICK, v -> act(a, Library::sortDialog)));
+            sort = tool(a, dock, dock ? R.drawable.ic_sort : R.drawable.ic_sort_za, "Sort", "Sort", Haptics.on(Haptics.Word.CLICK, v -> act(a, Library::sortDialog)));
             view = tool(a, dock, R.drawable.ic_sort, dock ? "View" : "All games", dock ? "View" : "All games", Haptics.on(Haptics.Word.CLICK, v -> act(a, l -> { if (dock) l.nextView((View) v.getParent()); else l.toggleAll(); })));   // the name shows under the button; GANUPI: the bar's opens every game as a grid
             buildAll = tool(a, dock, R.drawable.ic_build, "Build all", "Build all that need it", v -> act(a, Library::buildAllAsk));
             findCaption = (TextView) ((ViewGroup) find).getChildAt(1);
@@ -398,7 +398,7 @@ public final class Library {
         void show(Activity a, String findText, int homeView, boolean[] on) {
             View[] all = {find, sort, view, buildAll};
             for (int i = 0; i < all.length; i++) all[i].setVisibility(on[i] ? View.VISIBLE : View.GONE);
-            if (!dock) sort.setVisibility(View.GONE);   // GANUPI: Sort is at Home's footer, bottom left
+            if (!dock) sort.setVisibility(View.VISIBLE);   // GANUPI: Sort in the bar beside Find and Settings, its Z-A mark alone
             if (!dock) view.setVisibility(View.GONE);   // GANUPI: All games' columns follow the screen's width   // GANUPI: the columns, while All games shows; Home opens it from the footer   // GANUPI: All games, while there is more than one
             findCaption.setText(findText.isEmpty() ? "Find" : findText);
             if (!dock) {   // GANUPI: the bar: Find's name beside its icon, the words it filters by in the accent
@@ -3050,29 +3050,6 @@ public final class Library {
      * it follows a pad coming or going (Pads.watch) while the footer shows
      */
     /** GANUPI: Sort at the footer's bottom left (the top bar keeps Find and Settings) */
-    private View sortHint() { return iconHint(R.drawable.ic_sort_za, "Sort", this::sortDialog); }   // GANUPI: Z-A and its list
-
-    /** GANUPI: a footer word with its icon (Sort, All games), tappable */
-    private View iconHint(int icon, String word, Runnable r) { return iconHint(a.getDrawable(icon), word, r); }
-
-    private View iconHint(Drawable icon, String word, Runnable r) {
-        LinearLayout h = PUi.row(a);
-        h.setGravity(Gravity.CENTER_VERTICAL);
-        h.setPadding(PUi.dp(a, 12), PUi.dp(a, 6), PUi.dp(a, 12), PUi.dp(a, 6));
-        h.setBackground(ThemeParts.pressable(a, ThemeParts.Part.BUTTON, Color.TRANSPARENT, PUi.dp(a, 12), 0, 0));
-        ImageView g = new ImageView(a);
-        g.setImageDrawable(icon);
-        g.setImageTintList(android.content.res.ColorStateList.valueOf(PUi.col(a, R.color.bn_text)));
-        h.addView(g, new LinearLayout.LayoutParams(PUi.dp(a, 24), PUi.dp(a, 24)));
-        TextView t = PUi.text(a, word, 15, R.color.bn_text, 600);
-        LinearLayout.LayoutParams tl = PUi.wrap();
-        tl.leftMargin = PUi.dp(a, 8);
-        h.addView(t, tl);
-        h.setContentDescription(word);
-        h.setOnClickListener(Haptics.on(Haptics.Word.CLICK, v -> r.run()));
-        h.setFocusable(false);
-        return h;
-    }
 
     /** The key bar: a key's glyph and its word, the way a console's footer names them; a finger can tap it too */
     private void keyHint(String key, String word, Runnable r, boolean heavy) {
@@ -3129,7 +3106,6 @@ public final class Library {
             LinearLayout sortBox = PUi.row(a);
             sortBox.setGravity(Gravity.CENTER_VERTICAL);
             sortBox.addView(hintView("menu", "Grid view", this::toggleAll, false), PUi.wrap());   // the view switch: Start's key
-            sortBox.addView(sortHint(), PUi.wrap());
             keyBar.addView(sortBox, sl);
             keyHint("A", p, primary, k.plays);
             keyHint("Y", q, second, false);
@@ -3409,7 +3385,6 @@ public final class Library {
         LinearLayout left = PUi.row(a);   // GANUPI: Home's footer, the same keys: the view switch (Start) and Sort at the left, A and Y at the right; B goes back
         left.setGravity(Gravity.CENTER_VERTICAL);
         left.addView(hintView("menu", "Carousel view", this::toggleAll, false), PUi.wrap());
-        left.addView(sortHint(), PUi.wrap());
         keyBar.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         keyHint("A", "Play", () -> { Row r = allPick(); if (r != null) cover(r, 100, 0, false).tap.run(); }, true);
         keyHint("Y", "Game page", () -> { Row r = allPick(); if (r != null) toPage(r, null); }, false);
