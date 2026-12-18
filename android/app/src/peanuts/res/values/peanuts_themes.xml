@@ -58,23 +58,23 @@
         <item name="pnWarnTint">#FF2D2614</item>
     </style>
 
-    <!-- Chalk: a console home by day. Light grey ground, white cards, teal buttons and focus -->
+    <!-- Chalk (Ganupi Light): a soft periwinkle sky, white cards, indigo buttons and focus like the logo's blue -->
     <style name="PeanutsColors.Chalk" parent="">
-        <item name="pnBg">#FFEBEDF0</item>
+        <item name="pnBg">#FFEEF1FB</item>
         <item name="pnCard">#FFFFFFFF</item>
-        <item name="pnCardStroke">#FFD5D9DF</item>
-        <item name="pnTint">#FFE1E4E9</item>
-        <item name="pnBanana">#FF0E7C86</item>
-        <item name="pnBananaDeep">#FF0A6770</item>
+        <item name="pnCardStroke">#FFDCE1F2</item>
+        <item name="pnTint">#FFE8ECFA</item>
+        <item name="pnBanana">#FF4F5BD5</item>
+        <item name="pnBananaDeep">#FF3B46B8</item>
         <item name="pnOnBanana">#FFFFFFFF</item>
-        <item name="pnText">#FF1B1E23</item>
-        <item name="pnText2">#FF4F5662</item>
-        <item name="pnAccent">#FF0E7C86</item>
-        <item name="pnLeaf">#FF1F7A47</item>
+        <item name="pnText">#FF161B33</item>
+        <item name="pnText2">#FF59617D</item>
+        <item name="pnAccent">#FF4F5BD5</item>
+        <item name="pnLeaf">#FF17905A</item>
         <item name="pnOnLeaf">#FFFFFFFF</item>
-        <item name="pnDanger">#FFB3261E</item>
-        <item name="pnDangerTint">#FFF8DEDB</item>
-        <item name="pnWarnTint">#FFF4E6C2</item>
+        <item name="pnDanger">#FFD32F45</item>
+        <item name="pnDangerTint">#FFFCE2E6</item>
+        <item name="pnWarnTint">#FFFFF1CF</item>
     </style>
 
     <!-- True black, the cards only just above it -->

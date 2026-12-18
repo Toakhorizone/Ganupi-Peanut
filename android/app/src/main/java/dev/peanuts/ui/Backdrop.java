@@ -451,12 +451,16 @@ public final class Backdrop {
 
     private static void console(Canvas c, float ox, float oy, float fw, float fh, float vw, float vh, boolean light) {
         FILL.setShader(made(light ? "chalk" : "slate", fw, fh, 0, () -> new LinearGradient(0, 0, 0, fh,
-                light ? 0xFFF3F4F6 : 0xFF1C1F25, light ? 0xFFE2E5EA : 0xFF111317, Shader.TileMode.CLAMP)));
+                light ? 0xFFF6F7FF : 0xFF1C1F25, light ? 0xFFE3E8FA : 0xFF111317, Shader.TileMode.CLAMP)));   // GANUPI: Light, a periwinkle sky
         c.drawRect(ox, oy, ox + vw, oy + vh, FILL);
         float r = Math.max(fw, fh) * 0.7f;
         FILL.setShader(made(light ? "chalk-glow" : "slate-glow", fw, fh, 0, () -> new RadialGradient(fw * 0.12f, fh * 0.05f, r,
-                light ? 0x220E7C86 : 0x2636C5F0, 0x00000000, Shader.TileMode.CLAMP)));
+                light ? 0x334F5BD5 : 0x2636C5F0, 0x00000000, Shader.TileMode.CLAMP)));
         c.drawRect(ox, oy, ox + vw, oy + vh, FILL);
+        if (light) {   // GANUPI: and a warm pink glow from the far corner, so Light is not flat
+            FILL.setShader(made("chalk-glow2", fw, fh, 0, () -> new RadialGradient(fw * 0.95f, fh * 1.0f, r * 0.8f, 0x26F28AB8, 0x00000000, Shader.TileMode.CLAMP)));
+            c.drawRect(ox, oy, ox + vw, oy + vh, FILL);
+        }
         FILL.setShader(null);
     }
 
