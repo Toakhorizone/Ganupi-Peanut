@@ -24,8 +24,7 @@ final class HomeViews {
 
     /** The view a stored word names; Grid for none or one this version does not know */
     static int of(String key) {
-        if (key != null) for (int i = 0; i < COUNT; i++) if (KEYS[i].equals(key)) return i;
-        return GRID;
+        return CAROUSEL;   // GANUPI: Home has one view, the console's carousel; a stored word of another view is not read
     }
 
     static int clamp(int view) { return view < 0 || view >= COUNT ? GRID : view; }
@@ -45,7 +44,7 @@ final class HomeViews {
      * Build all while it would build something
      */
     static boolean[] tools(boolean games, boolean several, boolean finding, boolean buildAll) {
-        return new boolean[] {games && (several || finding), games && several, games, games && buildAll};
+        return new boolean[] {games && (several || finding), games && several, false, games && buildAll};   // GANUPI: no View button (one view)
     }
 
     /** Covers a row: Grid four on a handheld or a tablet, three on a phone on its side, two upright; Covers six, five, four; Compact two, or one upright */

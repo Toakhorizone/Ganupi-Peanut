@@ -466,6 +466,63 @@ public final class Library {
         };
         place.run();
         bar.post(place);
+        clock(frame, b);
+    }
+
+    private static final String CLOCK_TAG = "ganupi.homeclock";
+
+    /**
+     * GANUPI: the time and the date in the screen's top left corner, as a console's home: level with the bar of buttons at the top right (the same 12 dp
+     * under the status bar, as tall as the bar, its middle on the bar's), 16 dp in from the left edge; the system's 12 or 24 hour clock
+     */
+    private static void clock(FrameLayout frame, View bar) {
+        View old = frame.findViewWithTag(CLOCK_TAG);
+        if (old != null) frame.removeView(old);
+        Context c = frame.getContext();
+        LinearLayout box = new LinearLayout(c);
+        box.setTag(CLOCK_TAG);
+        box.setOrientation(LinearLayout.HORIZONTAL);
+        box.setGravity(Gravity.CENTER_VERTICAL);
+        box.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        android.widget.TextClock time = new android.widget.TextClock(c);
+        time.setFormat24Hour("HH:mm");
+        time.setFormat12Hour("h:mm");
+        time.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 24);
+        time.setTextColor(PUi.col(c, R.color.bn_text));
+        time.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, 700, false));
+        time.setIncludeFontPadding(false);
+        box.addView(time, PUi.wrap());
+        View rule = new View(c);   // a hairline between the time and the date
+        rule.setBackgroundColor((PUi.col(c, R.color.bn_text_2) & 0x00FFFFFF) | 0x66000000);
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(Math.max(1, PUi.dp(c, 1)), PUi.dp(c, 22));
+        rl.leftMargin = PUi.dp(c, 14);
+        rl.rightMargin = PUi.dp(c, 14);
+        box.addView(rule, rl);
+        android.widget.TextClock date = new android.widget.TextClock(c);
+        date.setFormat24Hour("EEE, d MMM");
+        date.setFormat12Hour("EEE, d MMM");
+        date.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16);
+        date.setTextColor(PUi.col(c, R.color.bn_text_2));
+        date.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, 500, false));
+        date.setIncludeFontPadding(false);
+        box.addView(date, PUi.wrap());
+        frame.addView(box, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START));
+        Runnable place = () -> {
+            android.view.WindowInsets in = box.getRootWindowInsets();
+            android.graphics.Insets i = in == null ? android.graphics.Insets.NONE : in.getInsets(android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout());
+            FrameLayout.LayoutParams l = (FrameLayout.LayoutParams) box.getLayoutParams();
+            int top = i.top + PUi.dp(c, 12), left = i.left + PUi.dp(c, 24), h = bar.getHeight();
+            if (l.topMargin != top || l.leftMargin != left || (h > 0 && l.height != h)) {
+                l.topMargin = top; l.leftMargin = left; if (h > 0) l.height = h;
+                box.setLayoutParams(l);
+            }
+        };
+        place.run();
+        bar.addOnLayoutChangeListener((v, a1, a2, a3, a4, a5, a6, a7, a8) -> box.post(place));
+        bar.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View v) {}
+            @Override public void onViewDetachedFromWindow(View v) { if (box.getParent() == frame) frame.removeView(box); }
+        });
     }
 
     /**
@@ -2847,9 +2904,11 @@ public final class Library {
             keyBar.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
             keyBar.setMinimumHeight(PUi.dp(a, 40));
             keyBar.setBackground(keyBarLine());
-            LinearLayout.LayoutParams klp = PUi.fill();
-            klp.topMargin = PUi.dp(a, 8);
-            box.addView(keyBar, klp);
+            View holder = new View(a);   // GANUPI: the bar's place in the column; the bar itself stands on the frame across the screen (floatBar)
+            LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, PUi.dp(a, 40));
+            hl.topMargin = PUi.dp(a, 8);
+            box.addView(holder, hl);
+            floatBar(keyBar, holder);
         }
         unclip(sh);
         fillFacts(ks.get(at));
@@ -2927,6 +2986,49 @@ public final class Library {
         box.setLayoutParams(lp);
     }
 
+    private static final String KEYS_TAG = "ganupi.homekeys";
+    /** GANUPI: the console footer's height over the screen's bottom edge, Home's and a game page's (GamePage.keyBar): the line at the same place on both */
+    static final int KEYS_DP = 64;
+
+    /**
+     * GANUPI: the key bar spans the screen as the bar at the top right sits, its ends 16 dp in from the window's edges (clear of the bars and a cutout),
+     * not the page's column: it stands on the page's frame (a view outside its parent's bounds gets no touch), level with a holder of its height that
+     * keeps its place at the bottom of the column; it leaves the frame with the holder
+     */
+    private static void floatBar(View bar, View holder) {
+        holder.post(() -> {
+            FrameLayout frame = null;
+            for (android.view.ViewParent p = holder.getParent(); p != null; p = p.getParent())
+                if (p instanceof android.widget.ScrollView && p.getParent() instanceof FrameLayout) { frame = (FrameLayout) p.getParent(); break; }
+            if (frame == null || !holder.isAttachedToWindow()) return;
+            View old = frame.findViewWithTag(KEYS_TAG);
+            if (old != null && old != bar) frame.removeView(old);
+            if (bar.getParent() instanceof ViewGroup && bar.getParent() != frame) ((ViewGroup) bar.getParent()).removeView(bar);
+            bar.setTag(KEYS_TAG);
+            FrameLayout f = frame;
+            // down to the frame's bottom: the keys in the middle between the hairline and the screen's edge (over the navigation bar's room, padded out)
+            if (bar.getParent() == null) f.addView(bar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
+            Runnable place = () -> {
+                android.view.WindowInsets in = bar.getRootWindowInsets();
+                android.graphics.Insets i = in == null ? android.graphics.Insets.NONE : in.getInsets(android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout());
+                int edge = PUi.dp(bar.getContext(), 16);
+                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) bar.getLayoutParams();
+                int tall = PUi.dp(bar.getContext(), KEYS_DP) + i.bottom;
+                if (bar.getPaddingBottom() != i.bottom || bar.getMinimumHeight() != tall) { bar.setPadding(0, 0, 0, i.bottom); bar.setMinimumHeight(tall); }
+                if (lp.leftMargin != i.left + edge || lp.rightMargin != i.right + edge) {   // GANUPI: as GamePage's footer: KEYS_DP tall over the bottom edge
+                    lp.leftMargin = i.left + edge; lp.rightMargin = i.right + edge;
+                    bar.post(() -> bar.setLayoutParams(lp));
+                }
+            };
+            place.run();
+            holder.addOnLayoutChangeListener((v, l, t, r, b2, ol, ot, or, ob) -> place.run());
+            holder.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override public void onViewAttachedToWindow(View v) {}
+                @Override public void onViewDetachedFromWindow(View v) { if (bar.getParent() == f) f.removeView(bar); }
+            });
+        });
+    }
+
     /** The key bar's hairline at its top, across the page as a console's footer */
     private Drawable keyBarLine() {
         int c = (PUi.col(a, R.color.bn_text_2) & 0x00FFFFFF) | 0x40000000;
@@ -2983,6 +3085,20 @@ public final class Library {
         Runnable primary = k.tap, second = k.secondAction();
         if (keyBar != null) {   // the console's footer: what A and Y do for this game
             keyBar.removeAllViews();
+            // GANUPI: at the footer's left, how long the game was played (the numbers bold); the keys at its right
+            dev.peanuts.launch.PlayLedger.Entry pe = playTimes.get(k.r.id().toUpperCase(Locale.ROOT));
+            TextView pt = new TextView(a);
+            if (pe != null && pe.ms > 0 && !k.building && k.r.status() == READY) {
+                String num = dev.peanuts.launch.PlayLedger.text(pe.ms);
+                android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(num + "  played");
+                sb.setSpan(new android.text.style.ForegroundColorSpan(PUi.col(a, R.color.bn_text)), 0, num.length(), 0);
+                sb.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, num.length(), 0);
+                pt = PUi.text(a, "", 15, R.color.bn_text_2, 500);
+                pt.setText(sb);
+                pt.setSingleLine(true);
+                pt.setPadding(PUi.dp(a, 4), 0, 0, 0);
+            }
+            keyBar.addView(pt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             keyHint("A", p, primary, k.plays);
             keyHint("Y", q, second, false);
         }
@@ -3022,7 +3138,7 @@ public final class Library {
         facts.addView(line, lineLp);
         if (dual) return;   // the bottom screen's card has the rest
 
-        if (!homeTimes && e != null && e.ms > 0 && !k.building && st == READY) {   // GANUPI: only how long it was played, under its name
+        if (!homeTimes && keyBar == null && e != null && e.ms > 0 && !k.building && st == READY) {   // GANUPI: how long it was played, under its name (with no footer)
             TextView pt = PUi.text(a, dev.peanuts.launch.PlayLedger.text(e.ms) + " played", 15, R.color.bn_text_2, 500);
             pt.setSingleLine(true);
             pt.setGravity(along);

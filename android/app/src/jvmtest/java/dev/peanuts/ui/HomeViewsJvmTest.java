@@ -21,9 +21,9 @@ public final class HomeViewsJvmTest {
 
     public static void main(String[] args) {
         // the stored word
-        check("none: Grid", HomeViews.of(null), GRID);
-        check("unknown (a newer version's): Grid", HomeViews.of("shelves"), GRID);
-        for (int v = 0; v < HomeViews.COUNT; v++) check("round trip " + v, HomeViews.of(HomeViews.KEYS[v]), v);
+        check("none: Carousel", HomeViews.of(null), HomeViews.CAROUSEL);   // GANUPI: one view
+        check("unknown: Carousel", HomeViews.of("shelves"), HomeViews.CAROUSEL);
+        for (int v = 0; v < HomeViews.COUNT; v++) check("every stored word: Carousel " + v, HomeViews.of(HomeViews.KEYS[v]), HomeViews.CAROUSEL);
         check("six names", HomeViews.NAMES.length + "," + HomeViews.ICONS.length, "6,6");
 
         // the View button: every view once, then Grid again
@@ -42,11 +42,11 @@ public final class HomeViewsJvmTest {
 
         // the library's buttons that show (Find, Sort, View, Build all): what is left of Home's bar is drawn without a gap where one went
         check("no games: none", Arrays.toString(HomeViews.tools(false, true, true, true)), "[false, false, false, false]");
-        check("one game: View only", Arrays.toString(HomeViews.tools(true, false, false, false)), "[false, false, true, false]");
-        check("one game, Find has words to clear", Arrays.toString(HomeViews.tools(true, false, true, false)), "[true, false, true, false]");
-        check("several games", Arrays.toString(HomeViews.tools(true, true, false, false)), "[true, true, true, false]");
-        check("several, something to build", Arrays.toString(HomeViews.tools(true, true, false, true)), "[true, true, true, true]");
-        check("one game to build", Arrays.toString(HomeViews.tools(true, false, false, true)), "[false, false, true, true]");
+        check("one game: nothing (no View button)", Arrays.toString(HomeViews.tools(true, false, false, false)), "[false, false, false, false]");
+        check("one game, Find has words to clear", Arrays.toString(HomeViews.tools(true, false, true, false)), "[true, false, false, false]");
+        check("several games", Arrays.toString(HomeViews.tools(true, true, false, false)), "[true, true, false, false]");
+        check("several, something to build", Arrays.toString(HomeViews.tools(true, true, false, true)), "[true, true, false, true]");
+        check("one game to build", Arrays.toString(HomeViews.tools(true, false, false, true)), "[false, false, false, true]");
 
         // columns
         check("Grid on the Thor, a phone on its side, upright", HomeViews.columns(GRID, 731) + "," + HomeViews.columns(GRID, 600) + "," + HomeViews.columns(GRID, 411), "4,3,2");
