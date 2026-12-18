@@ -251,6 +251,7 @@ static int in_txn_dir(const char *hp) { return save_txn_from_path(hp); }
 static int rm_tree(const char *p);
 // Reads and checks a RomFS image's header and index; NULL (and a red line) when it is not a complete image. A NUP container package
 // ("<file>.nup[:<selector>]", nup_image.h, peanuts-docs/development/android/NUP.md) opens as an image too
+static void nup_warm(const char *spec);   // GANUPI: below
 static romfs_img *img_open(const char *path) {
     // PEANUTS begin: a dump spec (peanuts_nsp.h) opens as an image too. The dumps must be the running game's: its application ID and its main module's build ID
     // are checked there. Whatever cannot be read this way is one red line here and no mount (the callers fail as for a .nup that does not open)
@@ -275,6 +276,7 @@ static romfs_img *img_open(const char *path) {
 #endif
         if (m) LOG("fs NUP %s: %llu entries, %llu compressed files (decompressed when opened, cache %llu MiB)", path, (unsigned long long)m->n,
                    (unsigned long long)((nup_aux *)m->aux)->nz, (unsigned long long)(((nup_aux *)m->aux)->budget >> 20));
+        if (m) nup_warm(path);   // GANUPI: the game file read ahead into RAM where the phone has room
         else LOG("[RED] fs NUP %s: %s (errno=%d)", path, why, errno);
         return m;
     }
@@ -284,6 +286,61 @@ static romfs_img *img_open(const char *path) {
     if (m && m->damaged) LOG("[RED] fs RomFS image %s: damaged files %llu: the image marks them as failing a hash check when it was made; a crash or a wrong picture may come from their bytes", path, (unsigned long long)m->damaged);
     return m;
 }
+// GANUPI begin: the game file in RAM. A .nup on a memory card reads slowly when the game first asks for a part of it (2.2 MB took 312 ms on a Lenovo TB323FU's
+// card, a 0.7 s frame of Mario Tennis Aces as a court came into view, its crowd late to appear). Where the phone has room to spare (MemAvailable at least the
+// file's size and 3 GiB more) a background thread at the lowest priority reads the whole file once, so the kernel's page cache holds it and the game's reads are
+// served from RAM. Nothing is kept by the process: the kernel gives the pages back when another app needs them. DM_NUP_WARM=0 off, 1 whatever the memory
+#if defined(__ANDROID__)
+#include <pthread.h>
+#include <sys/resource.h>
+#include <time.h>
+static uint64_t nupw_avail_mb(void) {
+    FILE *f = fopen("/proc/meminfo", "r"); char l[128]; uint64_t kb = 0;
+    if (!f) return 0;
+    while (fgets(l, sizeof l, f)) if (!strncmp(l, "MemAvailable:", 13)) { kb = strtoull(l + 13, NULL, 10); break; }
+    fclose(f);
+    return kb >> 10;
+}
+static void *nupw_run(void *arg) {
+    int fd = (int)(intptr_t)arg;
+    setpriority(PRIO_PROCESS, 0, 19);
+    struct stat st; if (fstat(fd, &st) || st.st_size <= 0) { close(fd); return NULL; }
+    const char *e = getenv("DM_NUP_WARM"); int force = e && !strcmp(e, "1");
+    uint64_t mb = (uint64_t)st.st_size >> 20, av = nupw_avail_mb();
+    if (!force && av < mb + 3072) { LOG("game file in RAM: not read ahead (%llu MiB, %llu MiB available, wants %llu; DM_NUP_WARM=1 reads it all the same)", (unsigned long long)mb, (unsigned long long)av, (unsigned long long)(mb + 3072)); close(fd); return NULL; }
+    posix_fadvise(fd, 0, 0, POSIX_FADV_WILLNEED);
+    size_t cap = 8u << 20; char *b = malloc(cap);
+    struct timespec t0, t1; clock_gettime(CLOCK_MONOTONIC, &t0);
+    uint64_t done = 0;
+    if (b) for (off_t o = 0; o < st.st_size;) { ssize_t r = pread(fd, b, cap, o); if (r <= 0) break; o += r; done += (uint64_t)r; }
+    clock_gettime(CLOCK_MONOTONIC, &t1);
+    free(b); close(fd);
+    double s = (t1.tv_sec - t0.tv_sec) + (t1.tv_nsec - t0.tv_nsec) / 1e9;
+    LOG("game file in RAM: %llu of %llu MiB read ahead into the page cache in %.1f s (%llu MiB were available; DM_NUP_WARM=0 off)", (unsigned long long)(done >> 20), (unsigned long long)mb, s, (unsigned long long)av);
+    return NULL;
+}
+static void nup_warm(const char *spec) {
+    const char *e = getenv("DM_NUP_WARM"); if (e && !strcmp(e, "0")) return;
+    const char *x = strstr(spec, ".nup"); if (!x) return;
+    char file[1100]; int n = (int)(x + 4 - spec); if (n <= 0 || n >= (int)sizeof file) return;
+    memcpy(file, spec, (size_t)n); file[n] = 0;
+    static char seen[4][1100]; static int nseen; static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
+    pthread_mutex_lock(&mu);
+    for (int i = 0; i < nseen; i++) if (!strcmp(seen[i], file)) { pthread_mutex_unlock(&mu); return; }
+    if (nseen < 4) strcpy(seen[nseen++], file);
+    pthread_mutex_unlock(&mu);
+    int fd = -1;
+    if (!strncmp(file, "fd:", 3)) { int k = atoi(file + 3); if (k >= 0) fd = fcntl(k, F_DUPFD_CLOEXEC, 0); }   // the launcher's descriptor (fd:<n>/<name>)
+    else fd = open(file, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return;
+    pthread_t t; pthread_attr_t at; pthread_attr_init(&at); pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED);
+    if (pthread_create(&t, &at, nupw_run, (void *)(intptr_t)fd)) close(fd);
+    pthread_attr_destroy(&at);
+}
+#else
+static void nup_warm(const char *spec) { (void)spec; }
+#endif
+// GANUPI end
 // The entry a path names in an image: each component is a binary search of its directory's children, which the packer sorted by name (bytes, a shorter prefix first)
 static int64_t img_find(const romfs_img *m, const char *rest) {
     uint64_t k = 0;
