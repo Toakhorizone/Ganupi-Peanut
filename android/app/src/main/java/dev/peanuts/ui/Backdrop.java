@@ -447,21 +447,12 @@ public final class Backdrop {
         FILL.setShader(null);
     }
 
-    // ---- Slate and Chalk: a console home. One quiet gradient from top to bottom, a soft glow of the accent at the top left; nothing moves ----
+    // ---- Slate and Chalk: a console home. One flat colour; nothing moves ----
 
     private static void console(Canvas c, float ox, float oy, float fw, float fh, float vw, float vh, boolean light) {
-        FILL.setShader(made(light ? "chalk" : "slate", fw, fh, 0, () -> new LinearGradient(0, 0, 0, fh,
-                light ? 0xFFF5F9FF : 0xFF1C1F25, light ? 0xFFE2ECFA : 0xFF111317, Shader.TileMode.CLAMP)));   // GANUPI: Light, a sky blue
+        FILL.setShader(null);   // GANUPI: one flat colour, no gradient or glow: the theme's pnBg (Chalk, Slate)
+        FILL.setColor(light ? 0xFFEEF4FC : 0xFF16181D);
         c.drawRect(ox, oy, ox + vw, oy + vh, FILL);
-        float r = Math.max(fw, fh) * 0.7f;
-        FILL.setShader(made(light ? "chalk-glow" : "slate-glow", fw, fh, 0, () -> new RadialGradient(fw * 0.12f, fh * 0.05f, r,
-                light ? 0x332F7DE1 : 0x2636C5F0, 0x00000000, Shader.TileMode.CLAMP)));
-        c.drawRect(ox, oy, ox + vw, oy + vh, FILL);
-        if (light) {   // GANUPI: and a soft cyan glow from the far corner, so Light is not flat
-            FILL.setShader(made("chalk-glow2", fw, fh, 0, () -> new RadialGradient(fw * 0.95f, fh * 1.0f, r * 0.8f, 0x2438BDF8, 0x00000000, Shader.TileMode.CLAMP)));
-            c.drawRect(ox, oy, ox + vw, oy + vh, FILL);
-        }
-        FILL.setShader(null);
     }
 
     // ---- Monochrome: charcoal silk. Soft folds of light drift very slowly across both screens, under a fine film grain and a soft vignette ----
