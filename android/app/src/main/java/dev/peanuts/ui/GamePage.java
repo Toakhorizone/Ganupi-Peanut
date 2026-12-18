@@ -776,13 +776,7 @@ public final class GamePage {
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
         bar.setMinimumHeight(PUi.dp(a, Library.KEYS_DP));
-        int c = (PUi.col(a, R.color.bn_text_2) & 0x00FFFFFF) | 0x40000000;
-        android.graphics.drawable.GradientDrawable line = new android.graphics.drawable.GradientDrawable();
-        line.setColor(c);
-        android.graphics.drawable.LayerDrawable d = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[] {line});
-        d.setLayerGravity(0, Gravity.TOP | Gravity.FILL_HORIZONTAL);
-        d.setLayerHeight(0, Math.max(1, PUi.dp(a, 1)));
-        bar.setBackground(d);
+        // GANUPI: no hairline over the footer (as Home's)
         frame.addView(bar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
         return bar;
     }

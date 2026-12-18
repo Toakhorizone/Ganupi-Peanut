@@ -2903,7 +2903,7 @@ public final class Library {
             keyBar.setOrientation(LinearLayout.HORIZONTAL);
             keyBar.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
             keyBar.setMinimumHeight(PUi.dp(a, 40));
-            keyBar.setBackground(keyBarLine());
+            // GANUPI: no hairline over the footer: the keys alone, as a console's home
             View holder = new View(a);   // GANUPI: the bar's place in the column; the bar itself stands on the frame across the screen (floatBar)
             LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, PUi.dp(a, 40));
             hl.topMargin = PUi.dp(a, 8);
@@ -3029,16 +3029,6 @@ public final class Library {
         });
     }
 
-    /** The key bar's hairline at its top, across the page as a console's footer */
-    private Drawable keyBarLine() {
-        int c = (PUi.col(a, R.color.bn_text_2) & 0x00FFFFFF) | 0x40000000;
-        GradientDrawable line = new GradientDrawable();
-        line.setColor(c);
-        android.graphics.drawable.LayerDrawable d = new android.graphics.drawable.LayerDrawable(new Drawable[] {line});
-        d.setLayerGravity(0, Gravity.TOP | Gravity.FILL_HORIZONTAL);
-        d.setLayerHeight(0, Math.max(1, PUi.dp(a, 1)));
-        return d;
-    }
 
     /**
      * GANUPI: the footer's bottom left corner: the controller in use (its name, "+1" with another) or "No controller", the theme's controller icon before it;
@@ -3073,30 +3063,6 @@ public final class Library {
             @Override public void onViewDetachedFromWindow(View v) { Pads.unwatch(change); }
         });
         h.setFocusable(false);
-        return h;
-    }
-
-    /** GANUPI: the footer's guide (the questions and answers, upstream's FAQ in Home's top bar): its icon and word, as a key's hint; a tap opens it */
-    private View guideHint() {
-        LinearLayout h = PUi.row(a);
-        h.setGravity(Gravity.CENTER_VERTICAL);
-        h.setPadding(PUi.dp(a, 10), PUi.dp(a, 6), PUi.dp(a, 10), PUi.dp(a, 6));
-        h.setBackground(ThemeParts.pressable(a, ThemeParts.Part.BUTTON, Color.TRANSPARENT, PUi.dp(a, 14), 0, 0));
-        ImageView g = new ImageView(a);
-        g.setImageResource(R.drawable.ic_wiki);
-        g.setImageTintList(android.content.res.ColorStateList.valueOf(PUi.col(a, R.color.bn_text)));
-        h.addView(g, new LinearLayout.LayoutParams(PUi.dp(a, 22), PUi.dp(a, 22)));
-        TextView t = PUi.text(a, "Guide", 15, R.color.bn_text, 600);
-        t.setSingleLine(true);
-        LinearLayout.LayoutParams tl = PUi.wrap();
-        tl.leftMargin = PUi.dp(a, 8);
-        h.addView(t, tl);
-        h.setOnClickListener(v -> {
-            Haptics.play(v, Haptics.Word.CLICK);
-            if (a instanceof dev.nxnative.android.MainActivity) ((dev.nxnative.android.MainActivity) a).openLink(dev.nxnative.android.MainActivity.WIKI_URL);
-        });
-        h.setFocusable(false);
-        h.setContentDescription("Guide: questions and answers");
         return h;
     }
 
@@ -3145,13 +3111,8 @@ public final class Library {
         Runnable primary = k.tap, second = k.secondAction();
         if (keyBar != null) {   // the console's footer: what A and Y do for this game
             keyBar.removeAllViews();
-            // GANUPI: at the footer's left the controller in use, then the guide; the keys at its right
-            keyBar.addView(padHint(), PUi.wrap());
-            LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            gl.leftMargin = PUi.dp(a, 12);
-            LinearLayout guideBox = PUi.row(a);
-            guideBox.addView(guideHint(), PUi.wrap());
-            keyBar.addView(guideBox, gl);
+            // GANUPI: at the footer's left the controller in use; the keys at its right
+            keyBar.addView(padHint(), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             keyHint("A", p, primary, k.plays);
             keyHint("Y", q, second, false);
         }
