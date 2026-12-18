@@ -5,7 +5,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * The ten sections of Settings (in place of one long page), as data: each section's label, icon,
+ * The eleven sections of Settings (in place of one long page), as data: each section's label, icon,
  * line under its title and groups, and in each group the rows by their title as Settings builds them (upstream's MainActivity.buildSettings and
  * LibrarySettings.add), each with the Peanuts icon of its tile. SettingsPage puts the rows Settings built into these places. A row this table does not
  * know (upstream added one) goes to the section of the heading it was built under, in a group "More", so nothing is lost after an update.
@@ -56,13 +56,21 @@ public final class SettingsSections {
 
     public static final List<Section> ALL = Collections.unmodifiableList(java.util.Arrays.asList(
             new Section("library", "Library", "library", "Where the app finds your games, the space they take and the time you played.",
-                    new Group("Games", r("Your games", "library"), r("Add game", "add"), r("Rescan", "search")),   // GANUPI: the game list (SettingsGames)
-                    new Group("Folders", r("Game folder", "folder-games"), r("Update and DLC folder", "addons"), r("Build folder", "folder-build"), r("Saves folder", "folder-saves"), r("Frontend pictures", "picture"), r("Frontend folder", "external"), r("Add folder", "add"),
+                    new Group("Games", r("Add game", "add"), r("Rescan", "search")),
+                    new Group("Folders", r("Game folder", "folder-games"), r("Update and DLC folder", "addons"), r("Saves folder", "folder-saves"), r("Frontend pictures", "picture"), r("Frontend folder", "external"), r("Add folder", "add"),
                             r("Folders", "folder")),
-                    new Group("Builds", r("Only while charging", "battery"), r("Overnight", "sleep")),
                     new Group("PC", r("Ignore PCs", "link")),
-                    new Group("Space", r("Load NSP / XCI directly", "storage"), r("Free up space", "trash"), r("Storage", "storage")),
+                    new Group("Space", r("Storage", "storage")),
                     new Group("Play time", r("Played", "clock"))),
+            // GANUPI: Build, a section of its own: the games and their builds (SettingsGames, with each build's progress), where a build goes, when it runs, the
+            // space it frees and the build kits. Its rows were Library's (Your games, Build folder, Builds, Load NSP / XCI directly, Free up space), Screens'
+            // (Keep the screen on while preparing) and App's (Build kits)
+            new Section("build", "Build", "build", "The games to build and their progress, where a build goes, when it runs and the space it takes.",
+                    new Group("Games", r("Your games", "library")),   // the game list (SettingsGames)
+                    new Group("Where", r("Build folder", "folder-build"), r("Load NSP / XCI directly", "storage")),
+                    new Group("When", r("Only while charging", "battery"), r("Overnight", "sleep"), r("Keep the screen on while preparing", "awake")),
+                    new Group("Space", r("Free up space", "trash")),
+                    new Group("Kits", r("Build kits", "kit"))),
             new Section("console", "Console", "console", "What games find on a console of their own: its keys, its firmware, its language and its clock.",
                     new Group("Keys and firmware", r("Keys", "key"), r("Firmware", "firmware")),
                     new Group("Language", r("Console language", "language")),
@@ -82,7 +90,7 @@ public final class SettingsSections {
                             r("Match main screen brightness", "sun")),
                     new Group("Companion", r("Companion beside the game", "beside"), r("Companion on a TV", "tv-companion"), r("Dual-screen companions", "companion")),
                     new Group("TV", r("TV and monitors", "tv")),
-                    new Group("Display", r("Screen rotation", "screen-landscape"), r("Keep the screen on while preparing", "awake"))),
+                    new Group("Display", r("Screen rotation", "screen-landscape"))),
             new Section("users", "Users", "user", "Who plays, and the Miis and amiibo games can use.",
                     new Group("Users", r("Users", "user")),
                     new Group("Miis", r("Miis", "mii")),
@@ -93,7 +101,7 @@ public final class SettingsSections {
                     new Group("Pop-ups", r("Pop-ups", "info"), r("Place in games", "aim"), r("Pop-up time", "clock"), r("Pop-up size", "scale"),
                             r("Pop-ups at once", "layers"), r("Pop-up sound", "sound")),
                     new Group("In-game panel", r("Mods tab", "mods")),
-                    new Group("Updates", r("App update", "download"), r("Check for updates", "update"), r("Changelog", "log"), r("Beta updates", "update"), r("Build kits", "kit"), r("Mod kits", "kit")),
+                    new Group("Updates", r("App update", "download"), r("Check for updates", "update"), r("Changelog", "log"), r("Beta updates", "update"), r("Mod kits", "kit")),
                     new Group("Extras", r("Smooth Experience", "peanut"), r("Preparing graphics notice", "hourglass"),
                             r("Graphics driver notice", "driver"), r("Play with other apps' sound", "audio"))),
             new Section("help", "Help", "info", "Checks for this device, the log, and answers to common questions.",
@@ -105,16 +113,16 @@ public final class SettingsSections {
 
     /** What each section holds, in a few words: a tablet's tile of it (SettingsPage's hub) */
     private static final String[][] SUMMARY = {
-            {"library", "Game, update and DLC folders, builds, space and play time"}, {"console", "Keys, firmware, language and the clock"},
+            {"library", "Game, update and DLC folders, saves, space and play time"}, {"build", "Your games and their builds, the build folder, when builds run and the space they take"}, {"console", "Keys, firmware, language and the clock"},
             {"graphics", "GPU driver, picture and speed"}, {"controls", "Buttons, touch controls and the controller"},
-            {"screens", "Both screens, the companion, a TV, rotation, keeping the screen on"}, {"users", "Users, Miis and amiibo"},
+            {"screens", "Both screens, the companion, a TV and rotation"}, {"users", "Users, Miis and amiibo"},
             {"app", "Home view, theme, haptics, motion, sounds, pop-ups, the in-game panel, updates, Smooth Experience and other apps' sound"},
             {"help", "Readiness check, self-test, log and answers"}, {"developer", "Advanced, tester settings, adb and Developer view"},
-            {"about", "The app, its version, its games, credits and licenses"}};
+            {"about", "The app, its version, its games, and the licenses and credits"}};
 
     /** A section's few words of what it holds; its line when there are none. Screens' on a device without a second screen speaks of one screen */
     public static String summary(Section s, DeviceScreens.Kind kind) {
-        if (s.key.equals("screens") && kind != DeviceScreens.Kind.TWO_SCREENS) return "The companion beside the game, a TV, rotation, keeping the screen on";
+        if (s.key.equals("screens") && kind != DeviceScreens.Kind.TWO_SCREENS) return "The companion beside the game, a TV and rotation";
         for (String[] x : SUMMARY) if (x[0].equals(s.key)) return x[1];
         return s.line;
     }
@@ -169,7 +177,7 @@ public final class SettingsSections {
 
     /** What each section holds in the fewest words: a phone's card of it when it has no value to show */
     private static final String[][] BRIEF = {
-            {"library", "Folders, builds and space"}, {"console", "Keys, firmware and the clock"}, {"graphics", "Driver, picture and speed"},
+            {"library", "Folders, saves and space"}, {"build", "Games, folder and when"}, {"console", "Keys, firmware and the clock"}, {"graphics", "Driver, picture and speed"},
             {"controls", "Buttons, touch and controller"}, {"screens", "Companion, TV and rotation"}, {"users", "Users, Miis and amiibo"},
             {"app", "Look, feel and updates"}, {"help", "Checks, log and answers"}, {"developer", "Advanced and testing"},
             {"about", "The app, credits and licenses"}};
