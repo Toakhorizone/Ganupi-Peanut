@@ -1057,7 +1057,7 @@ public final class BottomPanel extends Presentation {
             line.setStrokeJoin(Paint.Join.ROUND);
         }
 
-        private boolean isShape() { return key.equals("cross") || key.equals("circle") || key.equals("square") || key.equals("triangle"); }
+        private boolean isShape() { return key.equals("cross") || key.equals("circle") || key.equals("square") || key.equals("triangle") || key.equals("menu") || key.equals("sort"); }
 
         @Override public void draw(Canvas canvas) {
             Rect r = getBounds();
@@ -1073,6 +1073,12 @@ public final class BottomPanel extends Presentation {
                     return;
                 case "square":
                     canvas.drawRect(cx - s * 0.9f, cy - s * 0.9f, cx + s * 0.9f, cy + s * 0.9f, line);
+                    return;
+                case "sort":   // GANUPI: Sort: three lines, shorter downwards, from the left
+                    for (int i = -1; i <= 1; i++) canvas.drawLine(cx - s * 0.95f, cy + i * s * 0.62f, cx - s * 0.95f + s * 1.9f * (1f - (i + 1) * 0.3f), cy + i * s * 0.62f, line);
+                    return;
+                case "menu":   // GANUPI: Start / Menu: three lines
+                    for (int i = -1; i <= 1; i++) canvas.drawLine(cx - s * 0.95f, cy + i * s * 0.62f, cx + s * 0.95f, cy + i * s * 0.62f, line);
                     return;
                 case "triangle":
                     path.rewind();

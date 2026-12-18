@@ -498,12 +498,12 @@ public final class GamePage {
         File kept = new File(dev.peanuts.PeanutsPrefs.iconsDir(a), f.titleId.toUpperCase(java.util.Locale.ROOT) + ".png");
         new Thread(() -> {
             Bitmap b = kept.isFile() ? BitmapFactory.decodeFile(kept.getPath()) : null;
-            if (b != null) a.runOnUiThread(() -> { if (cover.getDrawable() == null) cover.setImageBitmap(b); cover.post(() -> CoverBackdrop.under(cover, b)); });   // GANUPI: and behind the page, as on Home
+            if (b != null) a.runOnUiThread(() -> { if (cover.getDrawable() == null) cover.setImageBitmap(b); cover.post(() -> CoverBackdrop.under(cover, f.titleId, b)); });   // GANUPI: and behind the page, as on Home
         }, "peanuts-game-cover").start();
         if (f.meta == null) return;
         boolean chosen = GamePictures.ownCover(a, f.titleId);   // the player's cover (Game options › Pictures) wins over the game's own, whichever is read first
         f.meta.accept((icon, v, p) -> a.runOnUiThread(() -> {
-            if (icon != null && !chosen && cover.getDrawable() == null) { cover.setImageBitmap(icon); cover.post(() -> CoverBackdrop.under(cover, icon)); }
+            if (icon != null && !chosen && cover.getDrawable() == null) { cover.setImageBitmap(icon); if (!f.titleId.equalsIgnoreCase(CoverBackdrop.shown())) cover.post(() -> CoverBackdrop.under(cover, f.titleId, icon)); }
             boolean any = false;
             if (v != null && !v.isEmpty()) { version.setText(v); version.setVisibility(View.VISIBLE); any = true; }
             if (p != null && !p.isEmpty()) { publisher.setText(p); publisher.setVisibility(View.VISIBLE); any = true; }
