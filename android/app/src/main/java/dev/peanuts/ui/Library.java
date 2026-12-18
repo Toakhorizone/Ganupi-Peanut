@@ -520,20 +520,19 @@ public final class Library {
 
     // ---- GANUPI: Settings › Library's game list (SettingsGames): every game, to build native, play or remove; Home shows only the ones ready to play ----
 
-    /** GANUPI: Home with no game ready to play: the theme's controller icon in a soft disc, a line and Open Library, in the middle of the screen */
+    /** GANUPI: Home with no game ready to play: the theme's controller icon (no disc behind it), a line and Open Library, in the middle of the screen */
     private TextView emptyHome() {
         LinearLayout c = new LinearLayout(a);
         c.setOrientation(LinearLayout.VERTICAL);
         c.setGravity(Gravity.CENTER);
         c.setMinimumHeight(PUi.dp(a, Math.max(260, heightDp() - 120)));
         FrameLayout disc = new FrameLayout(a);
-        disc.setBackground(PUi.round(PUi.col(a, R.color.bn_tint), PUi.dp(a, 999), 0, 0));
         ImageView icon = new ImageView(a);
         icon.setImageDrawable(Icons.get(a, "controller", Icons.Ink.NORMAL));   // the theme's own icon: its ink is the theme's text colour, its dots the accent
         icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
         icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        int d = PUi.dp(a, 132);
-        disc.addView(icon, new FrameLayout.LayoutParams(PUi.dp(a, 72), PUi.dp(a, 72), Gravity.CENTER));
+        int d = PUi.dp(a, 112);
+        disc.addView(icon, new FrameLayout.LayoutParams(d, d, Gravity.CENTER));
         c.addView(disc, new LinearLayout.LayoutParams(d, d));
         TextView title = PUi.text(a, "No game ready to play yet", 22, R.color.bn_text, 800);
         title.setGravity(Gravity.CENTER);
