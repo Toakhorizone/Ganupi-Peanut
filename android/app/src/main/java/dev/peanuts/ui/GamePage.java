@@ -196,7 +196,6 @@ public final class GamePage {
         Pane p = new Pane(a);
         p.setOrientation(LinearLayout.VERTICAL);
         content.addView(p, PUi.fill());
-        content.setGravity(area == null && wide(a) ? Gravity.CENTER_VERTICAL : Gravity.TOP);   // GANUPI: the tiles in the middle of the screen's height, beside the game (a console's page)
         pane = p;
         paneLast = null;
         boolean wide = wide(a);
@@ -205,6 +204,7 @@ public final class GamePage {
         if (area == null) {
             if (!wide) phoneTop(a, p, f);
             hub(a, p, got, f, wide);
+            if (wide && panelView instanceof Panel && ((Panel) panelView).cover != null) alignTiles((Panel) panelView, p, content);   // GANUPI
         } else areaPage(a, p, got, f, area, wide);
         watchFocus(a);
         boolean enter = entering;
@@ -726,6 +726,26 @@ public final class GamePage {
         android.app.AlertDialog d = b.create();
         Feel.dialog(d);
         d.show();
+    }
+
+    /**
+     * GANUPI: the tiles' heading starts level with the top of the game's cover (the panel centres the game in the height): the pane moves down by the cover's
+     * top less its own, in layout positions (an entering page's slide does not count), each time the cover is laid out
+     */
+    private static void alignTiles(Panel side, LinearLayout p, LinearLayout content) {
+        View cover = side.cover;
+        cover.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+                if (pane != p || !p.isAttachedToWindow()) { v.removeOnLayoutChangeListener(this); return; }
+                if (!(content.getParent() instanceof ScrollView)) return;
+                ScrollView sv = (ScrollView) content.getParent();
+                int coverTop = side.getTop() + cover.getTop();   // both in the frame: the panel and the scroll are its children
+                int paneTop = sv.getTop() + sv.getPaddingTop() + content.getTop() + p.getTop() - ((LinearLayout.LayoutParams) p.getLayoutParams()).topMargin;
+                LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) p.getLayoutParams();
+                int want = Math.max(0, coverTop - paneTop);
+                if (want != lp.topMargin) { lp.topMargin = want; p.post(() -> p.setLayoutParams(lp)); }
+            }
+        });
     }
 
     /** GANUPI: "PLAY TIME 3 h 5 min" and "LAST PLAYED 20 Nov 2026" side by side, a small accent label over each figure; null when never played */
