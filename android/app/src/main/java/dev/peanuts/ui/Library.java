@@ -3040,6 +3040,66 @@ public final class Library {
         return d;
     }
 
+    /**
+     * GANUPI: the footer's bottom left corner: the controller in use (its name, "+1" with another) or "No controller", the theme's controller icon before it;
+     * it follows a pad coming or going (Pads.watch) while the footer shows
+     */
+    private View padHint() {
+        LinearLayout h = PUi.row(a);
+        h.setGravity(Gravity.CENTER_VERTICAL);
+        h.setPadding(PUi.dp(a, 10), PUi.dp(a, 6), PUi.dp(a, 10), PUi.dp(a, 6));
+        ImageView g = new ImageView(a);
+        g.setImageDrawable(Icons.get(a, "controller", Icons.Ink.NORMAL));
+        h.addView(g, new LinearLayout.LayoutParams(PUi.dp(a, 26), PUi.dp(a, 26)));
+        TextView t = PUi.text(a, "", 15, R.color.bn_text, 600);
+        t.setSingleLine(true);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        t.setMaxWidth(PUi.dp(a, 260));
+        LinearLayout.LayoutParams tl = PUi.wrap();
+        tl.leftMargin = PUi.dp(a, 8);
+        h.addView(t, tl);
+        Runnable say = () -> {
+            String[] names = Pads.names(a);
+            boolean none = names.length == 0;
+            t.setText(none ? "No controller" : names.length == 1 ? names[0] : names[0] + "  +" + (names.length - 1));
+            t.setTextColor(PUi.col(a, none ? R.color.bn_text_2 : R.color.bn_text));
+            g.setAlpha(none ? 0.5f : 1f);
+            h.setContentDescription(none ? "No controller connected" : "Controller connected: " + String.join(", ", names));
+        };
+        say.run();
+        Runnable change = () -> { if (h.isAttachedToWindow()) say.run(); };
+        h.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View v) { Pads.watch(a.getApplicationContext(), change); say.run(); }
+            @Override public void onViewDetachedFromWindow(View v) { Pads.unwatch(change); }
+        });
+        h.setFocusable(false);
+        return h;
+    }
+
+    /** GANUPI: the footer's guide (the questions and answers, upstream's FAQ in Home's top bar): its icon and word, as a key's hint; a tap opens it */
+    private View guideHint() {
+        LinearLayout h = PUi.row(a);
+        h.setGravity(Gravity.CENTER_VERTICAL);
+        h.setPadding(PUi.dp(a, 10), PUi.dp(a, 6), PUi.dp(a, 10), PUi.dp(a, 6));
+        h.setBackground(ThemeParts.pressable(a, ThemeParts.Part.BUTTON, Color.TRANSPARENT, PUi.dp(a, 14), 0, 0));
+        ImageView g = new ImageView(a);
+        g.setImageResource(R.drawable.ic_wiki);
+        g.setImageTintList(android.content.res.ColorStateList.valueOf(PUi.col(a, R.color.bn_text)));
+        h.addView(g, new LinearLayout.LayoutParams(PUi.dp(a, 22), PUi.dp(a, 22)));
+        TextView t = PUi.text(a, "Guide", 15, R.color.bn_text, 600);
+        t.setSingleLine(true);
+        LinearLayout.LayoutParams tl = PUi.wrap();
+        tl.leftMargin = PUi.dp(a, 8);
+        h.addView(t, tl);
+        h.setOnClickListener(v -> {
+            Haptics.play(v, Haptics.Word.CLICK);
+            if (a instanceof dev.nxnative.android.MainActivity) ((dev.nxnative.android.MainActivity) a).openLink(dev.nxnative.android.MainActivity.WIKI_URL);
+        });
+        h.setFocusable(false);
+        h.setContentDescription("Guide: questions and answers");
+        return h;
+    }
+
     /** The key bar: a key's glyph and its word, the way a console's footer names them; a finger can tap it too */
     private void keyHint(String key, String word, Runnable r, boolean heavy) {
         if (keyBar == null || word == null || r == null) return;
@@ -3085,20 +3145,13 @@ public final class Library {
         Runnable primary = k.tap, second = k.secondAction();
         if (keyBar != null) {   // the console's footer: what A and Y do for this game
             keyBar.removeAllViews();
-            // GANUPI: at the footer's left, how long the game was played (the numbers bold); the keys at its right
-            dev.peanuts.launch.PlayLedger.Entry pe = playTimes.get(k.r.id().toUpperCase(Locale.ROOT));
-            TextView pt = new TextView(a);
-            if (pe != null && pe.ms > 0 && !k.building && k.r.status() == READY) {
-                String num = dev.peanuts.launch.PlayLedger.text(pe.ms);
-                android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(num + "  played");
-                sb.setSpan(new android.text.style.ForegroundColorSpan(PUi.col(a, R.color.bn_text)), 0, num.length(), 0);
-                sb.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, num.length(), 0);
-                pt = PUi.text(a, "", 15, R.color.bn_text_2, 500);
-                pt.setText(sb);
-                pt.setSingleLine(true);
-                pt.setPadding(PUi.dp(a, 4), 0, 0, 0);
-            }
-            keyBar.addView(pt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            // GANUPI: at the footer's left the controller in use, then the guide; the keys at its right
+            keyBar.addView(padHint(), PUi.wrap());
+            LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            gl.leftMargin = PUi.dp(a, 12);
+            LinearLayout guideBox = PUi.row(a);
+            guideBox.addView(guideHint(), PUi.wrap());
+            keyBar.addView(guideBox, gl);
             keyHint("A", p, primary, k.plays);
             keyHint("Y", q, second, false);
         }
@@ -3138,7 +3191,7 @@ public final class Library {
         facts.addView(line, lineLp);
         if (dual) return;   // the bottom screen's card has the rest
 
-        if (!homeTimes && keyBar == null && e != null && e.ms > 0 && !k.building && st == READY) {   // GANUPI: how long it was played, under its name (with no footer)
+        if (!homeTimes && e != null && e.ms > 0 && !k.building && st == READY) {   // GANUPI: only how long it was played, under its name
             TextView pt = PUi.text(a, dev.peanuts.launch.PlayLedger.text(e.ms) + " played", 15, R.color.bn_text_2, 500);
             pt.setSingleLine(true);
             pt.setGravity(along);

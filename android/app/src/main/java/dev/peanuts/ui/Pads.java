@@ -55,4 +55,25 @@ public final class Pads {
     }
 
     private static void changed() { for (Runnable r : onChange) r.run(); }
+
+    /** GANUPI: stops telling a change (Home's footer gone) */
+    static void unwatch(Runnable change) { onChange.remove(change); }
+
+    /** GANUPI: the names of the controllers connected (external first, then a handheld's built-in one), each once: Home's footer says them */
+    static String[] names(Context c) {
+        InputManager im = c.getSystemService(InputManager.class);
+        if (im == null) return new String[0];
+        java.util.ArrayList<String> ext = new java.util.ArrayList<>(), built = new java.util.ArrayList<>();
+        java.util.HashSet<String> seen = new java.util.HashSet<>();
+        for (int id : im.getInputDeviceIds()) {
+            InputDevice d = InputDevice.getDevice(id);
+            if (d == null || d.isVirtual() || !(d.supportsSource(InputDevice.SOURCE_GAMEPAD) || d.supportsSource(InputDevice.SOURCE_JOYSTICK))) continue;
+            String key = d.getDescriptor() != null ? d.getDescriptor() : d.getName();   // one pad can show as several devices: once
+            if (!seen.add(key)) continue;
+            String n = d.getName() == null || d.getName().trim().isEmpty() ? "Controller" : d.getName().trim();
+            (d.isExternal() ? ext : built).add(n);
+        }
+        ext.addAll(built);
+        return ext.toArray(new String[0]);
+    }
 }
