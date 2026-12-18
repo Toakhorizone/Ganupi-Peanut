@@ -203,7 +203,8 @@ public final class GameSheet {
         if (needFonts) { p.label = "Choose firmware"; p.line = "Needed once, before the first build"; p.run = () -> LibrarySettings.pickFirmwareSource(a); return p; }
         BuildQueue.Item q = Library.queued(titleId);
         boolean toQueue = q != null || BuildPipeline.queueing();
-        p.label = toQueue ? "Add to queue" : "Build";
+        boolean builtThere = builtAtDestination() != null;   // GANUPI: the chosen destination already holds this game's build: the button says Rebuild
+        p.label = toQueue ? "Add to queue" : builtThere ? "Rebuild" : "Build";
         p.run = this::startBuild;
         String why = blocked();
         if (why != null) { p.enabled = false; p.line = why; return p; }
@@ -1028,7 +1029,8 @@ public final class GameSheet {
         // Destination
         String chosenFolder = PeanutsPrefs.chosenBuildDir(a, titleId);
         String defaultFolder = PeanutsPrefs.buildDir(a);
-        CharSequence dest = chosenFolder != null ? chosenFolder : defaultFolder != null ? "Default: " + defaultFolder : "Default location";
+        CharSequence destName = chosenFolder != null ? chosenFolder : defaultFolder != null ? "Default: " + defaultFolder : "Default location";
+        CharSequence dest = builtAtDestination() != null ? PUi.joined(destName, "already built here: Build becomes Rebuild") : destName;   // GANUPI
         PUi.Setting destination = new PUi.Setting(a, "🗂️", "Destination", building ? null : Haptics.on(Haptics.Word.TICK, v -> pickBuildFolder())).value(dest);
         if (!building) destination.chevron(a);
         destination.view.setEnabled(!building);
@@ -1227,7 +1229,7 @@ public final class GameSheet {
     void explainPrimary() {
         Primary p = primary();
         if (p == null || title == null) return;
-        BottomScreen.Explain e = start("primary", "build", p.label, p.enabled ? (p.label.equals("Build") || p.label.equals("Add to queue")
+        BottomScreen.Explain e = start("primary", "build", p.label, p.enabled ? (p.label.equals("Build") || p.label.equals("Rebuild") || p.label.equals("Add to queue")
                 ? (isDirectBuild() ? "Reads your NSP/XCI files directly (no .nup copy), then builds the game. Keep the original files where they are. "
                         + "It goes on in the background and with the screens off."
                         : title.base != null && title.base.plainNsp ? "Builds the game from this plaintext NSP as it is, with no copy. Keep the file where it is. "
@@ -1437,6 +1439,19 @@ public final class GameSheet {
         // buildAnyway stays false: a job that already needed it is already marked tryAnyway in its own job.json (Prepare.run0 reads that, not this request's
         // consent, once a job exists), and a job that never needed it does not care
         return s;
+    }
+
+    /**
+     * GANUPI: this game's build in the destination chosen above (Destination: this game's folder, else Settings › Library's default build folder), when one is
+     * there: {@code <folder>/<title ID>/pack} with its pack.tsv, as a build writes it. Null without a build folder, or when that folder holds none. A finished build
+     * found there makes the page's Build a Rebuild, which keeps what still fits and makes again only what no longer does
+     */
+    private File builtAtDestination() {
+        String root = PeanutsPrefs.chosenBuildDir(a, titleId);
+        File g = root != null ? PeanutsPrefs.buildGameDir(root, titleId) : PeanutsPrefs.buildGameDir(a, titleId);
+        if (g == null) return null;
+        File pack = new File(g, "pack");
+        return new File(pack, "pack.tsv").isFile() ? pack : null;
     }
 
     private void pickBuildFolder() {
