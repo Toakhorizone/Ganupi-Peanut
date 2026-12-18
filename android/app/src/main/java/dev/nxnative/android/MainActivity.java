@@ -195,14 +195,6 @@ public final class MainActivity extends Activity {
             return true;
         }
         // PEANUTS end
-        if (k == KeyEvent.KEYCODE_BUTTON_START && !settingsPage && settingsGame == null && !advancedOpen) {   // GANUPI: Start on Home: All games (a grid), Start or B again: Home
-            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) dev.peanuts.ui.Library.startKey(this);
-            return true;
-        }
-        if (PadFocus.isBack(k) && dev.peanuts.ui.Library.allGames && !settingsPage && settingsGame == null && !advancedOpen) {
-            if (e.getAction() == KeyEvent.ACTION_UP) dev.peanuts.ui.Library.backFromAll(this);
-            return true;
-        }
         if (PadFocus.isBack(k) && (settingsPage || settingsGame != null || advancedOpen)) {
             if (e.getAction() == KeyEvent.ACTION_UP) onBackPressed();
             return true;
@@ -238,7 +230,6 @@ public final class MainActivity extends Activity {
         if (dev.peanuts.ui.SettingsPage.onBack(this)) return;   // PEANUTS: a tablet's Settings: from a section's page back to the tiles of the sections (dev.peanuts.ui.SettingsPage)
         if (advancedOpen) closeAdvanced();
         else if (settingsPage || settingsGame != null) page(false);
-        else if (dev.peanuts.ui.Library.backFromAll(this)) return;   // GANUPI: All games' grid: back to Home's carousel
         else super.onBackPressed();
     }
 
@@ -314,7 +305,7 @@ public final class MainActivity extends Activity {
     private void headerButtons(LinearLayout bar) {
         // GANUPI: the guide (FAQ) is at the bottom left of Home's footer (dev.peanuts.ui.Library.fillFacts), not in this bar
         bar.addView(dev.peanuts.ui.HomeBar.item(this, R.drawable.ic_settings, "Settings",
-                "Settings (X)", dev.peanuts.ui.BottomScreen.settingsGlyph(this, 14), v -> page(true)).labeled("Settings"));   // GANUPI: its name beside it
+                "Settings (X)", dev.peanuts.ui.BottomScreen.settingsGlyph(this, 14), v -> page(true)));
         bar.addView(dev.peanuts.users.ProfileButton.make(this, () -> page(true)));   // the user playing now, with two users or more: Profile and switching (dev.peanuts.users)
     }
     // PEANUTS end

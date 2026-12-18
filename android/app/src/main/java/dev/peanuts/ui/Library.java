@@ -369,7 +369,7 @@ public final class Library {
             this.dock = dock;
             find = tool(a, dock, R.drawable.ic_search, "Find", "Find a game", Haptics.on(Haptics.Word.CLICK, v -> act(a, l -> l.findPressed(dock))));
             sort = tool(a, dock, dock ? R.drawable.ic_sort : R.drawable.ic_sort_za, "Sort", "Sort", Haptics.on(Haptics.Word.CLICK, v -> act(a, Library::sortDialog)));
-            view = tool(a, dock, R.drawable.ic_sort, dock ? "View" : "All games", dock ? "View" : "All games", Haptics.on(Haptics.Word.CLICK, v -> act(a, l -> { if (dock) l.nextView((View) v.getParent()); else l.toggleAll(); })));   // the name shows under the button; GANUPI: the bar's opens every game as a grid
+            view = tool(a, dock, R.drawable.ic_sort, "View", "View", Haptics.on(Haptics.Word.CLICK, v -> act(a, l -> { if (dock) l.nextView((View) v.getParent()); })));   // the name shows under the button; GANUPI: the bar's opens every game as a grid
             buildAll = tool(a, dock, R.drawable.ic_build, "Build all", "Build all that need it", v -> act(a, Library::buildAllAsk));
             findCaption = (TextView) ((ViewGroup) find).getChildAt(1);
             findCaption.setMaxWidth(PUi.dp(a, 88));
@@ -399,24 +399,15 @@ public final class Library {
             View[] all = {find, sort, view, buildAll};
             for (int i = 0; i < all.length; i++) all[i].setVisibility(on[i] ? View.VISIBLE : View.GONE);
             if (!dock) sort.setVisibility(View.VISIBLE);   // GANUPI: Sort in the bar beside Find and Settings, its Z-A mark alone
-            if (!dock) view.setVisibility(View.GONE);   // GANUPI: All games' columns follow the screen's width   // GANUPI: the columns, while All games shows; Home opens it from the footer   // GANUPI: All games, while there is more than one
+            if (!dock) view.setVisibility(View.GONE);   // GANUPI: one view on Home   // GANUPI: the columns, while All games shows; Home opens it from the footer   // GANUPI: All games, while there is more than one
             findCaption.setText(findText.isEmpty() ? "Find" : findText);
-            if (!dock) {   // GANUPI: the bar: Find's name beside its icon, the words it filters by in the accent
-                findCaption.setVisibility(View.VISIBLE);
-                findCaption.setTextColor(PUi.col(a, findText.isEmpty() ? R.color.bn_text : R.color.bn_accent));
-                findCaption.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15);
-            }
+            if (!dock) findCaption.setVisibility(findText.isEmpty() ? View.GONE : View.VISIBLE);   // the bar: icons alone; Find's words beside its icon while it filters
             press(find).setContentDescription(findText.isEmpty() ? "Find a game" : "Find: " + findText);
             Drawable d;
             if (dock) d = CoverMarks.icon(a, HomeViews.ICONS[homeView], PUi.col(a, R.color.bn_text));
-            else { d = a.getDrawable(R.drawable.ic_menu_box); if (d != null) { d = d.mutate(); d.setTint(PUi.col(a, R.color.bn_text)); } }   // GANUPI: All games' own mark
+            else d = null;   // GANUPI: the bar has no View button
             if (d != null) viewIcon.setImageDrawable(d);
-            int cols = current != null ? current.gridCols : 0;
-            press(view).setContentDescription(dock ? "View: " + HomeViews.NAMES[homeView] + ". Press for the next view, hold to choose" : allGames ? cols + " columns. Press for more or fewer" : "All games");
-            if (!dock && view instanceof ViewGroup && ((ViewGroup) view).getChildCount() > 1 && ((ViewGroup) view).getChildAt(1) instanceof TextView) {   // GANUPI: All games: how many columns, beside the icon
-                TextView n = (TextView) ((ViewGroup) view).getChildAt(1);
-                n.setVisibility(View.GONE);   // the squares say it
-            }
+            press(view).setContentDescription("View: " + HomeViews.NAMES[homeView] + ". Press for the next view, hold to choose");
         }
     }
 
@@ -1630,11 +1621,10 @@ public final class Library {
             default: show.addAll(rd);   // GANUPI: Home: only the games ready to play
         }
         int hidden = hiddenGameCount();
-        view = allGames ? HomeViews.GRID : HomeViews.of(PeanutsPrefs.homeView(a));   // GANUPI: All games: every game as a grid
+        view = HomeViews.of(PeanutsPrefs.homeView(a));
         dual = BottomScreen.twoScreens(a);
-        split = !allGames && HomeViews.split(view, dual, docked(), widthDp(), heightDp()) && filter != BUILDING;   // GANUPI: All games: the grid alone, across the screen
+        split = HomeViews.split(view, dual, docked(), widthDp(), heightDp()) && filter != BUILDING;   // GANUPI: All games: the grid alone, across the screen
         int cols = HomeViews.shelf(view) ? Math.max(1, show.size()) : HomeViews.columns(view, split ? gridDp() : widthDp(), PeanutsPrefs.homeZoom(a, HomeViews.KEYS[view]));   // a pinch's change kept per view   // the bottom screen slides the way the D-pad went: a strip is one row
-        if (allGames) cols = Math.max(2, Math.min(5, widthDp() / 240));   // GANUPI: All games: as many across as the screen's width fits, 5 at most
         gridPos.clear();
         for (int i = 0; i < show.size(); i++) gridPos.put(show.get(i).id(), i);
         showNow = filter == BUILDING ? Collections.emptyList() : new ArrayList<>(show);
@@ -1771,7 +1761,6 @@ public final class Library {
             splitStart();
             lazyGrid(show.size(), cols, named ? 16 : gap, gap, cell, i -> coverCell(show.get(i), cell, named));
             splitEnd(show);
-            if (allGames && !docked()) { allKeys(); Row bp = allPick(); backdrop(bp != null ? bp.id() : null); }   // GANUPI: the grid's backdrop too (back from Settings it is made again)
         }
         PUi.add(box, PcBar.shelf(a), PUi.SECTION_GAP);   // the games the PC can bring, while it is connected
         dockRoom(any);
@@ -3101,11 +3090,10 @@ public final class Library {
         Runnable primary = k.tap, second = k.secondAction();
         if (keyBar != null) {   // the console's footer: what A and Y do for this game
             keyBar.removeAllViews();
-            // GANUPI: at the footer's left All games (Start) and Sort; the keys at its right
+            // GANUPI: the keys at the footer's right
             LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
             LinearLayout sortBox = PUi.row(a);
             sortBox.setGravity(Gravity.CENTER_VERTICAL);
-            sortBox.addView(hintView("menu", "Grid view", this::toggleAll, false), PUi.wrap());   // the view switch: Start's key
             keyBar.addView(sortBox, sl);
             keyHint("A", p, primary, k.plays);
             keyHint("Y", q, second, false);
@@ -3353,50 +3341,6 @@ public final class Library {
     }
 
     /** The View button: the next view; its name shows for a moment under the button (above the dock on a phone) */
-    /** GANUPI: All games: Home's games as a grid, until Back (the key, B or the footer's word) */
-    public static boolean allGames;
-
-    private void toggleAll() {
-        allGames = !allGames;
-        glide();
-    }
-
-    /** Start on Home: All games, or Home again */
-    public static void startKey(Activity a) { act(a, Library::toggleAll); }
-
-    /** Back on Home while All games shows: Home again. False when it does not show */
-    public static boolean backFromAll(Activity a) {
-        if (!allGames) return false;
-        act(a, Library::toggleAll);
-        return true;
-    }
-
-    /** All games' footer: as Home's */
-    private void allKeys() {
-        keyBar = new LinearLayout(a);
-        keyBar.setOrientation(LinearLayout.HORIZONTAL);
-        keyBar.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
-        keyBar.setMinimumHeight(PUi.dp(a, 40));
-        View holder = new View(a);
-        LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, PUi.dp(a, 40));
-        hl.topMargin = PUi.dp(a, 8);
-        box.addView(holder, hl);
-        floatBar(keyBar, holder);
-        LinearLayout left = PUi.row(a);   // GANUPI: Home's footer, the same keys: the view switch (Start) and Sort at the left, A and Y at the right; B goes back
-        left.setGravity(Gravity.CENTER_VERTICAL);
-        left.addView(hintView("menu", "Carousel view", this::toggleAll, false), PUi.wrap());
-        keyBar.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        keyHint("A", "Play", () -> { Row r = allPick(); if (r != null) cover(r, 100, 0, false).tap.run(); }, true);
-        keyHint("Y", "Game page", () -> { Row r = allPick(); if (r != null) toPage(r, null); }, false);
-    }
-
-    /** All games' game for the footer's keys: the cover chosen last (a controller's), else the first */
-    private Row allPick() {
-        Row pick = null;
-        for (Row r : showNow) if (pick == null || r.id().equals(chosenId)) { pick = r; if (r.id().equals(chosenId)) break; }
-        return pick;
-    }
-
     private void nextView(View anchor) {
         int next = HomeViews.next(HomeViews.of(PeanutsPrefs.homeView(a)));
         PeanutsPrefs.homeView(a, HomeViews.KEYS[next]);
