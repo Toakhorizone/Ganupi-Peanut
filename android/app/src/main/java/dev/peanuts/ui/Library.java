@@ -3185,7 +3185,8 @@ public final class Library {
         }
 
         if (p == null && q == null) return;
-        if (upright) {   // a phone upright: Play and Game page under the facts, as large buttons
+        if (upright) return;   // GANUPI: upright as on a wide screen: no Play or Game page buttons under the name; a tap on the cover plays, a long press opens its page
+        if (upright) {   // a phone upright: Play and Game page under the facts, as large buttons (GANUPI: no longer reached, kept for upstream's shape)
             View pb = null, qb = null;
             if (p != null) {
                 PUi.Action act = PUi.action(a, k.primaryIcon(), p, PUi.Kind.PRIMARY, v -> { Haptics.play(v, k.plays ? Haptics.Word.HEAVY : Haptics.Word.CLICK); primary.run(); });
