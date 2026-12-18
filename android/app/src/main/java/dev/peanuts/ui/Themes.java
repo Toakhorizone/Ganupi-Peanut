@@ -23,9 +23,10 @@ public final class Themes {
     private Themes() {}
 
     public static final String CLASSIC = "classic", BLACK = "black", AURORA = "aurora", CONTOURS = "contours", HORIZON = "horizon", PAPER = "paper",
-            MONO = "mono", FROST = "frost", IRIDESCENT = "iridescent", GLASS = "glass", GAMEART = "gameart", CUSTOM = "custom", WINTER = "winter";
+            MONO = "mono", FROST = "frost", IRIDESCENT = "iridescent", GLASS = "glass", GAMEART = "gameart", CUSTOM = "custom", WINTER = "winter",
+            SLATE = "slate", CHALK = "chalk";
     /** In the order the Theme page shows them */
-    public static final String[] ALL = {CLASSIC, BLACK, AURORA, CONTOURS, HORIZON, PAPER, MONO, FROST, IRIDESCENT, GLASS, GAMEART, CUSTOM};
+    public static final String[] ALL = {CLASSIC, SLATE, CHALK, BLACK, AURORA, CONTOURS, HORIZON, PAPER, MONO, FROST, IRIDESCENT, GLASS, GAMEART, CUSTOM};
     /** Limited themes: on the Theme page (first) only once a file unlocked them (ThemeUnlock, Winter) */
     static final String[] LIMITED = {WINTER};
 
@@ -90,6 +91,8 @@ public final class Themes {
             case GAMEART: return "Game art";
             case CUSTOM: return "Custom";
             case WINTER: return "Winter";
+            case SLATE: return "Slate";
+            case CHALK: return "Chalk";
             default: return "Classic";
         }
     }
@@ -109,6 +112,8 @@ public final class Themes {
             case GAMEART: return "The game you are on fills both screens, softly blurred.";
             case CUSTOM: return "Your own picture or colour, with your accent.";
             case WINTER: return "Limited edition, winter 2026. Snow falls softly over both screens.";
+            case SLATE: return "A console home at night: cool dark grey with cyan. Made for the Console view.";
+            case CHALK: return "A console home by day: light grey, white cards and teal. Made for the Console view.";
             default: return "Peanuts drifting across both screens. Follows Android’s dark mode.";
         }
     }
@@ -125,7 +130,7 @@ public final class Themes {
     public static boolean bends(String k) { return !CLASSIC.equals(k) && !BLACK.equals(k); }
 
     /** Whether the theme's ground is light whatever Android's dark mode says: Paper, Liquid frost, and Custom on its Light ground */
-    public static boolean light(Context c, String k) { return PAPER.equals(k) || FROST.equals(k) || CUSTOM.equals(k) && CustomTheme.light(c); }
+    public static boolean light(Context c, String k) { return PAPER.equals(k) || FROST.equals(k) || CHALK.equals(k) || CUSTOM.equals(k) && CustomTheme.light(c); }
 
     /** The theme's PeanutsColors style name (its name on screen, but for the two whose name has a space and the one named for its look) */
     static String style(String k) {

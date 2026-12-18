@@ -381,7 +381,7 @@ public final class MainActivity extends Activity {
         perf.addView(ScreenMode.defaultRow(this).view);   // PEANUTS: Console mode's default for every game
         perf.addView(ResScale.defaultRow(this).view);   // PEANUTS: Resolution scale's default for every game
         perf.addView(new Ui.Setting(this, "🚀", "Use fast cores", null).toggle(this, Prefs.pinThreads(this), (b, on) -> Prefs.pinThreadsDefault(this, on))
-                .value("Keeps the busiest threads off the small cores").view);
+                .value(dev.nxnative.android.CpuClusters.primeAndMid() ? "On by default on this Snapdragon 8 Elite class CPU: a prime core each for the GPU replay and the game" : "Keeps the busiest threads off the small cores").view);
         // PEANUTS: the Xbox button label swap row is removed (owner 2026-11-26; Prefs.dropXboxSwap)
         upsRow = new Ui.Setting(this, "🔍", "Upscaler", v -> pick("Upscaler", GameUpscaler.MODES, GameUpscaler.mode(this), w -> GameUpscaler.modeDefault(this, w))).chevron(this);
         perf.addView(upsRow.view);

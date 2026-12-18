@@ -92,7 +92,7 @@ public final class Settings {
                 throw new Request.Bad("bad_value", k + " is system, an installed driver or default, not " + value
                         + (drivers == null || drivers.isEmpty() ? ". No driver is installed." : ". Installed: " + String.join(", ", drivers) + "."));
             }
-            case "fast_cores": {   // per game: Prefs.pinThreads(c, id, on), default = the main screen's; every game: Prefs.pinThreadsDefault, default = off
+            case "fast_cores": {   // per game: Prefs.pinThreads(c, id, on), default = the main screen's; every game: Prefs.pinThreadsDefault, default = off (on a CPU of the 8 Elite's kind Prefs reads on until one is set)
                 if (dflt) return perGame ? new Change(k, true, null, "next_start") : new Change(k, false, false, "next_start");
                 Boolean b = onOff(v);
                 if (b == null) throw bad(k, "on, off or default", v);

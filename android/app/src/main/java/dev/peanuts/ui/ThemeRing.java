@@ -118,6 +118,24 @@ final class ThemeRing {
                     p.setAlpha(alpha);
                     stroke(c, cx, cy, r, 3);
                     break;
+                case Themes.SLATE:   // a cyan line with a faint glow outside it
+                    p.setColor(0xFF36C5F0);
+                    p.setAlpha(alpha / 4);
+                    stroke(c, cx, cy, r + 4 * d, 5);
+                    p.setAlpha(alpha);
+                    stroke(c, cx, cy, r, 3);
+                    break;
+                case Themes.CHALK:   // teal, with a soft grey shadow under it as on paper
+                    p.setColor(0xFF1B1E23);
+                    p.setAlpha(alpha * 40 / 255);
+                    c.save();
+                    c.translate(0, 2 * d);
+                    stroke(c, cx, cy, r, 3);
+                    c.restore();
+                    p.setColor(0xFF0E7C86);
+                    p.setAlpha(alpha);
+                    stroke(c, cx, cy, r, 3);
+                    break;
                 default:   // Black and Game art
                     p.setColor(0xFFFFD43B);
                     p.setAlpha(alpha);

@@ -95,7 +95,7 @@ class ThemeColours(unittest.TestCase):
         keys = re.findall(r'(\w+) = "([a-z]+)"', java.split('ALL')[0])
         names = {'classic': 'Classic', 'black': 'Black', 'aurora': 'Aurora', 'contours': 'Contours', 'horizon': 'Horizon', 'paper': 'Paper',
                  'mono': 'Monochrome', 'frost': 'Liquid frost', 'iridescent': 'Iridescent', 'glass': 'Lens', 'gameart': 'Game art', 'custom': 'Custom',
-                 'winter': 'Winter'}
+                 'winter': 'Winter', 'slate': 'Slate', 'chalk': 'Chalk'}
         self.assertEqual(sorted(v for _, v in keys), sorted(names))
         for k, n in names.items():
             self.assertIn('return "%s";' % n, java) if k != 'classic' else None

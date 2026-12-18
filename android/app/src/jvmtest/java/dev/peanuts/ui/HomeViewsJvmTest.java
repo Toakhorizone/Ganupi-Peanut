@@ -24,15 +24,15 @@ public final class HomeViewsJvmTest {
         check("none: Grid", HomeViews.of(null), GRID);
         check("unknown (a newer version's): Grid", HomeViews.of("shelves"), GRID);
         for (int v = 0; v < HomeViews.COUNT; v++) check("round trip " + v, HomeViews.of(HomeViews.KEYS[v]), v);
-        check("five names", HomeViews.NAMES.length + "," + HomeViews.ICONS.length, "5,5");
+        check("six names", HomeViews.NAMES.length + "," + HomeViews.ICONS.length, "6,6");
 
         // the View button: every view once, then Grid again
         StringBuilder order = new StringBuilder();
         int v = GRID;
-        for (int i = 0; i < 6; i++) { order.append(HomeViews.NAMES[v]).append(' '); v = HomeViews.next(v); }
-        check("View presses", order.toString().trim(), "Grid Row Compact Carousel Covers Grid");
+        for (int i = 0; i < 7; i++) { order.append(HomeViews.NAMES[v]).append(' '); v = HomeViews.next(v); }
+        check("View presses", order.toString().trim(), "Grid Row Compact Carousel Covers Console Grid");
         check("a broken value goes on from Grid", HomeViews.next(9), ROW);
-        check("strips", HomeViews.shelf(ROW) + "," + HomeViews.shelf(CAROUSEL) + "," + HomeViews.shelf(GRID) + "," + HomeViews.shelf(COVERS), "true,true,false,false");
+        check("strips", HomeViews.shelf(ROW) + "," + HomeViews.shelf(CAROUSEL) + "," + HomeViews.shelf(GRID) + "," + HomeViews.shelf(COVERS) + "," + HomeViews.shelf(HomeViews.CONSOLE), "true,true,false,false,true");
 
         // the dock: a phone held upright only
         check("phone upright", HomeViews.dock(411, 891, 411), true);

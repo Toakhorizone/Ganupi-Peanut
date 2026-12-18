@@ -117,6 +117,8 @@ public final class Backdrop {
             case Themes.GAMEART: GameArt.paint(c, ctx, ox, oy, vw, vh); break;
             case Themes.CUSTOM: CustomTheme.paint(c, ctx, ox, oy, fw, fh, vw, vh); break;
             case Themes.WINTER: Winter.paint(c, ox, oy, fw, fh, hz, vw, vh, t); break;
+            case Themes.SLATE: console(c, ox, oy, fw, fh, vw, vh, false); break;
+            case Themes.CHALK: console(c, ox, oy, fw, fh, vw, vh, true); break;
             default: break;
         }
         c.restore();
@@ -441,6 +443,19 @@ public final class Backdrop {
             dots.setLocalMatrix(m);
             return dots;
         }));
+        c.drawRect(ox, oy, ox + vw, oy + vh, FILL);
+        FILL.setShader(null);
+    }
+
+    // ---- Slate and Chalk: a console home. One quiet gradient from top to bottom, a soft glow of the accent at the top left; nothing moves ----
+
+    private static void console(Canvas c, float ox, float oy, float fw, float fh, float vw, float vh, boolean light) {
+        FILL.setShader(made(light ? "chalk" : "slate", fw, fh, 0, () -> new LinearGradient(0, 0, 0, fh,
+                light ? 0xFFF3F4F6 : 0xFF1C1F25, light ? 0xFFE2E5EA : 0xFF111317, Shader.TileMode.CLAMP)));
+        c.drawRect(ox, oy, ox + vw, oy + vh, FILL);
+        float r = Math.max(fw, fh) * 0.7f;
+        FILL.setShader(made(light ? "chalk-glow" : "slate-glow", fw, fh, 0, () -> new RadialGradient(fw * 0.12f, fh * 0.05f, r,
+                light ? 0x220E7C86 : 0x2636C5F0, 0x00000000, Shader.TileMode.CLAMP)));
         c.drawRect(ox, oy, ox + vw, oy + vh, FILL);
         FILL.setShader(null);
     }

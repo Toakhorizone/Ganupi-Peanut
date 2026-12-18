@@ -207,6 +207,7 @@ public final class Library {
     private LinearLayout stage;          // Row and Carousel: the strip and its facts, between the tabs and the key bar (stageBox)
     private boolean stageLocked;         // the stage holds the page at its top (stageBox; let go when even the least cover does not fit, fit)
     private LinearLayout keyBar;         // Row and Carousel on a wide screen with a controller: what A and Y do, at the bottom as on a console's home
+    private LinearLayout consoleDock;    // Console (HomeViews.CONSOLE): the round buttons under the strip (ConsoleHome), null in the other views
     // ---- What a rebuild keeps (the grid is torn down and built again by every render that changes something) ----
     private String shown;   // the signature of what the box shows now (see render); null: build it again whatever it would be
     private final Map<String, View> keyed = new HashMap<>();   // the library's own focusable views by a key that outlives a rebuild ("cover:<title ID>", "chip:<filter>", "find", "hidden")
@@ -1368,7 +1369,7 @@ public final class Library {
             Motion.clear();
             if (lazy != null) { lazy.stop(); lazy = null; }
             tiles.clear(); keyed.clear(); coverOf.clear(); gridPos.clear(); showNow = Collections.emptyList(); shown = null; lastCells = 0; hadNote = false;
-            paneBox = null; chosenCell = null; gridInto = null; shelf = null; shelfCovers = Collections.emptyList(); facts = null; stage = null; keyBar = null; firstCover = null;
+            paneBox = null; chosenCell = null; gridInto = null; shelf = null; shelfCovers = Collections.emptyList(); facts = null; stage = null; keyBar = null; consoleDock = null; firstCover = null;
             stageBox(false);   // and what Home floats over its page: the name bar, the letter rail, the header's and the dock's buttons
             HomeDock.nameBar(frame(), null, null, null);
             LetterRail.show(frame(), null, 0, 0, null);
@@ -1452,7 +1453,7 @@ public final class Library {
         lostKey = null; restoreKey = null;   // the removal above is not a focus lost to restore at the next rebuild
         buildStatus = null; buildBody = null; buildPct = null; buildBar = null; buildGoOn = null; coverPill = null; coverMark = null; coverWords = null; factsBuild = null;
         firstCover = null;
-        shelf = null; shelfCovers = Collections.emptyList(); facts = null; stage = null; keyBar = null;
+        shelf = null; shelfCovers = Collections.emptyList(); facts = null; stage = null; keyBar = null; consoleDock = null;
         stageBox(false);   // shelf() takes the window's height for Row and Carousel again
         HomeDock.nameBar(frame(), null, null, null);
         if (ondeviceCard != null && ondeviceCard.getParent() instanceof ViewGroup) ((ViewGroup) ondeviceCard.getParent()).removeView(ondeviceCard);
@@ -2689,6 +2690,7 @@ public final class Library {
         facts = new LinearLayout(a);
         facts.setOrientation(LinearLayout.VERTICAL);
         stageBox(true);
+        if (view == HomeViews.CONSOLE) box.addView(ConsoleHome.statusLine(a), 0, PUi.fill());   // Console: the time, the date and the battery over everything
         stage = new LinearLayout(a);   // the strip and its facts in the middle of the room the tabs and the key bar leave
         stage.setOrientation(LinearLayout.VERTICAL);
         stage.setGravity(Gravity.CENTER_VERTICAL);
@@ -2710,6 +2712,12 @@ public final class Library {
             PUi.add(stage, sh, 0);
             PUi.add(stage, facts, 12);
             factsKeys = facts;
+        }
+        if (view == HomeViews.CONSOLE) {   // Console: the round buttons for the app's pages under the strip (ConsoleHome)
+            consoleDock = ConsoleHome.dock(a);
+            LinearLayout.LayoutParams dl = PUi.fill();
+            dl.topMargin = PUi.dp(a, 6);
+            box.addView(consoleDock, dl);
         }
         if (!docked() && Pads.connected(a)) {   // a wide screen with a controller: what the keys do, at the bottom, as a console's home says it
             keyBar = new LinearLayout(a);
@@ -2752,6 +2760,7 @@ public final class Library {
                     pg.getLocationInWindow(p);
                     st.getLocationInWindow(s);
                     int keys = keyBar != null && keyBar.getParent() != null ? keyBar.getHeight() + PUi.dp(a, 8) : 0;
+                    if (consoleDock != null && consoleDock.getParent() != null) keys += consoleDock.getHeight() + PUi.dp(a, 6);   // Console: its dock stands under the stage too
                     int avail = pg.getHeight() - pg.getPaddingBottom() - keys - (s[1] - p[1]);
                     if (avail > 0) stH = Math.min(stH, avail);
                 }
