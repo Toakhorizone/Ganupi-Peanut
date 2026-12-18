@@ -3126,6 +3126,8 @@ public final class Library {
             // GANUPI: at the footer's left All games (Start) and Sort; the keys at its right
             LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
             LinearLayout sortBox = PUi.row(a);
+            sortBox.setGravity(Gravity.CENTER_VERTICAL);
+            sortBox.addView(hintView("+", "Grid view", this::toggleAll, false), PUi.wrap());   // the view switch, Start's
             sortBox.addView(sortHint(), PUi.wrap());
             keyBar.addView(sortBox, sl);
             keyHint("A", p, primary, k.plays);
@@ -3434,6 +3436,10 @@ public final class Library {
         hl.topMargin = PUi.dp(a, 8);
         box.addView(holder, hl);
         floatBar(keyBar, holder);
+        LinearLayout left = PUi.row(a);   // GANUPI: at the left the view switch back (Start), as Home's footer has it
+        left.setGravity(Gravity.CENTER_VERTICAL);
+        left.addView(hintView("+", "Carousel view", this::toggleAll, false), PUi.wrap());
+        keyBar.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         keyHint("Y", "Game page", () -> {   // the cover chosen last (a controller's, or the first)
             Row pick = null;
             for (Row r : showNow) if (pick == null || r.id().equals(chosenId)) { pick = r; if (r.id().equals(chosenId)) break; }
