@@ -2,6 +2,6 @@
 <!-- Ganupi Native: the launcher icon, the controller logo (ic_ganupi_logo) inset 25 % so the whole controller sits in the launcher mask's safe circle (66 of 108 dp) on a white background, and the variant's badge (src/variant-test).
      Replaces src/main's ic_launcher_foreground.xml, which layers the same two at full size. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item><inset android:drawable="@drawable/ic_ganupi_logo" android:inset="25%" /></item>
+    <item><inset android:drawable="@drawable/ic_ganupi_logo" android:inset="21%" /></item>
     <item android:drawable="@drawable/ic_launcher_badge" />
 </layer-list>

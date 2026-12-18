@@ -197,7 +197,7 @@ final class SetupPage {
         g.setShape(GradientDrawable.OVAL);
         g.setColor(PUi.col(a, R.color.bn_tint));
         g.setStroke(PUi.dp(a, 1), PUi.col(a, R.color.bn_card_stroke));
-        tile.setBackground(g);
+        // GANUPI: no disc behind the gamepad: it stands on the page's own background
         tile.setClipChildren(false);
         if (peanut != null && peanut.getParent() instanceof ViewGroup) ((ViewGroup) peanut.getParent()).removeView(peanut);
         if (peanut == null) peanut = new SetupPeanut(a);

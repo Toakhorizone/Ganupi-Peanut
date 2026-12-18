@@ -71,7 +71,7 @@ class Wiring(unittest.TestCase):
         self.assertIn('SetupPeanut.endLeft() + 80', page, 'the last wait on the end'"'"'s clock, whatever Home builds again')
         self.assertIn('"Setting up Peanuts Native"', page, 'the last wait, as switching users')
         nut = src(UI / 'SetupPeanut.java')
-        self.assertIn('private final PeanutArt art = new PeanutArt();', nut, "About's peanut")
+        self.assertIn('pad = new Rumble(c);', nut, "GANUPI: the rumbling gamepad in place of About's peanut")
         self.assertIn('Motion.on() && ValueAnimator.areAnimatorsEnabled()', nut, 'still under reduced motion')
         self.assertIn('Haptics.Word.DONE', nut)
         self.assertIn('float fall = shells - KERNELS_LATER_MS;', nut, 'at the end the halves fall first, the kernels a moment after them')
