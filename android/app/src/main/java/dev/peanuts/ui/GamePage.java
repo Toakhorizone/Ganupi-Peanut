@@ -313,8 +313,17 @@ public final class GamePage {
     private static Button playButton(Activity a, Facts f) {
         playLabel = "Play";
         Button b = PUi.button(a, "Play", PUi.Kind.PRIMARY, Feel.launch(v -> { dev.peanuts.local.LocalStart.clear(a); f.play.run(); }));   // a plain start: no Local start armed
-        b.setCompoundDrawablesRelativeWithIntrinsicBounds(PUi.icon(a, R.drawable.ic_play, R.color.bn_on_banana), null, null, null);
-        b.setCompoundDrawablePadding(PUi.dp(a, 4));
+        // GANUPI: the play mark beside the word, the two centred together (a start drawable sat at the button's far edge, away from the word)
+        android.graphics.drawable.Drawable icon = PUi.icon(a, R.drawable.ic_play, R.color.bn_on_banana);
+        if (icon != null) {
+            int s = PUi.dp(a, 18);
+            int dy = PUi.dp(a, 2);   // the word sits low in the button's line: the mark goes down with it
+            icon.setBounds(0, dy, s, s + dy);
+            android.text.SpannableString t = new android.text.SpannableString("\u00a0\u00a0 Play");
+            t.setSpan(new android.text.style.ImageSpan(icon, android.text.style.DynamicDrawableSpan.ALIGN_CENTER), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            b.setText(t);
+        }
+        b.setTextSize(16);
         b.setGravity(Gravity.CENTER);
         return b;
     }
@@ -760,12 +769,14 @@ public final class GamePage {
         LinearLayout t = upright ? new LinearLayout(a) : PUi.row(a);
         if (upright) t.setOrientation(LinearLayout.VERTICAL);
         t.setTag(new Tile(ar.key));
-        t.setMinimumHeight(PUi.dp(a, upright ? 104 : quiet ? 48 : 60));
-        int pad = PUi.dp(a, upright ? 12 : 10);
-        t.setPadding(pad, PUi.dp(a, upright ? 12 : 8), pad, PUi.dp(a, upright ? 12 : 8));
-        t.setBackground(ThemeParts.pressable(a, ThemeParts.Part.CARD, quiet ? Color.TRANSPARENT : PUi.col(a, R.color.bn_card), PUi.dp(a, 16), PUi.col(a, R.color.bn_card_stroke), PUi.dp(a, 1)));
+        // GANUPI: every tile the same card (Advanced too: a see-through one showed the cover behind the page through it), one height, the icon centred
+        t.setMinimumHeight(PUi.dp(a, upright ? 104 : 68));
+        t.setGravity(upright ? Gravity.START : Gravity.CENTER_VERTICAL);
+        int pad = PUi.dp(a, upright ? 12 : 14);
+        t.setPadding(pad, PUi.dp(a, upright ? 12 : 10), pad, PUi.dp(a, upright ? 12 : 10));
+        t.setBackground(ThemeParts.pressable(a, ThemeParts.Part.CARD, PUi.col(a, R.color.bn_card), PUi.dp(a, 18), PUi.col(a, R.color.bn_card_stroke), PUi.dp(a, 1)));
         TextView ic = rowTile(a, ar.icon);
-        t.addView(ic, new LinearLayout.LayoutParams(PUi.dp(a, 36), PUi.dp(a, 36)));
+        t.addView(ic, new LinearLayout.LayoutParams(PUi.dp(a, 40), PUi.dp(a, 40)));
         LinearLayout col = new LinearLayout(a);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(upright ? 0 : PUi.dp(a, 12), upright ? PUi.dp(a, 8) : 0, PUi.dp(a, 4), 0);

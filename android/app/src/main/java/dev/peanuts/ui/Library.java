@@ -432,6 +432,42 @@ public final class Library {
         return bar;
     }
 
+    private static final String BAR_TAG = "ganupi.homebar";
+
+    /**
+     * GANUPI: Home's bar of buttons moves from the page's column (centred, at most its width: the bar stood in the middle of a wide screen) to the screen's
+     * top right corner, over the page: the same 16 dp from the right edge and 12 dp under the status bar on every screen, clear of a cutout and the bars
+     */
+    private static void pinBar(LinearLayout header) {
+        int last = header.getChildCount() - 1;
+        View bar = last >= 0 ? header.getChildAt(last) : null;
+        if (!(bar instanceof ViewGroup) || bar instanceof TextView) return;
+        FrameLayout frame = null;
+        for (android.view.ViewParent p = header.getParent(); p != null; p = p.getParent())
+            if (p instanceof android.widget.ScrollView && p.getParent() instanceof FrameLayout) { frame = (FrameLayout) p.getParent(); break; }
+        if (frame == null) return;
+        View old = frame.findViewWithTag(BAR_TAG);
+        if (old != null) frame.removeView(old);
+        int h = bar.getHeight();
+        header.removeView(bar);
+        if (h > 0) header.setMinimumHeight(h);   // the header keeps its height: the games do not move up under the bar
+        bar.setTag(BAR_TAG);
+        Context c = frame.getContext();
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END);
+        frame.addView(bar, lp);
+        View b = bar;
+        Runnable place = () -> {
+            android.view.WindowInsets in = b.getRootWindowInsets();
+            android.graphics.Insets i = in == null ? android.graphics.Insets.NONE : in.getInsets(android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout());
+            FrameLayout.LayoutParams l = (FrameLayout.LayoutParams) b.getLayoutParams();
+            l.topMargin = i.top + PUi.dp(c, 12);
+            l.rightMargin = i.right + PUi.dp(c, 16);
+            b.setLayoutParams(l);
+        };
+        place.run();
+        bar.post(place);
+    }
+
     /**
      * MainActivity.buildHome (PEANUTS hook): Home's header with the build line under the title as plain text. Upstream makes it selectable, which makes it a
      * focus stop: a controller's first focus landed on it (the first focusable view of the page) and drew the focus frame round the whole line. The first
@@ -447,6 +483,7 @@ public final class Library {
             if (i == header.getChildCount() - 1 && c instanceof ViewGroup && !(c instanceof TextView)) break;   // the trailing bar
             c.setVisibility(c.getLayoutParams() instanceof LinearLayout.LayoutParams && ((LinearLayout.LayoutParams) c.getLayoutParams()).weight > 0 ? View.INVISIBLE : View.GONE);
         }
+        header.post(() -> pinBar(header));   // GANUPI: the bar in the screen's top right corner
         return header;
     }
 
