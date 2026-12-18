@@ -240,6 +240,7 @@ public final class Library {
             boolean stepChanged = !step.equals(b.step);
             b.step = step; b.percent = percent; b.detail = detail == null ? "" : detail;
             if (stepChanged || (buildStatus == null && coverPill == null && coverWords == null && factsBuild == null) || box == null) render(); else updateBuildCard(b, false);
+            SettingsGames.progress(b.titleId, stepWords(b), b.percent, b.detail, b.failed);   // GANUPI: Settings › Library's row of this game follows the build
             pushBuild();
         }
         @Override public void done(boolean ok, String message, String code) {
@@ -672,6 +673,8 @@ public final class Library {
     static final class GameItem {
         static final int READY = 0, BUILD = 1, NO_PROFILE = 2, BUILDING = 3;
         final String id, name, state; final int kind; final Bitmap icon;
+        /** GANUPI: a game being built now: its percent over the whole build (-1: waiting in the queue, or not building), its step in words, and whether it stopped */
+        int percent = -1; String step = ""; boolean failed;
         GameItem(String id, String name, String state, int kind, Bitmap icon) { this.id = id; this.name = name; this.state = state; this.kind = kind; this.icon = icon; }
     }
 
@@ -683,11 +686,15 @@ public final class Library {
         for (Row r : l.rows()) {
             int st = r.status();
             String state; int kind;
-            if (l.isBuilding(r)) { kind = GameItem.BUILDING; state = "Building…"; }
+            Build b = build;
+            boolean now = b != null && r.id().equalsIgnoreCase(b.titleId);   // GANUPI: the build running now, with its step and percent (the list follows it live)
+            if (l.isBuilding(r)) { kind = GameItem.BUILDING; state = now ? (b.failed ? "Build stopped" : "Building") : l.queueItem(r.id()) != null ? "Waiting to build" : "Building…"; }
             else if (st == READY) { kind = GameItem.READY; state = "Ready"; }
             else if (st == BUILD) { kind = GameItem.BUILD; String h = homeState(r.id()); state = h != null ? h : "Build needed"; }
             else { kind = GameItem.NO_PROFILE; state = a.getString(R.string.not_supported_yet); }
-            out.add(new GameItem(r.id(), r.name(), state, kind, icons.get(r.id())));
+            GameItem g = new GameItem(r.id(), r.name(), state, kind, icons.get(r.id()));
+            if (kind == GameItem.BUILDING && now) { g.percent = b.percent; g.step = stepWords(b).toString(); g.failed = b.failed; }
+            out.add(g);
         }
         out.sort((x, y) -> x.name.compareToIgnoreCase(y.name));
         return out;

@@ -1135,14 +1135,22 @@ public final class GameSheet {
         String warn = SpaceEstimate.warning(copyBytes, packBasis, needsImport, importDest, packVolume);
         long need = SpaceEstimate.totalNeeded(copyBytes, packBasis, needsImport);
         long free = SpaceEstimate.freeBytes(packVolume);
-        boolean known = free > 0 && free != Long.MAX_VALUE;   // (MAX_VALUE: the volume is not known)
-        String words = "Needs about " + SpaceEstimate.words(need) + (known ? ". " + SpaceEstimate.words(free) + " are free there." : ", a rough estimate.");
-        row.value(warn != null ? warn + unpack + " Build still works, but it may run out of space part way." : words + unpack);
+        boolean known = free != Long.MAX_VALUE;   // (MAX_VALUE: the volume is not known; 0 is a full volume, and is said)
+        // GANUPI: the free space is said for the destination the player chose (Destination above), by its name, with the volume's size
+        long total = known ? SpaceEstimate.totalBytes(packVolume) : 0;
+        String where = root != null ? new File(root).getName() : buildGameDir != null ? buildGameDir.getParentFile().getName() : "this device";
+        String freeWords = SpaceEstimate.words(free) + " free" + (total > 0 ? " of " + SpaceEstimate.words(total) : "") + " in " + where;
+        if (needsImport && importDest != null && buildGameDir == null) {   // the .nup goes beside the game, maybe on another volume (an SD card): its free space too
+            long importFree = SpaceEstimate.freeBytes(importDest);
+            if (importFree != Long.MAX_VALUE && importFree != free) freeWords += ", " + SpaceEstimate.words(importFree) + " free in the game folder";
+        }
+        String words = "Needs about " + SpaceEstimate.words(need) + (known ? ". " + freeWords + "." : ", a rough estimate.");
+        row.value(warn != null ? warn + unpack + (known ? " (" + freeWords + ".)" : "") + " Build still works, but it may run out of space part way." : words + unpack);
         if (warn != null) row.value.setTextColor(PUi.col(a, R.color.bn_danger));
         if (known) {
             ProgressBar bar = Strip.card(a);
             bar.setMax(100);
-            bar.setProgress((int) Math.max(2, Math.min(100, need * 100 / free)));
+            bar.setProgress(free <= 0 ? 100 : (int) Math.max(2, Math.min(100, need * 100 / free)));
             if (warn != null) bar.setProgressTintList(android.content.res.ColorStateList.valueOf(PUi.col(a, R.color.bn_danger)));
             ViewGroup col = (ViewGroup) row.value.getParent();
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);

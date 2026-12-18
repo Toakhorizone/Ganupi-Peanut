@@ -10,12 +10,16 @@ import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import dev.nxnative.android.R;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 /**
  * GANUPI: Settings › Library's game list. Home is only for picking a game to play (the games ready to play); every game of the library is listed here,
@@ -33,6 +37,13 @@ final class SettingsGames {
     private static Activity owner;
     private static int tab = ALL;
     private static String shown;
+    /** GANUPI: the rows of games being built, by title ID (upper case): their bar and words, updated in place by {@link #progress} without drawing the list again */
+    private static final Map<String, Live> live = new HashMap<>();
+
+    private static final class Live {
+        final TextView state, pct; final ProgressBar bar;
+        Live(TextView state, TextView pct, ProgressBar bar) { this.state = state; this.pct = pct; this.bar = bar; }
+    }
 
     /** The "Your games" row and its list, into Settings › Library's card */
     static void add(Activity a, LinearLayout card) {
@@ -68,11 +79,12 @@ final class SettingsGames {
         Activity a = owner;
         List<Library.GameItem> games = Library.games(a);
         StringBuilder sig = new StringBuilder().append(tab).append('|');
-        for (Library.GameItem g : games) sig.append(g.id).append(g.state).append(g.icon != null).append(';');
+        for (Library.GameItem g : games) sig.append(g.id).append(g.state).append(g.step).append(g.icon != null).append(';');   // not the percent: progress() moves the bar
         if (sig.toString().equals(shown)) return;   // nothing it shows changed: its focus and taps stay
         shown = sig.toString();
         if (head != null) head.value(summary(games));
         list.removeAllViews();
+        live.clear();
         if (games.isEmpty()) return;
         if (tab != ALL && count(games, tab) == 0 && !(tab == Library.GameItem.BUILD && count(games, Library.GameItem.BUILDING) > 0)) tab = ALL;
 
@@ -97,6 +109,22 @@ final class SettingsGames {
         for (Library.GameItem g : games)
             if (tab == ALL || g.kind == tab || tab == Library.GameItem.BUILD && g.kind == Library.GameItem.BUILDING) rows.add(g);
         for (Library.GameItem g : rows) list.addView(gameRow(a, g));
+    }
+
+    /**
+     * GANUPI: the build of titleId moved on (Library's build listener, on the main thread): its row's step, bar and percent change in place, so the list can be
+     * watched while it builds. A row not shown yet (the build just started, or the list was made before it) gets the list drawn again
+     */
+    static void progress(String titleId, CharSequence step, int percent, String detail, boolean failed) {
+        if (list == null || owner == null || owner.isFinishing() || titleId == null) return;
+        Live l = live.get(titleId.toUpperCase(Locale.ROOT));
+        if (l == null || !l.bar.isAttachedToWindow()) { fill(); return; }
+        String d = detail == null ? "" : detail.trim();
+        l.state.setText(failed ? "Build stopped" : d.isEmpty() ? step : PUi.joined(step, d));
+        l.state.setTextColor(PUi.col(owner, failed ? R.color.bn_danger : R.color.bn_accent));
+        if (l.pct != null) l.pct.setText(failed ? "" : percent + " %");
+        l.bar.setVisibility(failed ? View.GONE : View.VISIBLE);
+        l.bar.setProgress(Math.max(0, Math.min(100, percent)));
     }
 
     private static void tabButton(LinearLayout row, String words, int which) {
@@ -159,10 +187,31 @@ final class SettingsGames {
         LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(ds, ds);
         dl.rightMargin = PUi.dp(a, 6);
         state.addView(dot, dl);
-        state.addView(PUi.text(a, g.state, 12, R.color.bn_text_2, 600));
-        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        boolean now = g.kind == Library.GameItem.BUILDING && g.percent >= 0;   // GANUPI: the build running now shows its step, a bar and its percent
+        TextView stateWords = PUi.text(a, now && !g.step.isEmpty() ? g.step : g.state, 12, now ? (g.failed ? R.color.bn_danger : R.color.bn_accent) : R.color.bn_text_2, 600);
+        stateWords.setSingleLine(true);
+        stateWords.setEllipsize(TextUtils.TruncateAt.END);
+        state.addView(stateWords, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView pct = null;
+        if (now) {
+            pct = PUi.text(a, g.failed ? "" : g.percent + " %", 12, R.color.bn_text_2, 700);
+            LinearLayout.LayoutParams pl = PUi.wrap();
+            pl.leftMargin = PUi.dp(a, 8);
+            state.addView(pct, pl);
+        }
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         sl.topMargin = PUi.dp(a, 2);
         words.addView(state, sl);
+        if (now) {
+            ProgressBar bar = Strip.card(a);
+            bar.setMax(100);
+            bar.setProgress(Math.max(0, Math.min(100, g.percent)));
+            bar.setVisibility(g.failed ? View.GONE : View.VISIBLE);
+            LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, PUi.dp(a, 6));
+            bl.topMargin = PUi.dp(a, 6);
+            words.addView(bar, bl);
+            live.put(g.id.toUpperCase(Locale.ROOT), new Live(stateWords, pct, bar));
+        }
         LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         wl.leftMargin = PUi.dp(a, 14);
         wl.rightMargin = PUi.dp(a, 8);
