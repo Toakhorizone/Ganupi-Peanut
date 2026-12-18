@@ -21,6 +21,9 @@
 #include <unistd.h>
 #include <dirent.h>
 #include <sys/stat.h>
+#include <sys/mman.h>
+#include <sys/resource.h>
+#include <pthread.h>
 #include <time.h>
 
 static vka_shlib g_lib; static int g_lib_state;   // 0 not tried, 1 loaded, -1 none
@@ -143,6 +146,44 @@ static const dmsh_vk_entry *lib_find(uint64_t key, const vka_shlib **L) {
 }
 // PEANUTS end
 
+// GANUPI: the shader library kept in RAM while there is room for it. The library is mapped from the pack (about 350 MB for a large game) and a shader's first use
+// read its pages from storage on the frame path, a hitch on a phone's UFS or an SD card. When MemAvailable holds the library twice over plus 2 GB, the whole file
+// is asked for at once (MADV_WILLNEED) and a low-priority thread touches each page, so the first use of a shader finds it in the page cache. The pages stay
+// ordinary file cache: the kernel takes them back under memory pressure, nothing is locked, and a phone short of RAM is left as before.
+// DM_VK_SHLIB_WARM=0 turns it off, =1 warms whatever MemAvailable says.
+static long long mem_available(void) {
+    FILE *f = fopen("/proc/meminfo", "r"); char line[128]; long long kb = -1;
+    if (!f) return -1;
+    while (fgets(line, sizeof line, f)) if (sscanf(line, "MemAvailable: %lld kB", &kb) == 1) break;
+    fclose(f);
+    return kb < 0 ? -1 : kb * 1024;
+}
+static void *lib_warm_run(void *arg) {
+    (void)arg;
+    setpriority(PRIO_PROCESS, 0, 10);   // this thread only (Android's THREAD_PRIORITY_BACKGROUND): never ahead of the game's threads
+    const volatile uint8_t *b = g_lib.base; size_t n = g_lib.size; long pg = sysconf(_SC_PAGESIZE); unsigned sum = 0;
+    if (pg <= 0) pg = 4096;
+    struct timespec t0, t1; clock_gettime(CLOCK_MONOTONIC, &t0);
+    for (size_t i = 0; i < n; i += (size_t)pg) sum += b[i];
+    clock_gettime(CLOCK_MONOTONIC, &t1);
+    VLOG("shader library in RAM: %.1f MB read ahead in %.2f s (%u)", n / 1e6, (t1.tv_sec - t0.tv_sec) + (t1.tv_nsec - t0.tv_nsec) / 1e9, sum & 1);
+    return NULL;
+}
+static void lib_warm(void) {
+    const char *e = getenv("DM_VK_SHLIB_WARM");
+    if (e && *e == '0') return;
+    if (!g_lib.base || !g_lib.size) return;
+    long long avail = mem_available(), need = (long long)g_lib.size * 2 + (2LL << 30);
+    if (!(e && *e == '1') && (avail < 0 || avail < need)) {
+        VLOG("shader library not read ahead: %.0f MB of RAM available, %.0f MB wanted", avail / 1e6, need / 1e6);
+        return;
+    }
+    madvise((void *)g_lib.base, g_lib.size, MADV_WILLNEED);
+    pthread_t t; pthread_attr_t at; pthread_attr_init(&at); pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED);
+    if (pthread_create(&t, &at, lib_warm_run, NULL)) VLOG("shader library read ahead: no thread, the kernel's read-ahead only");
+    pthread_attr_destroy(&at);
+}
+
 static int lib_load(void) {
     if (g_lib_state) return g_lib_state > 0;
     g_lib_state = -1;
@@ -197,6 +238,7 @@ static int lib_load(void) {
     VLOG("shader library %s: %u shaders, %u modules, %.1f MB (chain %s, Vulkan chain %s, inputs %s; %u-lane subgroups, storage buffers at %u)", path, g_lib.h->entry_count, g_lib.h->mod_count,
          g_lib.size / 1e6, DMSH_CHAIN, DMSH_VK_CHAIN, inputs, sg, sa ? sa : 1);
     g_lib_state = 1;
+    lib_warm();   // GANUPI: into RAM while there is room (above)
     mod_libs_load();   // PEANUTS: the mods' own shaders (above)
     const char *ck = getenv("DM_VK_SHLIB_CHECK");
     if (ck && atoi(ck)) vka_shlib_check_all(&g_lib);
