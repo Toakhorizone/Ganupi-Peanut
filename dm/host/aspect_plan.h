@@ -6,7 +6,8 @@
 // width_u32 (the same for a 32-bit width in data), area_width_u32 and area_height_u32 (a 16:9 width and height that change together,
 // the pixel count about kept), nop (a BL the shape makes needless), ratio_fmov (an FDIV or LDR that leaves the ratio in a float
 // register becomes FMOV #imm8: the nearest value that instruction holds, within 3.2 % of the shape), ratio_movz and ratio_movk (the two
-// halves of the float 16/9 built in a register become the shape's). All rows are checked before any is written.
+// halves of the float 16/9 built in a register become the shape's), width_orr (GANUPI: a width made by ORR Wd,WZR,#imm, a logical immediate as
+// Mario Tennis Aces's docked 1920, becomes MOVZ Wd,#width for the shape). All rows are checked before any is written.
 #ifndef DM_ASPECT_PLAN_H
 #define DM_ASPECT_PLAN_H
 #include "fpslocker_plan.h"
@@ -16,7 +17,7 @@
 #define ASP_TEXT 8192
 #define ASP_K169 (16.0 / 9.0)
 struct asp_row {
-  char kind;   // 'r' ratio_f32, 'w' width_movz, 'u' width_u32, 'a' area_width_u32, 'h' area_height_u32, 'n' nop, 'f' ratio_fmov, 'l' ratio_movz, 'k' ratio_movk
+  char kind;   // 'o' width_orr (GANUPI), 'r' ratio_f32, 'w' width_movz, 'u' width_u32, 'a' area_width_u32, 'h' area_height_u32, 'n' nop, 'f' ratio_fmov, 'l' ratio_movz, 'k' ratio_movk
   uint64_t off;
   uint32_t expected;
 };
@@ -52,6 +53,23 @@ static inline unsigned asp_fmov_imm8(double shape) {
     }
   return best;
 }
+// GANUPI: the value of ORR Wd/Xd,ZR,#imm's logical immediate (N:immr:imms), 0 where it is not one or not below 2^32
+static inline uint64_t asp_orr_value(uint32_t w) {
+  unsigned n = (w >> 22) & 1, immr = (w >> 16) & 63, imms = (w >> 10) & 63, len = 0;
+  unsigned x = (n << 6) | (~imms & 63);
+  for (int i = 6; i >= 0; i--)
+    if (x & (1u << i)) { len = (unsigned)i; break; }
+  if (len < 1)
+    return 0;
+  unsigned esize = 1u << len, levels = esize - 1, s = imms & levels, r = immr & levels;
+  if (s == levels)
+    return 0;
+  uint64_t welem = (s + 1 == 64) ? ~0ull : ((1ull << (s + 1)) - 1), mask = esize == 64 ? ~0ull : ((1ull << esize) - 1);
+  uint64_t e = r ? (((welem >> r) | (welem << (esize - r))) & mask) : welem, v = 0;
+  for (unsigned i = 0; i < 64; i += esize)
+    v |= e << i;
+  return (w >> 31) ? v : (v & 0xffffffffull);
+}
 // The word a row writes for the shape, from the word it expects; 0 when the expected word is not what the kind takes
 static inline int asp_word(const struct asp_row *r, double shape, uint32_t *out) {
   if (r->kind == 'r') {
@@ -70,6 +88,16 @@ static inline int asp_word(const struct asp_row *r, double shape, uint32_t *out)
     if (imm < 64 || w < 64 || w > 0xffff)
       return 0;
     *out = (r->expected & ~(0xffffu << 5)) | (w << 5);
+    return 1;
+  }
+  if (r->kind == 'o') {   // GANUPI: ORR Wd,WZR,#imm (sf 01 100100 N immr imms 11111 Rd) -> MOVZ Wd,#width, the same size and register
+    if ((r->expected & 0x7f8003e0u) != 0x320003e0u)
+      return 0;
+    uint64_t v = asp_orr_value(r->expected);
+    uint32_t w = v >= 64 && v <= 16384 ? asp_width((uint32_t)v, shape) : 0;
+    if (w < 64 || w > 0xffff)
+      return 0;
+    *out = (r->expected & 0x8000001fu) | 0x52800000u | (w << 5);
     return 1;
   }
   if (r->kind == 'u') {
@@ -143,10 +171,10 @@ static inline int asp_plan_parse(const char *spec, const char *build, struct asp
     struct asp_row r = {0};
     r.kind = !strcmp(f[1], "ratio_f32") ? 'r' : !strcmp(f[1], "width_movz") ? 'w' : !strcmp(f[1], "width_u32") ? 'u'
              : !strcmp(f[1], "area_width_u32") ? 'a' : !strcmp(f[1], "area_height_u32") ? 'h' : !strcmp(f[1], "nop") ? 'n' : !strcmp(f[1], "ratio_fmov") ? 'f'
-             : !strcmp(f[1], "ratio_movz") ? 'l' : !strcmp(f[1], "ratio_movk") ? 'k' : 0;
+             : !strcmp(f[1], "ratio_movz") ? 'l' : !strcmp(f[1], "ratio_movk") ? 'k' : !strcmp(f[1], "width_orr") ? 'o' : 0;
     if (!r.kind || f[2][0] != 'm' || !fpw_plan_hex(f[2] + 1, &r.off) || !fpw_plan_word(f[3], &r.expected))
       return -1;
-    if (strchr("wnflk", r.kind) && (r.off & 3))
+    if (strchr("wnflko", r.kind) && (r.off & 3))
       return -1;
     uint32_t probe;
     if (!asp_word(&r, 21.0 / 9.0, &probe))   // the expected word must be one the kind takes, whatever the build

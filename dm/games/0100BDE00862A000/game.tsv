@@ -42,6 +42,13 @@ shader_note	Mario Tennis Aces shaders
 # its clock kept 1.00 of real time over every 0.5 s (the sound pacer's measure) on a Lenovo TB323FU, 2026-12-18, so those screens show 60 fps at the right speed
 present_interval	display
 
+# ---- Screen shape ----
+# GANUPI: Display > Fill for 3.1.0 (main 32487e7e3d94954e6eb824abe489b2fc). The render size is set at main+0x7dac (docked width, ORR #1920; width_orr) and main+0x7db4
+# (handheld width, MOVZ #1280) beside a fixed 720 / 1080 height, and one camera's frustum takes the float 16/9 at main+0x8ffbfc. Seen on a
+# Lenovo TB323FU (3040x1904): targets 1664x1080, the title and the character select full screen, their round icons round, no text cut.
+aspect_plan	32487e7e3d94954e6eb824abe489b2fc	width_orr	m0x7dac	e80f1932
+aspect_plan	32487e7e3d94954e6eb824abe489b2fc	width_movz	m0x7db4	09a08052
+aspect_plan	32487e7e3d94954e6eb824abe489b2fc	ratio_f32	m0x8ffbfc	398ee33f
 # ---- Options ----
 # PEANUTS: the stadium crowd vanishing now and then during a match (a player report, 2026-12-18, not yet reproduced on a phone). The engine hides what its
 # samples-passed reports say is covered, and on Turnip such reports have read 0 for what was in view (Crisis Core on the Adreno 840 lost the Behemoth for a

@@ -76,6 +76,12 @@ int main(void) {
  { float f=21.0f/9.0f;uint32_t b;memcpy(&b,&f,4);assert(get(0x100)==(0x52800008u|((b&0xffff)<<5)) && get(0x104)==(0x72a00008u|((b>>16)<<5))); }
  assert(asp_plan_parse("a6ce40dc3aedb1becacd2f1ff4515307,ratio_movz,m0x100,08f080d2",bid,&p)==-1);    // a MOVZ of another number
  assert(asp_plan_parse("a6ce40dc3aedb1becacd2f1ff4515307,ratio_movk,m0x104,28c79152",bid,&p)==-1);    // the halves are not interchangeable
+ // GANUPI: a width made by ORR (Mario Tennis Aces 3.1.0's docked orr w8,wzr,#0x780) becomes MOVZ w8,#width, the register kept
+ assert(asp_orr_value(0x32190fe8u)==1920);
+ assert(asp_plan_parse("a6ce40dc3aedb1becacd2f1ff4515307,width_orr,m0x100,e80f1932",bid,&p)==1);
+ memset(image,0,sizeof image);put(0x100,0x32190fe8);
+ assert(asp_plan_apply(&p,image,sizeof image,asp_shape("3040:1904"))==1 && get(0x100)==(0x52800008u|(1724u<<5)));
+ assert(asp_plan_parse("a6ce40dc3aedb1becacd2f1ff4515307,width_orr,m0x100,08f080d2",bid,&p)==-1);    // a MOVZ is width_movz's
  return 0;
 }'''
         with tempfile.TemporaryDirectory() as d:
@@ -93,7 +99,7 @@ int main(void) {
             text=tsv.read_text(encoding='utf-8')
             for r in rows:
                 self.assertEqual(len(r),5,f'{tsv}: {r}')
-                self.assertRegex(r[1],r'^[0-9a-f]{32}$');self.assertIn(r[2],('ratio_f32','width_movz','width_u32','area_width_u32','area_height_u32','nop','ratio_fmov','ratio_movz','ratio_movk'))
+                self.assertRegex(r[1],r'^[0-9a-f]{32}$');self.assertIn(r[2],('ratio_f32','width_movz','width_u32','area_width_u32','area_height_u32','nop','ratio_fmov','ratio_movz','ratio_movk','width_orr'))
                 self.assertRegex(r[3],r'^m0x[0-9a-f]+$');self.assertRegex(r[4],r'^[0-9a-f]{8}$')
                 self.assertIn(f'main={r[1]}',text,f'{tsv}: {r[1]} is not one of the profile\'s main builds')
         self.assertGreater(seen,0)
