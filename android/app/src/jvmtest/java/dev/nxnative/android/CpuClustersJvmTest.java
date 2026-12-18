@@ -22,6 +22,15 @@ public final class CpuClustersJvmTest {
         check("a clock not read", CpuClusters.primeAndMid(cores(3532800, 0, 3532800, 4320000)), false);
         check("none", CpuClusters.primeAndMid(new long[0]), false);
         check("null", CpuClusters.primeAndMid(null), false);
+        int[] arm = {0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41};
+        check("8 Gen 3: 2 x A520, 5 x A720, X4", CpuClusters.bigAndLittle(arm, new int[] {0xd80, 0xd80, 0xd81, 0xd81, 0xd81, 0xd81, 0xd81, 0xd82}), true);
+        check("Helio G99: 6 x A55, 2 x A76 (two big)", CpuClusters.bigAndLittle(arm, new int[] {0xd05, 0xd05, 0xd05, 0xd05, 0xd05, 0xd05, 0xd0b, 0xd0b}), false);
+        check("SD 870: 4 x A55, 4 x A77", CpuClusters.bigAndLittle(arm, new int[] {0xd05, 0xd05, 0xd05, 0xd05, 0xd0d, 0xd0d, 0xd0d, 0xd0d}), true);
+        check("8 Elite: Oryon only, no small cores", CpuClusters.bigAndLittle(new int[] {0x51, 0x51, 0x51, 0x51, 0x51, 0x51, 0x51, 0x51}, new int[] {1, 1, 1, 1, 1, 1, 1, 1}), false);
+        check("SD 845: Kryo 385 Silver and Gold", CpuClusters.bigAndLittle(new int[] {0x51, 0x51, 0x51, 0x51, 0x51, 0x51, 0x51, 0x51}, new int[] {0x803, 0x803, 0x803, 0x803, 0x802, 0x802, 0x802, 0x802}), true);
+        check("a part not read", CpuClusters.bigAndLittle(arm, new int[] {0xd05, -1, 0xd05, 0xd05, 0xd41, 0xd41, 0xd41, 0xd41}), false);
+        int[][] k = CpuClusters.kinds("processor\t: 0\nCPU implementer\t: 0x41\nCPU part\t: 0xd80\n\nprocessor\t: 1\nCPU implementer\t: 0x41\nCPU part\t: 0xd82\n");
+        check("cpuinfo read", k[0][0] + "," + k[1][0] + "," + k[1][1], "65,3456,3458");
         System.out.println("ok " + n);
     }
 }

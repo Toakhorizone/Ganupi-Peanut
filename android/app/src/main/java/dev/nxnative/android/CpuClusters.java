@@ -29,6 +29,63 @@ final class CpuClusters {
         return prime >= 1 && prime <= 2 && prime < maxKhz.length;
     }
 
+    /** GANUPI: an ARM core of the small kind by its MIDR (implementer, part): Cortex-A32/A34/A35/A53/A55/A510/A520 and Qualcomm's Kryo Silver of the
+     *  SDM8xx years. Those keep their low clock however high it is set, so the clock rule above misses them where they run near the big cores (a 2 x A76 at
+     *  2.2 GHz and 6 x A55 at 2.0 has no core under 3/4 of the top). nxlaunch.c's pinThreads has the same list */
+    static boolean little(int implementer, int part) {
+        if (implementer == 0x41) return part == 0xd01 || part == 0xd02 || part == 0xd04 || part == 0xd03 || part == 0xd05 || part == 0xd46 || part == 0xd80;
+        if (implementer == 0x51) return part == 0x801 || part == 0x803 || part == 0x805;
+        return false;
+    }
+
+    /** GANUPI: the rule on the cores' kinds: every core known, small cores among them and four big ones or more. Use fast cores then keeps the game and the
+     *  replay off the small cores (on by default: the small cores are where a frame's thread loses the most time) */
+    static boolean bigAndLittle(int[] implementer, int[] part) {
+        if (implementer == null || part == null || implementer.length != part.length || implementer.length < 3) return false;
+        int small = 0, big = 0;
+        for (int i = 0; i < part.length; i++) {
+            if (implementer[i] <= 0 || part[i] <= 0) return false;
+            if (little(implementer[i], part[i])) small++; else big++;
+        }
+        return small > 0 && big >= 4;   // two big cores would carry the replay, the encoder and every game thread: left to the player
+    }
+
+    /** GANUPI: /proc/cpuinfo's "CPU implementer" and "CPU part" per core, in its order ([0] implementers, [1] parts); empty when it has none */
+    static int[][] kinds(String cpuinfo) {
+        java.util.List<int[]> l = new java.util.ArrayList<>();
+        int impl = -1;
+        for (String line : cpuinfo.split("\n")) {
+            int c = line.indexOf(':'); if (c < 0) continue;
+            String k = line.substring(0, c).trim(), v = line.substring(c + 1).trim();
+            try {
+                if (k.equals("CPU implementer")) impl = Integer.decode(v);
+                else if (k.equals("CPU part")) { l.add(new int[] {impl, Integer.decode(v)}); impl = -1; }
+            } catch (NumberFormatException e) { l.add(new int[] {-1, -1}); }
+        }
+        int[][] r = new int[2][l.size()];
+        for (int i = 0; i < l.size(); i++) { r[0][i] = l.get(i)[0]; r[1][i] = l.get(i)[1]; }
+        return r;
+    }
+
+    private static volatile Boolean kinded;
+
+    /** GANUPI: the kinds' rule on this device (every core must be online and listed), read once */
+    static boolean bigAndLittle() {
+        Boolean b = kinded;
+        if (b == null) {
+            boolean v = false;
+            try {
+                int[][] k = kinds(new String(Files.readAllBytes(new File("/proc/cpuinfo").toPath()), StandardCharsets.US_ASCII));
+                v = k[1].length == Runtime.getRuntime().availableProcessors() && bigAndLittle(k[0], k[1]);
+            } catch (Exception e) { v = false; }
+            kinded = b = v;
+        }
+        return b;
+    }
+
+    /** GANUPI: Use fast cores' default (Prefs.pinThreads): the 8 Elite's kind, or any ARM CPU whose small cores are known by their kind */
+    static boolean fastByDefault() { return primeAndMid() || bigAndLittle(); }
+
     private static volatile Boolean device;
 
     /** The rule on this device's cores (/sys/devices/system/cpu/cpu<n>/cpufreq/cpuinfo_max_freq), read once */

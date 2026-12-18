@@ -55,7 +55,7 @@ final class Prefs {
     /** Use fast cores (Native.pinThreads): the main screen's default, then each game's own. Until the player sets it: on for a CPU of the Snapdragon 8 Elite's
      *  kind (CpuClusters: prime and performance cores only, the replay and the game's main thread a prime core each), off elsewhere (not measured yet, and
      *  it may work against the ADPF hint session of vka_perf.c) */
-    static boolean pinThreads(Context c) { return of(c).getBoolean("pin_threads", CpuClusters.primeAndMid()); }
+    static boolean pinThreads(Context c) { return of(c).getBoolean("pin_threads", CpuClusters.fastByDefault()); }   // GANUPI: also where the small cores are known by their kind
     static void pinThreadsDefault(Context c, boolean on) { of(c).edit().putBoolean("pin_threads", on).commit(); }
     static boolean pinThreads(Context c, String titleId) { return of(c).getBoolean(gameKey("pin_threads", titleId), pinThreads(c)); }
     static void pinThreads(Context c, String titleId, boolean on) { of(c).edit().putBoolean(gameKey("pin_threads", titleId), on).commit(); }

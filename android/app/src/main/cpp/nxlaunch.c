@@ -663,6 +663,32 @@ static long cpu_max_khz(int c) {
     FILE *f = fopen(path, "r"); long v = 0; if (f) { if (fscanf(f, "%ld", &v) != 1) v = 0; fclose(f); }
     return v;
 }
+// GANUPI: each core's kind from its MIDR (/sys/.../regs/identification/midr_el1, else /proc/cpuinfo's CPU implementer / CPU part in core order): 1 a small
+// core (Cortex-A32/A34/A35/A53/A55/A510/A520, Kryo Silver; CpuClusters.little has the same list), 0 a big one, -1 not known (the clock rule decides)
+static int cpu_little_part(unsigned impl, unsigned part) {
+    if (impl == 0x41) return part == 0xd01 || part == 0xd02 || part == 0xd04 || part == 0xd03 || part == 0xd05 || part == 0xd46 || part == 0xd80;
+    if (impl == 0x51) return part == 0x801 || part == 0x803 || part == 0x805;
+    return 0;
+}
+static int cpu_kind(int c) {
+    char path[112]; snprintf(path, sizeof path, "/sys/devices/system/cpu/cpu%d/regs/identification/midr_el1", c);
+    FILE *f = fopen(path, "r");
+    if (f) {
+        unsigned long long m = 0; int ok = fscanf(f, "%llx", &m) == 1; fclose(f);
+        if (ok && m) return cpu_little_part((unsigned)(m >> 24) & 0xff, (unsigned)(m >> 4) & 0xfff);
+    }
+    f = fopen("/proc/cpuinfo", "r"); if (!f) return -1;
+    char line[160]; int cur = -1, kind = -1; unsigned impl = 0;
+    while (fgets(line, sizeof line, f)) {
+        unsigned v;
+        if (sscanf(line, "processor : %d", &cur) == 1 || sscanf(line, "processor\t: %d", &cur) == 1) continue;
+        if (cur != c) continue;
+        if (sscanf(line, "CPU implementer\t: %x", &v) == 1 || sscanf(line, "CPU implementer : %x", &v) == 1) impl = v;
+        else if (sscanf(line, "CPU part\t: %x", &v) == 1 || sscanf(line, "CPU part : %x", &v) == 1) { kind = impl ? cpu_little_part(impl, v) : -1; break; }
+    }
+    fclose(f);
+    return kind;
+}
 JNIEXPORT jint JNICALL Java_dev_nxnative_android_Native_pinThreads(JNIEnv *env, jclass cls, jboolean separateMain) {   // PEANUTS
     (void)env; (void)cls;
     static cpu_set_t fast, mid; static int ready;
@@ -674,7 +700,11 @@ JNIEXPORT jint JNICALL Java_dev_nxnative_android_Native_pinThreads(JNIEnv *env, 
         // Fast: the cores at the top clock. Middle: the others at 75 % of it or more (a mid cluster: 2.8 of 3.19 GHz on a Snapdragon 8 Gen 2, 3.53 of 4.32 on an
         // 8 Elite), never the small cores (1.8 of 2.8 on an older big.LITTLE). Without a middle group the encoder and the game share the fast cores
         CPU_ZERO(&fast); CPU_ZERO(&mid);
-        for (int c = 0; c < n; c++) { long k = cpu_max_khz(c); if (k == top) CPU_SET(c, &fast); else if (k * 4 >= top * 3) CPU_SET(c, &mid); }
+        for (int c = 0; c < n; c++) {
+            long k = cpu_max_khz(c); int kind = cpu_kind(c);   // GANUPI: a small core by its kind is never a middle one, whatever its clock
+            if (k == top && kind != 1) CPU_SET(c, &fast); else if (kind == 0 || (kind < 0 && k * 4 >= top * 3)) CPU_SET(c, &mid);
+        }
+        if (!CPU_COUNT(&fast)) for (int c = 0; c < n; c++) if (cpu_max_khz(c) == top) CPU_SET(c, &fast);   // every top core small: as before
         if (!CPU_COUNT(&mid)) mid = fast;
         ready = 1;
         fprintf(stderr, "[nxlaunch] thread placement: the replay thread on %d core(s) at %ld MHz, the encoder and the game on %d%s\n",
