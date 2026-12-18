@@ -42,34 +42,23 @@ import dev.nxnative.android.R;
 final class AboutPage {
     private AboutPage() {}
 
-    static final String[] TABS = {"Overview", "Credits", "Licenses"};   // GANUPI: the games are on Overview, under Check for updates
+    static final String[] TABS = {"Overview", "Credits", "Licenses"};   // GANUPI: no longer shown as tabs: About is one page (fill)
     private static int tab, filter;
 
     /** The About section's page below its top: the tabs and the one picked. update and faq press the App and Help rows' own actions */
     static void fill(Activity a, LinearLayout col, boolean wide, CharSequence buildTag, Runnable update, Runnable faq) {
+        // GANUPI: one page, no tabs: the app and Check for updates, then Licenses and credits in one (Overview's games list and its tabs are gone)
         LinearLayout body = new LinearLayout(a);
         body.setOrientation(LinearLayout.VERTICAL);
-        PUi.Segmented seg = new PUi.Segmented(a, TABS, tab, i -> {
-            tab = i;
-            Haptics.play(col, Haptics.Word.CLICK);
-            render(a, body, wide, buildTag, update, faq);
-            Motion.enterPage(body, 0);
-        });
-        LinearLayout.LayoutParams sp = wide ? new LinearLayout.LayoutParams(PUi.dp(a, 380), ViewGroup.LayoutParams.WRAP_CONTENT) : PUi.fill();
-        if (wide) sp.gravity = Gravity.END;
-        PUi.add(col, seg, wide ? 4 : 12, sp);
-        PUi.add(col, body, 14);
+        PUi.add(col, body, wide ? 4 : 12);
         render(a, body, wide, buildTag, update, faq);
     }
 
     private static void render(Activity a, LinearLayout body, boolean wide, CharSequence buildTag, Runnable update, Runnable faq) {
         body.removeAllViews();
         field = null;
-        switch (tab) {
-            case 1: credits(a, body, wide); break;
-            case 2: licenses(a, body, wide); break;
-            default: overview(a, body, wide, buildTag, update, faq);
-        }
+        overview(a, body, wide, buildTag, update, faq);
+        licensesAndCredits(a, body, wide);
         View first = SettingsPage.firstClickable(body);   // a controller: right from the sidebar, or down from the tabs, lands here (Overview: Check for updates)
         if (first == null) return;
         first.setFocusedByDefault(true);
@@ -107,11 +96,6 @@ final class AboutPage {
         top.addView(names, PUi.weight());
         top.addView(PUi.button(a, "Check for updates", PUi.Kind.PRIMARY, v -> update.run()), PUi.wrap());
         body.addView(top, PUi.fill());
-        PUi.add(body, PUi.section(a, "Games"), 16);   // GANUPI: the list of games, under Check for updates
-        LinearLayout games = new LinearLayout(a);
-        games.setOrientation(LinearLayout.VERTICAL);
-        games(a, games, wide);
-        PUi.add(body, games, 8, PUi.fill());
     }
 
     /** Peanuts cracked: the peanut, open, in a round tile; the count under it, kept up to date while it shows */
@@ -516,6 +500,51 @@ final class AboutPage {
         k.add(new String[] {"B", "Back"});
         e.keys = k;
         BottomScreen.explain(a, e);
+    }
+
+    // ---- Licenses and credits (GANUPI: Credits and Licenses in one) ----
+
+    /**
+     * The license notice the GPL asks an interactive program to show (GPL-3.0 section 5(d)): free software, no warranty, the license and where its source is;
+     * then who made what it is built on, what it carries with each license and notice, and the contributors on GitHub. The MIT and other notices stay reachable
+     * from here (All notices), as their licenses ask
+     */
+    private static void licensesAndCredits(Activity a, LinearLayout body, boolean wide) {
+        PUi.add(body, PUi.section(a, "Licenses and credits"), 18);
+        LinearLayout notice = section(a, "License");
+        TextView words = PUi.small(a, "Ganupi Native is free software under the GNU General Public License, version 3 or later (GPL-3.0-or-later). It comes with "
+                + "no warranty. Its source code and every license notice are on GitHub.");
+        int p = PUi.dp(a, 10);
+        words.setPadding(p, 0, p, PUi.dp(a, 4));
+        notice.addView(words);
+        notice.addView(linkRow(a, "License and source", "Toakhorizone/Ganupi-Peanut", "GPL-3.0-or-later", AboutData.GANUPI_REPO + "/blob/main/LICENSE", null));
+        notice.addView(linkRow(a, "All notices", "This app's license notices", "Read", AboutData.GANUPI_REPO + "/blob/main/NOTICE", null));
+        PUi.add(body, notice, 10, PUi.fill());
+        LinearLayout made = section(a, "Made by");
+        for (String[] m : AboutData.MADE_BY) made.addView(linkRow(a, m[0], m[1], null, m[2], initial(a, m[0], 36, 11)));
+        LinearLayout built = section(a, "Built on");
+        for (String[] l : AboutData.BUILT_ON) built.addView(linkRow(a, l[0], l[1], l[2], l[3], null));
+        LinearLayout row1 = new LinearLayout(a);
+        row1.setOrientation(LinearLayout.VERTICAL);
+        pair(a, row1, wide, made, built);
+        PUi.add(body, row1, 12, PUi.fill());
+        LinearLayout third = section(a, "In this app");
+        for (String[] l : AboutData.THIRD_PARTY) third.addView(linkRow(a, l[0], l[1], l[2], l[3], null));
+        LinearLayout people = section(a, "Contributors");
+        LinearLayout pad = new LinearLayout(a);
+        pad.setOrientation(LinearLayout.VERTICAL);
+        pad.setPadding(PUi.dp(a, 8), PUi.dp(a, 4), PUi.dp(a, 8), PUi.dp(a, 8));
+        TextView thanks = PUi.small(a, "Everyone who wrote code for it, and who tested a game on their device and wrote what they saw.");
+        pad.addView(thanks);
+        TextView everyone = PUi.button(a, "Everyone on GitHub", PUi.Kind.QUIET, v -> open(a, AboutData.CONTRIBUTORS));
+        everyone.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, Icons.get(a, "external", Icons.Ink.NORMAL), null);
+        everyone.setCompoundDrawablePadding(PUi.dp(a, 6));
+        PUi.add(pad, everyone, 8, PUi.wrap());
+        people.addView(pad);
+        LinearLayout row2 = new LinearLayout(a);
+        row2.setOrientation(LinearLayout.VERTICAL);
+        pair(a, row2, wide, third, people);
+        PUi.add(body, row2, 12, PUi.fill());
     }
 
     // ---- Credits ----
