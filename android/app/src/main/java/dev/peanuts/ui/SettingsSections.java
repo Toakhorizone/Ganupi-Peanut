@@ -66,7 +66,7 @@ public final class SettingsSections {
             // space it frees and the build kits. Its rows were Library's (Your games, Build folder, Builds, Load NSP / XCI directly, Free up space), Screens'
             // (Keep the screen on while preparing) and App's (Build kits)
             new Section("build", "Build", "build", "The games to build and their progress, where a build goes, when it runs and the space it takes.",
-                    new Group("Games", r("Your games", "library"), r("Builds", "build")),   // the game list (SettingsGames); GANUPI: the Builds page (what builds now, history)
+                    new Group("Games", r("Your games", "library")),   // the game list (SettingsGames), GANUPI: or the build queue (its Queue)
                     new Group("Where", r("Build folder", "folder-build"), r("Load NSP / XCI directly", "storage")),
                     new Group("When", r("Only while charging", "battery"), r("Overnight", "sleep"), r("Keep the screen on while preparing", "awake")),
                     new Group("Space", r("Free up space", "trash")),

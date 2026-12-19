@@ -46,17 +46,25 @@ final class CoverMarks {
      * "New" on a game the library saw less than two weeks ago and that was never started (HomeOrder.isNew): a small banana pill at the cover's top left, the
      * state's mark keeping the top right. Its height is the mark's; an edge in the letter's colour on a letter cover, as the yellow marks have
      */
-    static TextView newPill(Context c, int markDp, boolean edged) {
-        TextView t = new TextView(c);
-        t.setText("New");
-        t.setAllCaps(false);
-        // GANUPI: in the theme's colours: the dark theme's black with white words, the light theme's white with black words
+    /**
+     * GANUPI: a cover pill's colours, {fill, words}: the dark theme's black (its background) with white words, the light theme's white with black words.
+     * New, the queue's place and a build's percent all use them
+     */
+    static int[] themed(Context c) {
         boolean light = Themes.light(c, Themes.current(c));
         android.util.TypedValue tv = new android.util.TypedValue();
         int ground = c.getTheme().resolveAttribute(android.R.attr.colorBackground, tv, true) && tv.type >= android.util.TypedValue.TYPE_FIRST_COLOR_INT
                 && tv.type <= android.util.TypedValue.TYPE_LAST_COLOR_INT ? tv.data : light ? 0xFFFFFFFF : 0xFF000000;
-        int fill = 0xFF000000 | (light ? 0xFFFFFF : ground & 0xFFFFFF), words = light ? 0xFF000000 : 0xFFFFFFFF;
-        if (light && android.graphics.Color.luminance(ground) > 0.8f) fill = 0xFF000000 | ground;
+        int fill = light ? (android.graphics.Color.luminance(ground) > 0.8f ? 0xFF000000 | ground : 0xFFFFFFFF) : 0xFF000000 | ground;
+        return new int[] {fill, light ? 0xFF000000 : 0xFFFFFFFF};
+    }
+
+    static TextView newPill(Context c, int markDp, boolean edged) {
+        TextView t = new TextView(c);
+        t.setText("New");
+        t.setAllCaps(false);
+        int[] th = themed(c);   // GANUPI: in the theme's colours, as every pill on a cover
+        int fill = th[0], words = th[1];
         t.setTextColor(words);
         t.setTypeface(PUi.face(800));
         t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, Math.max(10f, markDp * 0.5f));
@@ -110,18 +118,19 @@ final class CoverMarks {
         v.setOrientation(LinearLayout.HORIZONTAL);
         v.setGravity(Gravity.CENTER_VERTICAL);
         int h = PUi.dp(c, markDp);
-        int pale = BuildPill.blend(PUi.col(c, R.color.bn_banana), 0xFFFFFFFF, 0.7f);
-        v.setBackground(PUi.round(pale, h / 2f, PUi.col(c, R.color.bn_banana_deep), Math.max(1, PUi.dp(c, 1))));
+        int[] th = themed(c);   // GANUPI: the theme's pill, as New
+        v.setBackground(PUi.round(th[0], h / 2f, 0, 0));
         v.setPadding(Math.round(h * 0.22f), 0, Math.round(h * (place > 0 ? 0.34f : 0.22f)), 0);
         v.setMinimumWidth(h);
         v.setElevation(PUi.dp(c, 1.5f));
         v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         ImageView glass = new ImageView(c);
-        glass.setImageDrawable(icon(c, "hourglass", PUi.col(c, R.color.bn_on_banana)));
+        glass.setImageDrawable(icon(c, "hourglass", th[1]));
         int g = Math.round(h * 0.62f);
         v.addView(glass, new LinearLayout.LayoutParams(g, g));
         if (place > 0) {
             TextView t = PUi.text(c, "#" + place, markDp * 0.5f, R.color.bn_on_banana, 800);
+            t.setTextColor(th[1]);
             t.setIncludeFontPadding(false);
             LinearLayout.LayoutParams lp = PUi.wrap();
             lp.leftMargin = Math.round(h * 0.08f);
@@ -165,7 +174,8 @@ final class CoverMarks {
         BuildPill(Context c, int markDp, int percent, boolean edged) {
             super(c);
             h = PUi.dp(c, markDp);
-            banana = PUi.col(c, R.color.bn_banana); deep = PUi.col(c, R.color.bn_banana_deep); leaf = PUi.col(c, R.color.bn_leaf); onBanana = PUi.col(c, R.color.bn_on_banana);
+            int[] th = themed(c);   // GANUPI: the theme's pill, as New; what is built so far a little lighter (darker on the light theme)
+            banana = th[0]; deep = blend(th[0], th[1], 0.22f); leaf = PUi.col(c, R.color.bn_leaf); onBanana = th[1];
             edge = edged ? onBanana : 0;
             stroke.setStyle(Paint.Style.STROKE);
             stroke.setStrokeWidth(Math.max(1, PUi.dp(c, 1.5f)));   // as a round mark's outline (round)

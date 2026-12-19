@@ -79,8 +79,6 @@ public final class LibrarySettings {
                 .toggle(a, dev.peanuts.ctl.PcWatch.ignore(a), (b, on) -> { Feel.toggled(b, on); dev.peanuts.ctl.PcWatch.ignore(a, on); });
         pcRow.view.setOnClickListener(v -> pcRow.toggle.toggle());
         card.addView(pcRow.view);
-        // GANUPI: the Builds page (what builds now and the history), reached from Settings › Build as well as from a game's page
-        card.addView(new PUi.Setting(a, "", "Builds", Haptics.on(Haptics.Word.TICK, v -> BuildsPage.open(a, null))).value("What builds now and the builds before").chevron(a).view);
         card.addView(new PUi.Setting(a, "🧹", "Free up space", Haptics.on(Haptics.Word.TICK, v -> freeUpSpace(a)))
                 .value("Delete original dumps of games already built").chevron(a).view);
         String played = dev.peanuts.launch.PlayTime.totalLine(a);   // the total play time of every game (dev.peanuts.launch.PlayTime), once one was played

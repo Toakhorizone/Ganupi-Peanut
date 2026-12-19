@@ -36,6 +36,7 @@ final class SettingsGames {
     private static PUi.Setting head;
     private static Activity owner;
     private static int tab = ALL;
+    private static boolean queue;   // GANUPI: the card shows the build queue (BuildsPage's Now and History) instead of the games
     private static String shown;
     /** GANUPI: the rows of games being built, by title ID (upper case): their bar and words, updated in place by {@link #progress} without drawing the list again */
     private static final Map<String, Live> live = new HashMap<>();
@@ -80,11 +81,27 @@ final class SettingsGames {
         List<Library.GameItem> games = Library.games(a);
         StringBuilder sig = new StringBuilder().append(tab).append('|');
         for (Library.GameItem g : games) sig.append(g.id).append(g.state).append(g.step).append(g.icon != null).append(';');   // not the percent: progress() moves the bar
-        if (sig.toString().equals(shown)) return;   // nothing it shows changed: its focus and taps stay
+        int building = count(games, Library.GameItem.BUILDING);
+        if (queue) { sig.setLength(0); sig.append("Q|").append(building > 0); }   // the queue follows itself (BuildsPage's observer)
+        if (sig.toString().equals(shown)) { if (head != null) head.value(summary(games)); return; }   // nothing it shows changed: its focus and taps stay
         shown = sig.toString();
         if (head != null) head.value(summary(games));
         list.removeAllViews();
         live.clear();
+        LinearLayout modes = PUi.row(a);   // GANUPI: Games or Queue, over the list
+        modes.setPadding(PUi.dp(a, 16), PUi.dp(a, 2), PUi.dp(a, 16), PUi.dp(a, 10));
+        modeButton(modes, "Games", false);
+        modeButton(modes, building > 0 ? "Queue " + building : "Queue", true);
+        list.addView(modes);
+        if (queue) {
+            LinearLayout q = new LinearLayout(a);
+            q.setOrientation(LinearLayout.VERTICAL);
+            q.setPadding(PUi.dp(a, 4), 0, PUi.dp(a, 4), PUi.dp(a, 4));
+            list.addView(q, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+            BuildsPage.embed(a, q);
+            return;
+        }
+        BuildsPage.unembed();
         if (games.isEmpty()) return;
         if (tab != ALL && count(games, tab) == 0 && !(tab == Library.GameItem.BUILD && count(games, Library.GameItem.BUILDING) > 0)) tab = ALL;
 
@@ -125,6 +142,31 @@ final class SettingsGames {
         if (l.pct != null) l.pct.setText(failed ? "" : percent + " %");
         l.bar.setVisibility(failed ? View.GONE : View.VISIBLE);
         l.bar.setProgress(Math.max(0, Math.min(100, percent)));
+    }
+
+    /** GANUPI: Games or Queue, a segmented pair over the card's list */
+    private static void modeButton(LinearLayout row, String words, boolean q) {
+        Activity a = (Activity) row.getContext();
+        boolean on = q == queue;
+        TextView t = PUi.text(a, words, 14, on ? R.color.bn_text : R.color.bn_text_2, on ? 700 : 600);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(PUi.dp(a, 18), 0, PUi.dp(a, 18), 0);
+        t.setMinHeight(PUi.dp(a, 36));
+        t.setBackground(PUi.ripple(a, PUi.round(on ? PUi.col(a, R.color.bn_tint) : Color.TRANSPARENT, PUi.dp(a, 10), on ? PUi.col(a, R.color.bn_card_stroke) : 0, on ? PUi.dp(a, 1) : 0)));
+        t.setClickable(true);
+        t.setFocusable(true);
+        t.setSelected(on);
+        t.setContentDescription(words + (on ? ", selected" : ""));
+        t.setOnClickListener(v -> {
+            if (queue == q) return;
+            Haptics.play(v, Haptics.Word.CLICK);
+            queue = q;
+            shown = null;
+            fill();
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, PUi.dp(a, 36));
+        if (row.getChildCount() > 0) lp.leftMargin = PUi.dp(a, 6);
+        row.addView(t, lp);
     }
 
     private static void tabButton(LinearLayout row, String words, int which) {
@@ -220,7 +262,7 @@ final class SettingsGames {
         if (g.kind == Library.GameItem.READY || g.kind == Library.GameItem.BUILD || g.kind == Library.GameItem.BUILDING) {
             String w = g.kind == Library.GameItem.READY ? "Play" : g.kind == Library.GameItem.BUILDING ? "Progress" : "Build native";
             Button main = PUi.button(a, w, g.kind == Library.GameItem.BUILD ? PUi.Kind.PRIMARY : PUi.Kind.TONAL,
-                    v -> { Haptics.play(v, Haptics.Word.CLICK); Library.primary(a, g.id); });
+                    v -> { Haptics.play(v, Haptics.Word.CLICK); if (g.kind == Library.GameItem.BUILDING) { queue = true; shown = null; fill(); } else Library.primary(a, g.id); });   // GANUPI: Progress: the card's Queue
             main.setTextSize(14);
             main.setMinHeight(PUi.dp(a, 36));
             main.setMinimumHeight(PUi.dp(a, 36));
