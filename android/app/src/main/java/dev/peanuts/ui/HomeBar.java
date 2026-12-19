@@ -104,15 +104,20 @@ public final class HomeBar extends LinearLayout {
             word.setIncludeFontPadding(false);
             word.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
             word.setVisibility(GONE);
-            if (labels(c) && name != null) {   // GANUPI: room for words: the button's name beside its icon, in the text's colour
-                word.setText(name);
-                word.setTextColor(PUi.col(c, R.color.bn_text));
-                word.setVisibility(VISIBLE);
-            }
             LayoutParams wl = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             wl.setMarginStart(PUi.dp(c, 2));
             wl.setMarginEnd(PUi.dp(c, 6));
             addView(word, wl);
+        }
+
+        /** GANUPI: its name beside its icon, in the text's colour, where the bar has room (Settings; Find and Sort stay icons) */
+        public Item labelled() {
+            if (labels(getContext()) && name != null) {
+                word.setText(name);
+                word.setTextColor(PUi.col(getContext(), R.color.bn_text));
+                word.setVisibility(VISIBLE);
+            }
+            return this;
         }
 
         /** Its icon or face: v takes the place of the one before */

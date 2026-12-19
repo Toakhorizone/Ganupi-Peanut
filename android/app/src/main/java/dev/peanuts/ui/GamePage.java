@@ -414,7 +414,11 @@ public final class GamePage {
             PUi.add(side, m, 12);
         }
         keyHint(a, keys, "B", "Back", () -> backKey(a), false);
-        keys.setVisibility(View.GONE);   // GANUPI: no key words at the bottom; Y still plays (keyPlays), B goes back
+        // GANUPI: Home's footer here too: the battery and the gamepad in use at the left, the keys (Y Play, B Back) at the right
+        LinearLayout footLeft = PUi.row(a);
+        footLeft.setGravity(Gravity.CENTER_VERTICAL);
+        Library.footFacts(a, footLeft);
+        keys.addView(footLeft, 0, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         side.addView(new View(a), new LinearLayout.LayoutParams(1, 0, 1));   // GANUPI: (the other half of the room round the game)
         cover(a, f, cover, version, publisher, facts);
         FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(PUi.dp(a, PANEL_DP), ViewGroup.LayoutParams.MATCH_PARENT);

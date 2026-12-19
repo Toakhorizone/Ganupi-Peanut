@@ -196,7 +196,7 @@ public final class MainActivity extends Activity {
         awake();   // input moves Home's background again (dev.peanuts.ui.Ambient)
         int k = e.getKeyCode();
         // PEANUTS begin: handle Home's Settings shortcut before dispatching to the focused view
-        if (k == KeyEvent.KEYCODE_BUTTON_X && !settingsPage && settingsGame == null && !advancedOpen) {
+        if (false && k == KeyEvent.KEYCODE_BUTTON_X && !settingsPage && settingsGame == null && !advancedOpen) {   // GANUPI: no key for Settings: a finger opens it
             if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) page(true);
             return true;
         }
@@ -311,7 +311,7 @@ public final class MainActivity extends Activity {
     private void headerButtons(LinearLayout bar) {
         // GANUPI: the guide (FAQ) is at the bottom left of Home's footer (dev.peanuts.ui.Library.fillFacts), not in this bar
         bar.addView(dev.peanuts.ui.HomeBar.item(this, R.drawable.ic_settings, "Settings",
-                "Settings (X)", dev.peanuts.ui.BottomScreen.settingsGlyph(this, 14), v -> page(true)));
+                "Settings", null, v -> page(true)).labelled());   // GANUPI: no X on its corner (opened by touch); its name beside it where there is room
         bar.addView(dev.peanuts.users.ProfileButton.make(this, () -> page(true)));   // the user playing now, with two users or more: Profile and switching (dev.peanuts.users)
     }
     // PEANUTS end

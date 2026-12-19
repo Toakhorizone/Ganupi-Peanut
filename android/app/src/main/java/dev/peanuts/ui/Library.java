@@ -403,8 +403,7 @@ public final class Library {
             if (!dock) sort.setVisibility(View.VISIBLE);   // GANUPI: Sort in the bar beside Find and Settings, its Z-A mark alone
             if (!dock) view.setVisibility(View.GONE);   // GANUPI: one view on Home   // GANUPI: the columns, while All games shows; Home opens it from the footer   // GANUPI: All games, while there is more than one
             findCaption.setText(findText.isEmpty() ? "Find" : findText);
-            if (!dock) findCaption.setVisibility(findText.isEmpty() && !HomeBar.labels(a) ? View.GONE : View.VISIBLE);   // the bar: Find's words beside its icon while it filters; GANUPI: with room, every button's name
-            if (!dock) findCaption.setTextColor(PUi.col(a, findText.isEmpty() ? R.color.bn_text : R.color.bn_accent));
+            if (!dock) findCaption.setVisibility(findText.isEmpty() ? View.GONE : View.VISIBLE);   // the bar: icons alone; Find's words beside its icon while it filters
             press(find).setContentDescription(findText.isEmpty() ? "Find a game" : "Find: " + findText);
             Drawable d;
             if (dock) d = CoverMarks.icon(a, HomeViews.ICONS[homeView], PUi.col(a, R.color.bn_text));
@@ -3087,7 +3086,18 @@ public final class Library {
      * it follows a pad coming or going (Pads.watch) while the footer shows
      */
     /** GANUPI: a hairline between the footer's facts, as the clock's between the time and the date */
-    private void footRule(LinearLayout box) {
+    /** GANUPI: the footer's left (Home's and a game page's): the battery, a hairline as the clock's between the time and the date, the gamepad in use */
+    static void footFacts(Activity a, LinearLayout box) {
+        View b = batteryHint(a);
+        b.setPadding(PUi.dp(a, 4), b.getPaddingTop(), b.getPaddingRight(), b.getPaddingBottom());   // the first at the footer's edge
+        box.addView(b, PUi.wrap());
+        footRule(a, box);
+        View p = padHint(a);
+        p.setPadding(PUi.dp(a, 10), p.getPaddingTop(), p.getPaddingRight(), p.getPaddingBottom());
+        box.addView(p, PUi.wrap());
+    }
+
+    static void footRule(Activity a, LinearLayout box) {
         View rule = new View(a);
         rule.setBackgroundColor((PUi.col(a, R.color.bn_text_2) & 0x00FFFFFF) | 0x66000000);
         LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(Math.max(1, PUi.dp(a, 1)), PUi.dp(a, 20));
@@ -3097,7 +3107,7 @@ public final class Library {
     }
 
     /** GANUPI: one fact in the footer's left: its icon and its words, quiet */
-    private LinearLayout footFact(Drawable icon, String words) {
+    static LinearLayout footFact(Activity a, Drawable icon, String words) {
         LinearLayout h = PUi.row(a);
         h.setGravity(Gravity.CENTER_VERTICAL);
         h.setPadding(PUi.dp(a, 10), PUi.dp(a, 6), PUi.dp(a, 10), PUi.dp(a, 6));
@@ -3114,8 +3124,8 @@ public final class Library {
     }
 
     /** GANUPI: the device's battery in the footer (its level, "charging" while plugged in), kept current while the footer shows */
-    private View batteryHint() {
-        LinearLayout h = footFact(Icons.get(a, "battery", Icons.Ink.NORMAL), "");
+    static View batteryHint(Activity a) {
+        LinearLayout h = footFact(a, Icons.get(a, "battery", Icons.Ink.NORMAL), "");
         TextView t = (TextView) h.getChildAt(1);
         android.content.BroadcastReceiver r = new android.content.BroadcastReceiver() {
             @Override public void onReceive(Context c, android.content.Intent i) {
@@ -3139,7 +3149,7 @@ public final class Library {
         return h;
     }
 
-    private View padHint() {
+    static View padHint(Activity a) {
         LinearLayout h = PUi.row(a);
         h.setGravity(Gravity.CENTER_VERTICAL);
         h.setPadding(PUi.dp(a, 4), PUi.dp(a, 6), PUi.dp(a, 10), PUi.dp(a, 6));
@@ -3248,13 +3258,8 @@ public final class Library {
             LinearLayout sortBox = PUi.row(a);
             sortBox.setGravity(Gravity.CENTER_VERTICAL);
             keyBar.addView(sortBox, sl);
-            sortBox.addView(padHint(), PUi.wrap());   // GANUPI: at the footer's left the gamepad in use, or that none is connected,
-            footRule(sortBox);                        // then the battery and how many games Home shows, as the clock's line parts the time and the date
-            sortBox.addView(batteryHint(), PUi.wrap());
-            footRule(sortBox);
-            int n = showNow.size();
-            sortBox.addView(footFact(Icons.get(a, "game", Icons.Ink.NORMAL), n == 1 ? "1 game" : n + " games"), PUi.wrap());
-            // GANUPI: at its right what the keys do for this game: A and Y (X still opens Settings, its button at the top right says it)
+            footFacts(a, sortBox);   // GANUPI: at the footer's left the battery, then the gamepad in use (or that none is connected)
+            // GANUPI: at its right what the keys do for this game: A and Y
             keyHint("A", k.primaryLabel(), k.tap, true);
             keyHint("Y", k.secondLabel(), k.secondAction(), false);
         }
