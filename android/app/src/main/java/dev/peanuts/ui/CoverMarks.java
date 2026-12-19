@@ -47,16 +47,11 @@ final class CoverMarks {
      * state's mark keeping the top right. Its height is the mark's; an edge in the letter's colour on a letter cover, as the yellow marks have
      */
     /**
-     * GANUPI: a cover pill's colours, {fill, words}: the dark theme's black (its background) with white words, the light theme's white with black words.
-     * New, the queue's place and a build's percent all use them
+     * GANUPI: a cover pill's colours, {fill, words}: those of Home's bar of buttons (the theme's tint and its words), dark grey with light words on the dark
+     * theme, the pale tint with dark words on the light one. New, the queue's place and a build's percent all use them
      */
     static int[] themed(Context c) {
-        boolean light = Themes.light(c, Themes.current(c));
-        android.util.TypedValue tv = new android.util.TypedValue();
-        int ground = c.getTheme().resolveAttribute(android.R.attr.colorBackground, tv, true) && tv.type >= android.util.TypedValue.TYPE_FIRST_COLOR_INT
-                && tv.type <= android.util.TypedValue.TYPE_LAST_COLOR_INT ? tv.data : light ? 0xFFFFFFFF : 0xFF000000;
-        int fill = light ? (android.graphics.Color.luminance(ground) > 0.8f ? 0xFF000000 | ground : 0xFFFFFFFF) : 0xFF000000 | ground;
-        return new int[] {fill, light ? 0xFF000000 : 0xFFFFFFFF};
+        return new int[] {PUi.col(c, R.color.bn_tint), PUi.col(c, R.color.bn_text)};
     }
 
     static TextView newPill(Context c, int markDp, boolean edged) {
