@@ -147,6 +147,7 @@ final class Ondevice {
     /** Whether the progress card shows this game (its dump and pack): its card in the list is then the progress card, one card per game */
     static boolean shows(Game g) {
         Job j = panel != null && panel.view.getVisibility() == View.VISIBLE ? panel.job : null;
+        if (j != null && "done".equals(j.state())) return false;   // GANUPI: a job that ended: its game plays (Home shows no card for it, only the cover), even before the card goes
         return j != null && GameList.samePath(g.gameDir, j.dump().getPath()) && GameList.samePath(g.packDir, j.pack().getPath());
     }
 

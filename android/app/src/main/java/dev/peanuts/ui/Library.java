@@ -2525,7 +2525,7 @@ public final class Library {
             float rr = ThemeParts.radius(a, ThemeParts.Part.COVER, PUi.dp(a, 16));
             View shade = new View(a);
             shade.setBackground(PUi.round(0x8C000000, rr, 0, 0));
-            cover.addView(shade, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, PUi.dp(a, coverDp)));
+            cover.addView(shade, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));   // the whole cover, whatever size the strip fits it to
         }
         if (!k.building && st == NO_PROFILE) {   // no profile: the cover greyed under the NO SUPPORT tape (peanuts only on a small one)
             CoverMarks.greyed(tile);
@@ -2940,6 +2940,7 @@ public final class Library {
             PUi.add(stage, sh, 0);
             PUi.add(stage, facts, 12);
             factsKeys = facts;
+            facts.setMinimumHeight(factsRoom(upright));   // GANUPI: as tall for every game: the strip stays put when the lines under a name change
         }
         if (!docked()) {   // GANUPI: every wide screen (not only with a controller): what the keys do, at the bottom, as a console's home says it; a finger taps them
             keyBar = new LinearLayout(a);
@@ -3084,7 +3085,37 @@ public final class Library {
      * GANUPI: the footer's bottom left corner: the controller in use (its name, "+1" with another) or "No controller", the theme's controller icon before it;
      * it follows a pad coming or going (Pads.watch) while the footer shows
      */
-    /** GANUPI: Sort at the footer's bottom left (the top bar keeps Find and Settings) */
+    private View padHint() {
+        LinearLayout h = PUi.row(a);
+        h.setGravity(Gravity.CENTER_VERTICAL);
+        h.setPadding(PUi.dp(a, 4), PUi.dp(a, 6), PUi.dp(a, 10), PUi.dp(a, 6));
+        ImageView g = new ImageView(a);
+        g.setImageDrawable(Icons.get(a, "controller", Icons.Ink.NORMAL));
+        h.addView(g, new LinearLayout.LayoutParams(PUi.dp(a, 26), PUi.dp(a, 26)));
+        TextView t = PUi.text(a, "", 15, R.color.bn_text, 600);
+        t.setSingleLine(true);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        t.setMaxWidth(PUi.dp(a, 320));
+        LinearLayout.LayoutParams tl = PUi.wrap();
+        tl.leftMargin = PUi.dp(a, 10);
+        h.addView(t, tl);
+        Runnable say = () -> {
+            String[] names = Pads.names(a);
+            boolean none = names.length == 0;
+            t.setText(none ? "No gamepad connected" : names.length == 1 ? names[0] : names[0] + "  +" + (names.length - 1));
+            t.setTextColor(PUi.col(a, none ? R.color.bn_text_2 : R.color.bn_text));
+            g.setAlpha(none ? 0.5f : 1f);
+            h.setContentDescription(none ? "No gamepad connected" : "Gamepad connected: " + String.join(", ", names));
+        };
+        say.run();
+        Runnable change = () -> { if (h.isAttachedToWindow()) say.run(); };
+        h.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View v) { Pads.watch(a.getApplicationContext(), change); say.run(); }
+            @Override public void onViewDetachedFromWindow(View v) { Pads.unwatch(change); }
+        });
+        return h;
+    }
+
 
     /** The key bar: a key's glyph and its word, the way a console's footer names them; a finger can tap it too */
     private void keyHint(String key, String word, Runnable r, boolean heavy) {
@@ -3123,6 +3154,28 @@ public final class Library {
      * The chosen game's facts at its large cover: its name, its state with when it was last played; on one screen also its play time as one quiet line ("3 h
      * 43 min played, 7 min last time") and its buttons: Play and Game page under it on a phone upright, A and Y with their words on a wide screen
      */
+    /**
+     * GANUPI: the most the facts under a Carousel's large cover take: the name (one line on a wide screen, two upright; the Continue mark beside it), the
+     * state or the play time, and a build's loading bar under it. Every game's facts get this room, so the stage, centred, does not move as the choice does
+     */
+    private int factsRoom(boolean upright) {
+        int un = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
+        TextView name = PUi.text(a, "Ag", upright ? 24 : dual ? 18 : 21, R.color.bn_text, 800);
+        name.setMaxLines(upright ? 2 : 1);
+        if (upright) name.setText("Ag\nAg");
+        name.measure(un, un);
+        TextView line = PUi.text(a, "Ag", 15, R.color.bn_text, 600);
+        line.measure(un, un);
+        int nameH = Math.max(name.getMeasuredHeight(), upright ? 0 : PUi.dp(a, 26));
+        return nameH + PUi.dp(a, 4) + line.getMeasuredHeight() + PUi.dp(a, 8) + PUi.dp(a, 6);
+    }
+
+    /** GANUPI: words over the game's art (Home's name and its Building line): white, with a soft black shadow under them */
+    private void overArt(TextView t) {
+        t.setTextColor(Color.WHITE);
+        t.setShadowLayer(PUi.dp(a, 4), 0, PUi.dp(a, 1), 0xD9000000);
+    }
+
     private void fillFacts(Cover k) {
         if (facts == null || k == null) return;
         backdrop(k.r.id());   // GANUPI: the selected game's cover behind Home
@@ -3141,10 +3194,14 @@ public final class Library {
             LinearLayout sortBox = PUi.row(a);
             sortBox.setGravity(Gravity.CENTER_VERTICAL);
             keyBar.addView(sortBox, sl);
-            // GANUPI: no words for A and Y at the bottom: the keys do it, a finger taps the cover (its page: a long press)
+            sortBox.addView(padHint(), PUi.wrap());   // GANUPI: at the footer's left the gamepad in use, or that none is connected
+            // GANUPI: at its right what the keys do for this game: A and Y (X still opens Settings, its button at the top right says it)
+            keyHint("A", k.primaryLabel(), k.tap, true);
+            keyHint("Y", k.secondLabel(), k.secondAction(), false);
         }
         TextView n = PUi.text(a, k.name, upright ? 24 : dual ? 18 : 21, R.color.bn_text, 800);
         n.setMaxLines(upright ? 2 : 1);   // a wide screen's stage keeps its height whatever the name
+        overArt(n);   // GANUPI: white with a black shadow, over the game's art behind Home
         n.setEllipsize(TextUtils.TruncateAt.END);
         n.setGravity(along);
         n.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);   // the strip says it
@@ -3178,9 +3235,17 @@ public final class Library {
             ProgressBar bar = new ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal);
             bar.setMax(100);
             bar.setProgress(Math.max(0, bb.percent));
-            bar.setProgressTintList(ColorStateList.valueOf(PUi.col(a, R.color.bn_accent)));
+            bar.setProgressTintList(ColorStateList.valueOf(Color.WHITE));   // GANUPI: white with a black shadow, as the words over it
             bar.setProgressBackgroundTintList(ColorStateList.valueOf(0x40FFFFFF));
             bar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            float br = PUi.dp(a, 3);
+            bar.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                @Override public void getOutline(View v, android.graphics.Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), br); }
+            });
+            bar.setClipToOutline(true);
+            bar.setElevation(PUi.dp(a, 3));
+            bar.setOutlineSpotShadowColor(Color.BLACK);
+            bar.setOutlineAmbientShadowColor(Color.BLACK);
             underBar = bar;
             coverBar = bar;
         }
@@ -3189,7 +3254,7 @@ public final class Library {
             sw.setSingleLine(true);
             sw.setEllipsize(TextUtils.TruncateAt.END);
             line.addView(sw, PUi.wrap());
-            if (k.ownBuild) factsBuild = sw;
+            if (k.ownBuild) { factsBuild = sw; if (!k.stopped) overArt(sw); }
         }
         dev.peanuts.launch.PlayLedger.Entry e = playTimes.get(k.r.id().toUpperCase(Locale.ROOT));
         boolean homeTimes = false;   // GANUPI: Home says only Play and Game page; when and how long it was played is on the game page
@@ -4018,7 +4083,7 @@ public final class Library {
         for (TextView w : new TextView[] {coverWords, factsBuild}) {
             if (w == null) continue;
             w.setText(b.failed ? "Build stopped" : PUi.joined("Building", b.percent + " %"));
-            w.setTextColor(PUi.col(a, b.failed ? R.color.bn_danger : R.color.bn_accent));
+            w.setTextColor(b.failed ? PUi.col(a, R.color.bn_danger) : w == factsBuild ? Color.WHITE : PUi.col(a, R.color.bn_accent));   // GANUPI: Home's line under the name: white
         }
         if (buildStatus == null) return;
         PUi.status(buildStatus, stepWords(b), b.failed ? R.color.bn_danger : b.step.equals("done") ? R.color.bn_leaf : R.color.bn_accent);

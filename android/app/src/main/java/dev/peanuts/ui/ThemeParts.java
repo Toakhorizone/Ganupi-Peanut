@@ -147,6 +147,12 @@ public final class ThemeParts {
 
     /** The glass look (the Theme page's Glass switch): glass pages, frosted controls, capsule buttons, rounder corners, the gliding ring and the spring */
     static final Look GLASS = Look.of(Material.GLASS, 1.25f, Focus.GLIDE, Feel.SPRING, true);
+    /**
+     * GANUPI: Ganupi's Dark and Light, Fluent and flat: cards, rows, tiles and buttons in the theme's colour laid see-through over the game's blurred art
+     * behind every page ({@link #flat}: no light, rim or bevel), the corners, focus frame and easing as built. It reads nothing behind it, so a card costs
+     * what a plain shape costs
+     */
+    static final Look FLUENT = Look.of(Material.FROST, 1f, Focus.FRAME, Feel.EASED, false);
 
     private static volatile String lookKey;
     private static volatile Look look = Look.BUILT;
@@ -166,6 +172,7 @@ public final class ThemeParts {
         boolean glass = Themes.bends(k) && PeanutsPrefs.glassPanels(c);
         if (Themes.CUSTOM.equals(k)) return CustomTheme.look(c, glass);
         if (glass) return GLASS;
+        if (Themes.SLATE.equals(k) || Themes.CHALK.equals(k)) return FLUENT;   // GANUPI: Ganupi's two themes are Fluent
         return Look.BUILT;
     }
 
@@ -200,12 +207,25 @@ public final class ThemeParts {
         if (Color.alpha(fill) == 0 && strokePx == 0) return PUi.round(fill, r, 0, 0);
         Material m = l.of(p);
         if (Color.alpha(fill) == 0 && m != Material.SOLID) m = Material.FROST;   // a clear surface with an edge (an outlined button, a quiet tile): a faint frost
+        if (l == FLUENT) return flat(c, m, fill, r, stroke, strokePx);
         switch (m) {
             case GLASS: return new Glass.Slab(c, fill, r);
             case FROST: return new Glass.Frost(c, fill, r, stroke, strokePx);
             case GLOSS: return new Glass.Gloss(c, fill, r);
             default: return PUi.round(fill, r, stroke, strokePx);
         }
+    }
+
+    /**
+     * GANUPI: Fluent, flat: a see-through surface is the theme's colour laid over the blurred art behind the page, nothing more (no light along its top, no
+     * lit rim, no bevel); its own hairline edge stays when it has one. A glossy part (the primary button, a picked tab, a progress fill) is its plain colour
+     */
+    private static Drawable flat(Context c, Material m, int fill, float r, int stroke, int strokePx) {
+        if (m != Material.FROST) return PUi.round(fill, r, stroke, strokePx);
+        boolean light = Themes.light(c, Themes.current(c));
+        int base = Color.alpha(fill) == 0 ? (light ? 0x59FFFFFF : 0x14FFFFFF)
+                : (Math.round(Color.alpha(fill) * (light ? 0.70f : 0.62f)) << 24) | (fill & 0x00FFFFFF);
+        return PUi.round(base, r, stroke, strokePx);
     }
 
     /** The same surface under a touch ripple (a button, a chip, a row that is pressed). As built: PUi.ripple(c, PUi.round(...)) */
