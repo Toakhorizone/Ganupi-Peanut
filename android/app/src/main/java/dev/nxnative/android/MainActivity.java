@@ -79,6 +79,14 @@ public final class MainActivity extends Activity {
         });
         dev.peanuts.ui.BottomScreen.onPop(this, () -> { long n = Prefs.addBananaPopped(this); if (poppedText != null) poppedText.setText(poppedLine(n)); });   // PEANUTS: a peanut popped on the bottom screen counts as these do (dev.peanuts.ui.BottomPanel; its own tick)
         setContentView(frame);
+        // GANUPI: after a page or a tab changes its layout, every frame redraws the whole window for 1.2 s. On this tablet (Android 16,
+        // Vulkan renderer, Adreno 840) a frame that redraws only part of the window (a row fading in) can land in an older buffer of the
+        // window's chain, so the rest of the screen showed what that buffer held: the last tab's rows, or the last page's header. Once
+        // the page has settled every buffer holds it, and the small redraws after that are right
+        View decor = getWindow().getDecorView();
+        long[] fullUntil = {0};
+        decor.getViewTreeObserver().addOnGlobalLayoutListener(() -> { fullUntil[0] = android.os.SystemClock.uptimeMillis() + 1200; decor.invalidate(); });
+        decor.getViewTreeObserver().addOnPreDrawListener(() -> { if (android.os.SystemClock.uptimeMillis() < fullUntil[0]) decor.invalidate(); return true; });
         PadFocus.watch(getWindow());   // a controller: the focus frame (PadFocus)
         build();
         if (!onHome()) dev.peanuts.ui.PagePlace.restore(saved, pageScroll());   // PEANUTS: made again (a fold, dark mode, Android ended the process): the page where it was (dev.peanuts.ui.PagePlace)
@@ -127,9 +135,13 @@ public final class MainActivity extends Activity {
         if (resumed) onResumeViews();
     }
 
+    private long settingsLeftAt;   // GANUPI: when Settings last went away, and the section it showed (a game's page opened from it: Back goes there)
+    private String settingsLeftSection;
+
     private void page(boolean settings) {
         advancedOpen = false;
         if (settingsPage == settings && settingsGame == null) return;
+        if (settingsPage && !settings) { settingsLeftAt = android.os.SystemClock.uptimeMillis(); settingsLeftSection = dev.peanuts.ui.SettingsPage.current(); }
         boolean backFromGame = !settings && settingsGame != null;
         settingsPage = settings;
         settingsGame = null;
@@ -151,6 +163,8 @@ public final class MainActivity extends Activity {
             libraryCover = g.titleId;
         }
         advancedOpen = false;
+        dev.peanuts.ui.GamePage.opened(settingsPage ? dev.peanuts.ui.SettingsPage.current()   // GANUPI: from Settings (also just left for it), Back goes back there
+                : android.os.SystemClock.uptimeMillis() - settingsLeftAt < 1500 ? settingsLeftSection : null);
         settingsGame = g;
         settingsPage = false;
         Ondevice.pause(this);
@@ -182,7 +196,7 @@ public final class MainActivity extends Activity {
         awake();   // input moves Home's background again (dev.peanuts.ui.Ambient)
         int k = e.getKeyCode();
         // PEANUTS begin: handle Home's Settings shortcut before dispatching to the focused view
-        if (k == KeyEvent.KEYCODE_BUTTON_X && !settingsPage && settingsGame == null && !advancedOpen) {
+        if (false && k == KeyEvent.KEYCODE_BUTTON_X && !settingsPage && settingsGame == null && !advancedOpen) {   // GANUPI: no key for Settings: a finger opens it
             if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) page(true);
             return true;
         }
@@ -210,7 +224,8 @@ public final class MainActivity extends Activity {
     /** The page's ScrollView (Ui.page: the first view above the bananas) */
     private android.widget.ScrollView pageScroll() {
         FrameLayout frame = (FrameLayout) bananas.getParent();
-        return frame.getChildCount() > 1 && frame.getChildAt(1) instanceof android.widget.ScrollView ? (android.widget.ScrollView) frame.getChildAt(1) : null;
+        for (int i = 1; i < frame.getChildCount(); i++) if (frame.getChildAt(i) instanceof android.widget.ScrollView) return (android.widget.ScrollView) frame.getChildAt(i);   // GANUPI: after the cover backdrop
+        return null;
     }
     private int scrollY() { android.widget.ScrollView s = pageScroll(); return s == null ? 0 : s.getScrollY(); }
     private void scrollTo(int y) { android.widget.ScrollView s = pageScroll(); if (s != null && y > 0) s.post(() -> s.scrollTo(0, y)); }
@@ -227,7 +242,7 @@ public final class MainActivity extends Activity {
     /** (Re)builds the current page above the bananas (Ui.page: the same gutter, width and header spacing as every screen; a game's settings page wider on a wide window, for its rail) */
     private void build() {
         FrameLayout frame = (FrameLayout) bananas.getParent();
-        while (frame.getChildCount() > 1) frame.removeViewAt(1);
+        for (int i = frame.getChildCount() - 1; i >= 1; i--) if (!dev.peanuts.ui.CoverBackdrop.TAG.equals(frame.getChildAt(i).getTag())) frame.removeViewAt(i);   // GANUPI: the cover backdrop stays, the same game's under every page
         boolean wide = getResources().getConfiguration().screenWidthDp >= 600;
         LinearLayout content = Ui.page(this, frame, settingsGame != null && !advancedOpen && wide ? 1040 : 900);   // PEANUTS: four covers per row on a handheld (upstream: 640)
         poppedText = null;
@@ -290,14 +305,13 @@ public final class MainActivity extends Activity {
     private String poppedLine(long n) { return "Peanuts cracked: " + java.text.NumberFormat.getIntegerInstance().format(dev.peanuts.ui.Cracked.total(this)); }
 
     /** The player wiki (its pages are written and kept up to date on the project's site, so the app links to it and keeps no copy) */
-    static final String WIKI_URL = "https://github.com/igawa6/peanuts-native/tree/main/peanuts-docs/players/faq";   // PEANUTS: this fork's questions and answers, a folder of topic pages whose README is the index (upstream: Banana Native's player wiki, which describes that app's screens and games)
+    public static final String WIKI_URL = "https://github.com/igawa6/peanuts-native/tree/main/peanuts-docs/players/faq";   // PEANUTS: this fork's questions and answers, a folder of topic pages whose README is the index (upstream: Banana Native's player wiki, which describes that app's screens and games)
 
     // PEANUTS begin: FAQ, Settings and the user playing now end Home's bar (dev.peanuts.ui.HomeBar)
     private void headerButtons(LinearLayout bar) {
-        bar.addView(dev.peanuts.ui.HomeBar.item(this, R.drawable.ic_wiki, "FAQ",
-                "Questions and answers", null, v -> openLink(WIKI_URL)));
+        // GANUPI: the guide (FAQ) is at the bottom left of Home's footer (dev.peanuts.ui.Library.fillFacts), not in this bar
         bar.addView(dev.peanuts.ui.HomeBar.item(this, R.drawable.ic_settings, "Settings",
-                "Settings (X)", dev.peanuts.ui.BottomScreen.settingsGlyph(this, 14), v -> page(true)));
+                "Settings", null, v -> page(true)).labelled());   // GANUPI: no X on its corner (opened by touch); its name beside it where there is room
         bar.addView(dev.peanuts.users.ProfileButton.make(this, () -> page(true)));   // the user playing now, with two users or more: Profile and switching (dev.peanuts.users)
     }
     // PEANUTS end
@@ -309,11 +323,11 @@ public final class MainActivity extends Activity {
         LinearLayout trailing = dev.peanuts.ui.Library.headerTools(this);
         headerButtons(trailing);
         // PEANUTS end
-        content.addView(dev.peanuts.ui.Library.homeHeader(Ui.header(this, Ui.badge(this, 44), "Peanuts Native", Prefs.buildId(), trailing)));   // the build identifier under the title (Prefs.buildId, the part of the overlay's build tag after the app's name), so a screenshot of Home names its build; Settings › About has the full tag   // PEANUTS: rebrand; homeHeader: the build line is no focus stop
+        content.addView(dev.peanuts.ui.Library.homeHeader(Ui.header(this, Ui.badge(this, 44), "Ganupi Native", Prefs.buildId(), trailing)));   // the build identifier under the title (Prefs.buildId, the part of the overlay's build tag after the app's name), so a screenshot of Home names its build; Settings › About has the full tag   // PEANUTS: rebrand; homeHeader: the build line is no focus stop
         dev.peanuts.ui.BottomScreen.home(this, () -> page(true));   // PEANUTS: bottom screen (dev.peanuts.ui.BottomScreen)
         Ondevice.attach(this, content, content.getChildCount());   // a game being prepared and its progress (hidden when there is none)
         fixGap(content, Ui.GAP);
-        gameBox = new LinearLayout(this);
+        gameBox = new LinearLayout(this) { @Override public boolean hasOverlappingRendering() { return false; } };   // GANUPI: its fade at the start (Library) draws each part faded, not one layer cut at the column: the covers out to the screen's edges stay whole
         gameBox.setOrientation(LinearLayout.VERTICAL);
         Ui.add(content, gameBox, 16);
         refresh();
@@ -381,7 +395,7 @@ public final class MainActivity extends Activity {
         perf.addView(ScreenMode.defaultRow(this).view);   // PEANUTS: Console mode's default for every game
         perf.addView(ResScale.defaultRow(this).view);   // PEANUTS: Resolution scale's default for every game
         perf.addView(new Ui.Setting(this, "🚀", "Use fast cores", null).toggle(this, Prefs.pinThreads(this), (b, on) -> Prefs.pinThreadsDefault(this, on))
-                .value("Keeps the busiest threads off the small cores").view);
+                .value(dev.nxnative.android.CpuClusters.primeAndMid() ? "On by default on this Snapdragon 8 Elite class CPU: a prime core each for the GPU replay and the game" : dev.nxnative.android.CpuClusters.bigAndLittle() ? "On by default: keeps the game off this CPU's small cores" : "Keeps the busiest threads off the small cores").view);
         // PEANUTS: the Xbox button label swap row is removed (owner 2026-11-26; Prefs.dropXboxSwap)
         upsRow = new Ui.Setting(this, "🔍", "Upscaler", v -> pick("Upscaler", GameUpscaler.MODES, GameUpscaler.mode(this), w -> GameUpscaler.modeDefault(this, w))).chevron(this);
         perf.addView(upsRow.view);
@@ -460,7 +474,7 @@ public final class MainActivity extends Activity {
                 if (!on) { Prefs.adbControl(this, false); return; }
                 b.setChecked(false);   // stays off until confirmed
                 Ui.confirmDanger(this, "Turn ADB control on?", "While it is on, adb, and any other app on this phone, can add games, start Prepare and install or pick a GPU "
-                        + "driver through Peanuts Native's launcher, without asking you. A GPU driver is code that runs inside the game. Turn it on only while you use adb, then off again.",   // PEANUTS: rebrand
+                        + "driver through Ganupi Native's launcher, without asking you. A GPU driver is code that runs inside the game. Turn it on only while you use adb, then off again.",   // PEANUTS: rebrand
                         "Turn on", () -> { Prefs.adbControl(this, true); b.setChecked(true); });
             });
             help.addView(adb.view);
@@ -476,7 +490,7 @@ public final class MainActivity extends Activity {
         StringBuilder ids = new StringBuilder();   // the games this build includes, so a player can tell whether it has theirs (Profile.missing points here)
         for (Profile p : Profile.all()) ids.append("\n· ").append(p.name).append(" (").append(p.titleId).append(")");
         String basedOn = !BuildConfig.NX_PEANUTS_ID.isEmpty()   // PEANUTS: the fork credits Banana Native and its maker first (a Peanuts build, whatever its -PnxAppId)
-                ? "Peanuts Native is a fork of Banana Native by moceure (GPL-3.0), which is based on nxnative by seedds. Companions run on the Eden Duo runtime. LSFG from Eden (GPL-3.0)."
+                ? "Ganupi Native is a fork of Peanuts Native by igawa6, itself a fork of Banana Native by moceure (GPL-3.0), which is based on nxnative by seedds. Companions run on the Eden Duo runtime. LSFG from Eden (GPL-3.0)."
                 : "Based on nxnative by seedds. LSFG from Eden (GPL-3.0).";
         TextView t = Ui.small(this, "Games in this app:" + ids + "\n\n" + basedOn + (BuildConfig.NX_LSFG ? "" : " Built without LSFG."));   // PEANUTS: basedOn above
         t.setTextIsSelectable(true);
@@ -491,7 +505,7 @@ public final class MainActivity extends Activity {
     /** The settings rows' current values (after a dialog, on resume) */
     private void refreshSettings() {
         if (overlayRow == null) return;
-        updateRow.value("Peanuts Native " + Updater.version(this) + (Updater.available(this) ? "" : " · release app only"));   // PEANUTS: rebrand
+        updateRow.value("Ganupi Native " + Updater.version(this) + (Updater.available(this) ? "" : " · release app only"));   // PEANUTS: rebrand
         boolean ov = Prefs.overlay(this);
         if (overlayRow.toggle.isChecked() != ov) overlayRow.toggle.setChecked(ov);
         int n = 0;
@@ -585,6 +599,7 @@ public final class MainActivity extends Activity {
         ExitWatch.resume(this);
         dev.peanuts.play.PlayMode.renew(this);   // the Nextendo game token renewed in the background, so the next Play reads a fresh one
         updateTick();   // a game that ended unexpectedly: "The game stopped unexpectedly", once (and every 2 s while a game runs and Home shows)
+        GanupiHome.resume(this);   // GANUPI: a new install asks to load the Ganupi folder's settings.ini; the saves and builds set up there once
     }
 
     private void onResumeViews() {
@@ -661,7 +676,7 @@ public final class MainActivity extends Activity {
         c.setGravity(Gravity.CENTER_HORIZONTAL);
         c.setPadding(dp(20), dp(28), dp(20), dp(20));
         ImageView im = new ImageView(this);
-        im.setImageResource(R.drawable.ic_banana_happy);
+        im.setImageResource(R.drawable.ic_ganupi_logo);
         im.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         c.addView(im, new LinearLayout.LayoutParams(dp(80), dp(80)));
         TextView h = Ui.heading(this, "Add your game");
@@ -1045,7 +1060,7 @@ public final class MainActivity extends Activity {
     }
 
     /** Add game: the dump is a folder (base/, updates/) or one .nup file (NUP.md); the user says which, then the system picker opens for it */
-    void addGame() {
+    public void addGame() {   // GANUPI: public, for Settings › Library's Add game (dev.peanuts.ui.SettingsGames)
         if (!Environment.isExternalStorageManager()) { addWithoutAccess(); return; }
         new dev.peanuts.ui.Sheet(this).setTitle("Add game: your dump is…")
                 .setItems(new String[] {"A folder (with base/, and updates/ if any)", "A .nup file, or an NSP Box .nsp file"}, (d, w) -> {
@@ -1769,7 +1784,7 @@ public final class MainActivity extends Activity {
     }
 
     /** A web page (a rule's doc from ExitWatch's notice) in the phone's browser */
-    void openLink(String url) {
+    public void openLink(String url) {
         try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); }
         catch (android.content.ActivityNotFoundException e) { error("No app can open " + url); }
     }

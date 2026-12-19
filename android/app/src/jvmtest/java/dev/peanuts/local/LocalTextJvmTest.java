@@ -28,8 +28,8 @@ public final class LocalTextJvmTest {
                 + "screen turns off, everyone leaves the room.", "P2's steps, Mario Kart");
         eq(LocalText.hostSteps(null), "After the game starts, open its local play. The room stays open while the game runs. If this screen turns off, everyone "
                 + "leaves the room.", "P2's steps, any other game");
-        eq(LocalText.hostNow(mk), "After the game starts, open Wireless Play and make a room. Players see it in Peanuts as soon as the game runs.", "T4");
-        eq(LocalText.hostNow(null), "After the game starts, open its local play and make a room. Players see it in Peanuts as soon as the game runs.", "T4, other");
+        eq(LocalText.hostNow(mk), "After the game starts, open Wireless Play and make a room. Players see it in Ganupi as soon as the game runs.", "T4");
+        eq(LocalText.hostNow(null), "After the game starts, open its local play and make a room. Players see it in Ganupi as soon as the game runs.", "T4, other");
         eq(LocalText.address("a.b"), "Address a.b", "the address line");
 
         // P3, P4 and T3: Join a room
@@ -63,8 +63,8 @@ public final class LocalTextJvmTest {
         eq(LocalText.why(RoomCompat.OTHER_GAME, "Tim", null, false, false, null, null, 1, 4, false).title, "Tim's room plays a game you don't have", "unknown game");
         eq(LocalText.why(RoomCompat.NOT_BUILT, "Lena", "Mario Kart 8 Deluxe", true, false, null, null, 1, 8, false).title, "Build Mario Kart 8 Deluxe first",
                 "this game not built");
-        eq(LocalText.why(RoomCompat.OTHER_PROTOCOL, "Kai", null, false, false, null, null, 0, 0, true).title, "Kai's room needs a newer Peanuts", "newer protocol");
-        eq(LocalText.why(RoomCompat.OTHER_PROTOCOL, "Kai", null, false, false, null, null, 0, 0, false).title, "Kai's room runs an older Peanuts", "older protocol");
+        eq(LocalText.why(RoomCompat.OTHER_PROTOCOL, "Kai", null, false, false, null, null, 0, 0, true).title, "Kai's room needs a newer Ganupi", "newer protocol");
+        eq(LocalText.why(RoomCompat.OTHER_PROTOCOL, "Kai", null, false, false, null, null, 0, 0, false).title, "Kai's room runs an older Ganupi", "older protocol");
         w = LocalText.unreached("Lena");
         eq(w.title, "Couldn't reach Lena's room", "join failed");
         eq(w.text, "Both devices need to be on the same Wi-Fi. Some Wi-Fi networks keep devices apart, often guest ones. A phone's hotspot works.", "P6 reach");

@@ -56,7 +56,8 @@ public final class StartCover extends FrameLayout implements Choreographer.Frame
     private final Activity a;
     private final View ground;   // the screen's colour and the drifting background (Home's layer fades it in over Home)
     private final BananaBackgroundView back;
-    private final View peanut;
+    private final View peanut;   // GANUPI: the loading ring and its word under the name (no peanut)
+    private final View logo;     // the theme's controller where a game has no cover yet, null otherwise
     private final LinearLayout col;
     private final ImageView img;   // the cover, null without one
     private final TextView title, letter;   // the name (null without one); the letter tile a game without a cover lifts out of Home with (null otherwise)
@@ -173,7 +174,7 @@ public final class StartCover extends FrameLayout implements Choreographer.Frame
 
         // PrepareCover's art: the cover, the peanut over its lower right corner (alone and larger when the game has no cover yet)
         Bitmap icon = cover(act, titleId);
-        int side = PUi.dp(act, COVER_DP), nut = PUi.dp(act, icon != null ? 104 : 140), out = PUi.dp(act, 44);
+        int side = PUi.dp(act, COVER_DP), nut = PUi.dp(act, 140);
         round = new Round(PUi.dp(act, RADIUS_DP));
         FrameLayout art = new FrameLayout(act);
         art.setClipChildren(false);
@@ -184,36 +185,49 @@ public final class StartCover extends FrameLayout implements Choreographer.Frame
             img.setOutlineProvider(round);
             img.setClipToOutline(true);
             img.setElevation(PUi.dp(act, ELEVATION_DP));
-            LayoutParams ip = new LayoutParams(side, side);
-            ip.rightMargin = out; ip.bottomMargin = out * 2 / 3;
-            art.addView(img, ip);
-        } else img = null;
-        peanut = new Shell(act);
-        peanut.setBackground(PUi.round(PUi.col(act, R.color.bn_card), nut / 2f, PUi.col(act, R.color.bn_banana_deep), PUi.dp(act, 3)));
-        peanut.setElevation(PUi.dp(act, 10));
-        peanut.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        art.addView(peanut, new LayoutParams(nut, nut, icon != null ? Gravity.BOTTOM | Gravity.END : Gravity.CENTER));
+            art.addView(img, new LayoutParams(side, side));
+            logo = null;
+        } else {
+            img = null;
+            ImageView l = new ImageView(act);   // GANUPI: the theme's controller, as Home's empty page, where the game has no cover yet
+            l.setImageDrawable(Icons.get(act, "controller", Icons.Ink.NORMAL));
+            l.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            l.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            art.addView(l, new LayoutParams(nut, nut, Gravity.CENTER));
+            logo = l;
+        }
         if (icon == null && lift != null) {   // Home's letter tile comes out and turns into the peanut
             letter = PUi.tile(act, name, 140);
             letter.setElevation(PUi.dp(act, ELEVATION_DP));
             art.addView(letter, new LayoutParams(nut, nut, Gravity.CENTER));
         } else letter = null;
         col.addView(art, new LinearLayout.LayoutParams(-2, -2));
-        if (name != null && !name.isEmpty() && !"null".equals(name)) {
-            title = PUi.text(act, name, 22, R.color.bn_text, 700);
+        if (name != null && !name.trim().isEmpty()) {   // GANUPI: the game's name under its cover, as the shader preparation's (PrepareCover)
+            title = PUi.text(act, name.trim(), 20, R.color.bn_text, 700);
             title.setGravity(Gravity.CENTER);
             title.setMaxLines(2);
-            LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(PUi.dp(act, 420), -2);
-            tp.topMargin = PUi.dp(act, 18);
+            title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(PUi.dp(act, 520), -2);
+            tp.topMargin = PUi.dp(act, 24);
             col.addView(title, tp);
         } else title = null;
+        LinearLayout foot = new LinearLayout(act);   // GANUPI: a console's loading: the ring turning and one quiet word
+        foot.setOrientation(LinearLayout.VERTICAL);
+        foot.setGravity(Gravity.CENTER_HORIZONTAL);
+        foot.addView(new Loader(act), new LinearLayout.LayoutParams(PUi.dp(act, 34), PUi.dp(act, 34)));
+        foot.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        peanut = foot;
+        foot.setPadding(0, PUi.dp(act, 28), 0, 0);
+        // GANUPI: the room under the name as tall as the shader preparation's (PrepareCover.LOWER_DP), so the cover and the name stay put when it follows
+        col.addView(foot, new LinearLayout.LayoutParams(-2, PUi.dp(act, PrepareCover.LOWER_DP)));
         setContentDescription((name != null ? name + ": " : "") + "starting");
         if (home) setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);   // Home's layer is only the picture; the game's start screen says it
         addView(col, new LayoutParams(-2, -2, Gravity.CENTER));
-        if (!marks) { peanut.setAlpha(0f); if (title != null) title.setAlpha(0f); }
+        if (!marks) { peanut.setAlpha(0f); if (logo != null) logo.setAlpha(0f); if (title != null) title.setAlpha(0f); }
         if (lift != null) {   // nothing of the start screen before its first pose (Home's layer: only the cover, over its tile)
             if (home) ground.setAlpha(0f);
             peanut.setAlpha(0f);
+            if (logo != null) logo.setAlpha(0f);
             if (title != null) title.setAlpha(0f);
         }
     }
@@ -260,6 +274,7 @@ public final class StartCover extends FrameLayout implements Choreographer.Frame
         float mark = letter != null ? 1f - p.letter : p.mark;
         if (marks) {
             peanut.setAlpha(mark);
+            if (logo != null) logo.setAlpha(mark);
             peanut.setTranslationY(letter != null ? 0f : p.rise);
             if (title != null) { title.setAlpha(p.mark); title.setTranslationY(p.rise); }
         }
@@ -299,6 +314,7 @@ public final class StartCover extends FrameLayout implements Choreographer.Frame
         ground.setAlpha(1f);
         peanut.setTranslationY(0f);
         peanut.setAlpha(marks ? 1f : 0f);
+        if (logo != null) logo.setAlpha(marks ? 1f : 0f);
         if (title != null) { title.setTranslationY(0f); title.setAlpha(marks ? 1f : 0f); }
     }
 
@@ -317,7 +333,7 @@ public final class StartCover extends FrameLayout implements Choreographer.Frame
         boolean run = on && Motion.on() && isAttachedToWindow();
         if (run && !posted) { posted = true; Choreographer.getInstance().postFrameCallback(this); }
         else if (!run && posted) { posted = false; Choreographer.getInstance().removeFrameCallback(this); }
-        if (!run) { peanut.setScaleX(1f); peanut.setScaleY(1f); }
+        if (!run && logo != null) { logo.setScaleX(1f); logo.setScaleY(1f); }
     }
 
     /** The breath: in step with StartView's ring, which follows the same clock */
@@ -326,8 +342,7 @@ public final class StartCover extends FrameLayout implements Choreographer.Frame
         if (card != null || leaving) return;
         long now = SystemClock.uptimeMillis();
         float p = now % (2 * BREATH_MS) / (float) BREATH_MS, s = 1f + BREATH * EASE.getInterpolation(p <= 1f ? p : 2f - p);
-        peanut.setScaleX(s);
-        peanut.setScaleY(s);
+        if (logo != null) { logo.setScaleX(s); logo.setScaleY(s); }   // GANUPI: the controller breathes; the ring turns on its own
         posted = true;
         Choreographer.getInstance().postFrameCallback(this);
     }
@@ -335,6 +350,7 @@ public final class StartCover extends FrameLayout implements Choreographer.Frame
     /** The start stopped: the peanut still, a card with what happened, Share log and Close; the controller's focus on Share log */
     private void failed(boolean afterFirstFrame) {
         setAnimating(false);
+        peanut.setVisibility(View.GONE);   // GANUPI: the loading ring goes; the card says what happened
         back.setRunning(false);
         if (card != null) return;
         card = PUi.card(a);
@@ -397,19 +413,5 @@ public final class StartCover extends FrameLayout implements Choreographer.Frame
         BitmapFactory.Options o = new BitmapFactory.Options(); o.inSampleSize = 1;
         while (o.inSampleSize < 16 && b.outWidth / (o.inSampleSize * 2) >= target && b.outHeight / (o.inSampleSize * 2) >= target) o.inSampleSize *= 2;
         return BitmapFactory.decodeFile(f.getPath(), o);
-    }
-
-    /** The app's peanut, closed (PeanutArt, as PrepareCover draws it before its count goes up) */
-    private static final class Shell extends View {
-        private final PeanutArt art = new PeanutArt();
-        Shell(Context c) { super(c); setLayerType(LAYER_TYPE_SOFTWARE, null); }
-        @Override protected void onDraw(Canvas c) {
-            float s = Math.min(getWidth(), getHeight()) / 108f * 1.16f;
-            c.save();
-            c.translate(getWidth() / 2f - 54 * s, getHeight() / 2f - 55 * s);
-            c.scale(s, s);
-            art.draw(c, 0f, 0f, 0f, 255);
-            c.restore();
-        }
     }
 }

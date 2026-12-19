@@ -714,6 +714,7 @@ def finish_with(S, key, w, job, c1, data):
             if rx.returncode or not os.path.exists(sp): return 'translation failed', ('integer-input retranslation: ' + rx.stderr.strip())[:160], None
             res = json.load(open(os.path.join(w, key + '.res.json'))); m = S.Module(open(sp, 'rb').read())
     vcull = stage == 'gs' and S.private_viewport_mask(m)   # before strip_unused_caps: the capability goes with the output
+    if stage in ('vs', 'hs', 'ds'): S.private_viewport_mask(m)   # GANUPI: a vertex or tessellation shader that writes the NVN viewport mask (Mario Tennis Aces' stadiums and courts: 64 vertex shaders) has it as a Private variable too: without SPV_NV_viewport_array2 the replay refused the whole shader (F_NV_VIEWPORT) and the ground and sky were not drawn; the mask's routing to viewports is lost, a single-viewport draw sees no difference
     if stage == 'vs': S.split_input_arrays(m)   # PEANUTS(upstream-candidate): an input array as one input per attribute, which the replay can retype (vk_android_spv.py split_input_arrays)
     dropped = S.strip_unused_caps(m)
     added = S.formatless_storage_caps(m)

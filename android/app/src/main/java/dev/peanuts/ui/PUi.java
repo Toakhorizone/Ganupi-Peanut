@@ -188,7 +188,7 @@ public final class PUi {
             addView(text, fill());
             copy = button(c, "Copy details", Kind.QUIET, v -> {
                 android.content.ClipboardManager cm = c.getSystemService(android.content.ClipboardManager.class);
-                if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("Peanuts Native details", text.getText()));   // PEANUTS: rebrand
+                if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("Ganupi Native details", text.getText()));   // PEANUTS: rebrand
                 android.widget.Toast.makeText(c, "Details copied", android.widget.Toast.LENGTH_SHORT).show();
             });
             copy.setPadding(dp(c, 4), 0, dp(c, 4), 0);
@@ -528,10 +528,10 @@ public final class PUi {
     /** The banana with a face in a leaf-green circle (Home's header) */
     public static ImageView badge(Context c, int sizeDp) {
         ImageView v = new ImageView(c);
-        v.setImageDrawable(new android.graphics.drawable.InsetDrawable(c.getDrawable(R.drawable.ic_banana_happy), -0.16f));   // the banana fills more of the circle
-        GradientDrawable g = new GradientDrawable();
+        v.setImageDrawable(c.getDrawable(R.drawable.ic_ganupi_mark));   // GANUPI: the red logo on a white disc
+        GradientDrawable g = new GradientDrawable();   // kept (transparent) so Themes.markIn still finds the badge in Home's header
         g.setShape(GradientDrawable.OVAL);
-        g.setColor(0xFF1E5B3A);
+        g.setColor(0x00000000);
         v.setBackground(g);
         v.setScaleType(ImageView.ScaleType.FIT_CENTER);
         v.setLayoutParams(new LinearLayout.LayoutParams(dp(c, sizeDp), dp(c, sizeDp)));

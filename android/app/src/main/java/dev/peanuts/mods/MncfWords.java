@@ -24,7 +24,7 @@ public final class MncfWords {
             case "build-unknown": return "It is made only for the version its file is for: its place cannot be found again in another one.";
             case "outside": return "Its place lies outside the game.";
             case "module-unknown": return "It changes a part of the game this version does not have.";
-            case "region-unknown": return "It writes a part of the game's memory Peanuts does not know.";
+            case "region-unknown": return "It writes a part of the game's memory Ganupi does not know.";
             case "invalid": return "It does nothing: it has no change to make.";
             case "runtime": return runtime(detail);
             default: return "It cannot run in this version of the game.";
@@ -34,11 +34,11 @@ public final class MncfWords {
     /** The runtime's reasons: runtime:rewritten (section 11.3), and Peanuts' own (MncfBuild.runtimeReason) */
     static String runtime(String why) {
         switch (why.toLowerCase(Locale.ROOT)) {
-            case "rewritten": return "Peanuts rewrote this place of the game's code while building it, so this cheat cannot change it.";
-            case "module": return "It changes a part of the game other than its main code, which Peanuts cannot do yet.";
-            case "region": return "It writes a part of the game's memory Peanuts cannot reach yet.";
+            case "rewritten": return "Ganupi rewrote this place of the game's code while building it, so this cheat cannot change it.";
+            case "module": return "It changes a part of the game other than its main code, which Ganupi cannot do yet.";
+            case "region": return "It writes a part of the game's memory Ganupi cannot reach yet.";
             case "address": return "It writes a fixed address, which the Switch does not have.";
-            case "too-long": return "Its code is longer than Peanuts can run yet.";
+            case "too-long": return "Its code is longer than Ganupi can run yet.";
             default: return "It cannot run in this version of the game.";
         }
     }

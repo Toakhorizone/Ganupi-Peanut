@@ -92,11 +92,11 @@ class Counting(unittest.TestCase):
 
     def test_one_peanut(self):
         """PrepareCover, About and the background crack draw the same peanut"""
-        for f in ('PrepareCover.java', 'CrackedPeanut.java', 'Crack.java'):
-            self.assertIn('PeanutArt', (UI / f).read_text(encoding='utf-8'), f)
+        self.assertIn('PeanutArt', (UI / 'Crack.java').read_text(encoding='utf-8'), 'Crack.java')   # GANUPI: PrepareCover shows a loading bar, no peanut
+        self.assertIn('new Rumble(c)', (UI / 'CrackedPeanut.java').read_text(encoding='utf-8'), 'GANUPI: About shows the rumbling gamepad')
         self.assertNotIn('cubicTo', (UI / 'PrepareCover.java').read_text(encoding='utf-8'), 'the shell is PeanutArt\'s only')
         breath = (UI / 'CrackedPeanut.java').read_text(encoding='utf-8')
-        self.assertIn('deg = 24.5f - 2.5f * (float) Math.cos', breath, 'opens and closes calmly, no rocking')
+        self.assertIn('Math.sin(Math.PI * t / BURST)', breath, 'GANUPI: a short rumble now and then, at rest between')
         self.assertNotIn('rotate(', breath)
 
 
@@ -131,7 +131,7 @@ class About(unittest.TestCase):
 
     def test_about_page(self):
         page = (UI / 'AboutPage.java').read_text(encoding='utf-8')
-        self.assertIn('TABS = {"Overview", "Games", "Credits", "Licenses"}', page)
+        self.assertIn('TABS = {"Overview", "Credits", "Licenses"}', page)   # GANUPI: the games under Check for updates
         self.assertIn('GameCatalog.all(a)', page, 'the Games tab lists the catalog')
         self.assertIn('getIdentifier("peanuts_games", "raw"', (UI / 'GameCatalog.java').read_text(encoding='utf-8'))
         settings = (UI / 'SettingsPage.java').read_text(encoding='utf-8')

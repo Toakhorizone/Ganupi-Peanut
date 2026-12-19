@@ -166,6 +166,15 @@ public final class PlayTime {
                 e.last > 0 ? "last " + java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(new java.util.Date(e.last)) : null);
     }
 
+    /** GANUPI: the game page's play time, said in words on two lines: "Total play time  3 h 5 min" and "Last played  20 Nov 2026"; null when never played */
+    public static CharSequence labelled(Context c, String titleId) {
+        PlayLedger.Entry e = of(c, titleId);
+        if (e == null) return null;
+        String s = "Total play time  " + PlayLedger.text(e.ms);
+        if (e.last > 0) s += "\nLast played  " + java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(new java.util.Date(e.last));
+        return s;
+    }
+
     private static String key(Activity a, String id) {
         String list = a.getIntent() == null ? null : a.getIntent().getStringExtra("peanuts_list_id");
         String k = list != null && !list.isEmpty() ? list : id;

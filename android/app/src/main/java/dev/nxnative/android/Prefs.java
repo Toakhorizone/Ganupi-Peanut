@@ -52,8 +52,10 @@ final class Prefs {
     static void rumbleDefault(Context c, boolean on) { of(c).edit().putBoolean("rumble", on).commit(); }
     static boolean rumble(Context c, String titleId) { return of(c).getBoolean(gameKey("rumble", titleId), rumble(c)); }
     static void rumble(Context c, String titleId, boolean on) { of(c).edit().putBoolean(gameKey("rumble", titleId), on).commit(); }
-    /** Use fast cores (Native.pinThreads): the main screen's default (off: not measured yet, and it may work against the ADPF hint session of vka_perf.c), then each game's own */
-    static boolean pinThreads(Context c) { return of(c).getBoolean("pin_threads", false); }
+    /** Use fast cores (Native.pinThreads): the main screen's default, then each game's own. Until the player sets it: on for a CPU of the Snapdragon 8 Elite's
+     *  kind (CpuClusters: prime and performance cores only, the replay and the game's main thread a prime core each), off elsewhere (not measured yet, and
+     *  it may work against the ADPF hint session of vka_perf.c) */
+    static boolean pinThreads(Context c) { return of(c).getBoolean("pin_threads", CpuClusters.fastByDefault()); }   // GANUPI: also where the small cores are known by their kind
     static void pinThreadsDefault(Context c, boolean on) { of(c).edit().putBoolean("pin_threads", on).commit(); }
     static boolean pinThreads(Context c, String titleId) { return of(c).getBoolean(gameKey("pin_threads", titleId), pinThreads(c)); }
     static void pinThreads(Context c, String titleId, boolean on) { of(c).edit().putBoolean(gameKey("pin_threads", titleId), on).commit(); }
@@ -107,6 +109,9 @@ final class Prefs {
     static final String[] DISPLAY_NAMES = {"Fit (keep aspect)", "Stretch to screen"};
     static boolean stretch(Context c, String titleId) { return of(c).getBoolean(gameKey("stretch", titleId), false); }
     static void stretch(Context c, String titleId, boolean on) { of(c).edit().putBoolean(gameKey("stretch", titleId), on).commit(); }
+    /** GANUPI: Game settings › Display › Zoom to fill (per game): the picture fills the screen with nothing stretched, its overflow cut off (DM_VK_ZOOM=1) */
+    static boolean zoom(Context c, String titleId) { return of(c).getBoolean(gameKey("zoom", titleId), false); }
+    static void zoom(Context c, String titleId, boolean on) { of(c).edit().putBoolean(gameKey("zoom", titleId), on).commit(); }
     /** The in-game panel's Picture size (per game): the picture's share of its fitted or stretched size, PictureFit.SIZE_MIN..100 % (DM_VK_PICTURE_SIZE; 100, the default, is not passed) */
     static int pictureSize(Context c, String titleId) { return PictureFit.size(of(c).getInt(gameKey("picture_size", titleId), PictureFit.SIZE_MAX)); }
     static void pictureSize(Context c, String titleId, int pct) { of(c).edit().putInt(gameKey("picture_size", titleId), PictureFit.size(pct)).commit(); }

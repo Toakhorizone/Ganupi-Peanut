@@ -46,7 +46,35 @@ public final class SpaceEstimate {
         if (dir == null) return Long.MAX_VALUE;   // unknown: never the reason to warn
         File d = dir;   // the nearest folder that exists: a build folder's <title ID>/pack is made by the build itself, and a missing path reads as 0 bytes free
         while (d != null && !d.isDirectory()) d = d.getParentFile();
-        return d == null ? Long.MAX_VALUE : d.getUsableSpace();
+        if (d == null) return Long.MAX_VALUE;
+        long usable = d.getUsableSpace();
+        if (usable > 0) return usable;
+        // GANUPI: File.getUsableSpace() says 0 both for a full volume and for a folder statfs cannot read (an SD card or a picked folder under scoped storage),
+        // so the Space row used to show no free space for the folder the player chose. StatFs on it, then on the folders above it, up to the volume's own top
+        for (File f = d; f != null; f = f.getParentFile()) {
+            try {
+                return new android.os.StatFs(f.getPath()).getAvailableBytes();
+            } catch (RuntimeException e) {
+                // not readable here: try the folder above
+            }
+        }
+        return Long.MAX_VALUE;
+    }
+
+    /** GANUPI: the volume's total size for the same folder, 0 when it cannot be read: the Space row's "of 128 GB" */
+    public static long totalBytes(File dir) {
+        File d = dir;
+        while (d != null && !d.isDirectory()) d = d.getParentFile();
+        for (File f = d; f != null; f = f.getParentFile()) {
+            long t = f.getTotalSpace();
+            if (t > 0) return t;
+            try {
+                return new android.os.StatFs(f.getPath()).getTotalBytes();
+            } catch (RuntimeException e) {
+                // not readable here: try the folder above
+            }
+        }
+        return 0;
     }
 
     /**

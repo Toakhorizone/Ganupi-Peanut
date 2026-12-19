@@ -233,7 +233,7 @@ public final class ModImportUi {
         ModStore.Mod m = new File(root, "mod.json").isFile() && PortInstall.receipt(root) == null ? ModStore.read(root) : null;
         if (m == null || m.hasCode()) return null;
         for (dev.peanuts.build.ModKits.Mod k : dev.peanuts.build.ModKits.mods(a, titleId))
-            if (PortInstall.named(m.name, k.name)) return ModImporter.Result.fail("This folder is " + k.name + " as an earlier Peanuts Native converted it, not its download, "
+            if (PortInstall.named(m.name, k.name)) return ModImporter.Result.fail("This folder is " + k.name + " as an earlier Ganupi Native converted it, not its download, "
                     + "so its mod kit cannot update it. Add the download from the mod's own site, its zip or the folder it unpacks to. Nothing was installed.");
         return null;
     }

@@ -11,16 +11,16 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * The in-game menus' look: upstream's grey panel, the banana-yellow focus, the peanut browns,
+ * The in-game menus' look: upstream's grey panel, the GANUPI: the Dark theme's charcoal, cyan focus and deep-blue selected block (was the banana yellow and peanut browns),
  * and the solid icons (res drawable/pis_*.xml from design/peanuts-native/icons, colours per state from res values/peanuts_ingame.xml). Also their motion.
  */
 public final class Look {
     private Look() {}
 
     // The panel (SidePanel, ModsTab): the sheet, a row, a chip, text, quiet text, the yellow and the text on it
-    public static final int SHEET = 0xF5202124, ROW = 0xFF2D2E31, CHIP = 0xFF3A3B3E, TEXT = 0xFFE8EAED, QUIET = 0xFFB0B3B8, YELLOW = 0xFFFFD54F, ON_YELLOW = 0xFF2A1D0C;
+    public static final int SHEET = 0xF516181D, ROW = 0xFF20232A, CHIP = 0xFF2A2E36, TEXT = 0xFFF2F4F7, QUIET = 0xFFA9B0BC, YELLOW = 0xFF36C5F0, ON_YELLOW = 0xFF06202A;
     // The rail: its ground, its edge, the selected block (peanut brown); a section head (peanut tan); a line that went wrong; the scrim over the game
-    public static final int RAIL = 0xFF151618, RAIL_EDGE = 0xFF2A2B2E, PEANUT = 0xFF4A3920, TAN = 0xFFCDB48C, BAD = 0xFFFF9670, SCRIM = 0x66000000, HAIRLINE = 0xFF3A3B3E;
+    public static final int RAIL = 0xFF111317, RAIL_EDGE = 0xFF30343D, PEANUT = 0xFF173A4A, TAN = 0xFF8FD3EC, BAD = 0xFFFF9670, SCRIM = 0x66000000, HAIRLINE = 0xFF2A2E36;
 
     /** The solid icons' colours: REST (the rail, not selected), SELECTED (the selected tab), MENU (the game menu's rows, the back button) */
     public enum Ink {
@@ -67,7 +67,7 @@ public final class Look {
     /** The controller's focus: the panel's own frame (SidePanel.focusMoved), a yellow ring with a light yellow tint, here with the row's corners */
     public static GradientDrawable focus(Context c, float radiusDp) {
         GradientDrawable d = new GradientDrawable();
-        d.setColor(0x26FFD54F);
+        d.setColor(0x2636C5F0);
         d.setStroke(Math.round(2.5f * c.getResources().getDisplayMetrics().density), YELLOW);
         d.setCornerRadius(radiusDp * c.getResources().getDisplayMetrics().density);
         return d;

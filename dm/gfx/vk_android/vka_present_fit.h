@@ -22,3 +22,20 @@ static inline void vka_fit_rect(int ew, int eh, int cw, int ch, int stretch, int
     if (dh < 1) dh = 1;
     r[0] = (int)((long)(ew - dw) * place_x / 10000); r[1] = (int)((long)(eh - dh) * place_y / 10000); r[2] = dw; r[3] = dh;
 }
+
+// GANUPI: Zoom (DM_VK_ZOOM=1, Game settings › Display › Zoom to fill): the picture fills the display with nothing stretched, its overflow cut off. The crop
+// (x, y, w, h in the window texture's pixels; *fw its width as shown, DM_VK_PICTURE_ASPECT's) narrows about its centre to the display's shape, so vka_fit_rect then
+// fits it edge to edge. The launcher's twin: PictureFit.rect with zoom (the touch mapping)
+static inline void vka_zoom_crop(int ew, int eh, int *cx, int *cy, int *cw, int *ch, int *fw) {
+    if (ew <= 0 || eh <= 0 || *cw <= 1 || *ch <= 1 || *fw <= 0) return;
+    if ((long)*fw * eh > (long)ew * *ch) {   // wider than the display: keep the height, cut the sides
+        int vis = (int)((long)*ch * ew / eh);   // the shown width that fits
+        int ncw = (int)((long)*cw * vis / *fw);
+        if (ncw < 1) ncw = 1;
+        *cx += (*cw - ncw) / 2; *cw = ncw; *fw = vis;
+    } else if ((long)*fw * eh < (long)ew * *ch) {   // taller: keep the width, cut the top and bottom
+        int nch = (int)((long)*fw * eh / ew);
+        if (nch < 1) nch = 1;
+        *cy += (*ch - nch) / 2; *ch = nch;
+    }
+}

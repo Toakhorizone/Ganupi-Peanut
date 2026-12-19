@@ -50,6 +50,9 @@ public final class LibrarySettings {
         PUi.add(content, PUi.section(a, "Library"), 16);
         LinearLayout card = PUi.add(content, PUi.listCard(a), 8);
         // a row that opens a picker or another screen ticks; Rescan, which acts at once, clicks (Haptics)
+        SettingsGames.add(a, card);   // GANUPI: every game, one under the other, to build native, play or remove (Home shows the ready ones only)
+        card.addView(new PUi.Setting(a, "➕", "Add game", Haptics.on(Haptics.Word.TICK, v -> { if (a instanceof dev.nxnative.android.MainActivity) ((dev.nxnative.android.MainActivity) a).addGame(); }))
+                .value("A dump folder, a .nup or an NSP file").chevron(a).view);
         LibraryFolders.rows(a, card);   // each folder a row, then Add folder (issue #546)
         keysRow = new PUi.Setting(a, "🔑", "Keys", Haptics.on(Haptics.Word.TICK, v -> pickKeys(a))).chevron(a);
         card.addView(keysRow.view);
@@ -82,7 +85,7 @@ public final class LibrarySettings {
         if (played != null) { PUi.Setting pr = new PUi.Setting(a, "⏱️", "Played", null).value(played); pr.view.setClickable(false); pr.view.setFocusable(false); card.addView(pr.view); }
         // Home view (Settings › App › Look): how Home shows the games; the five at once, as the View button held on Home (Library.chooseView)
         homeViewRow = new PUi.Setting(a, "", "Home view", Haptics.on(Haptics.Word.TICK, v -> Library.chooseView(a, LibrarySettings::refreshRows))).chevron(a);   // no emoji: its tile is the "library" icon (SettingsSections)
-        card.addView(homeViewRow.view);
+        // GANUPI: Home has one view (the carousel): no Home view row
         // Theme: the Theme page (dev.peanuts.ui.ThemePage), the chosen theme's name as the value
         themeRow = new PUi.Setting(a, "🎨", "Theme", Haptics.on(Haptics.Word.TICK, v -> ThemePage.open(a))).chevron(a);
         card.addView(themeRow.view);
@@ -225,7 +228,7 @@ public final class LibrarySettings {
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         bp.leftMargin = PUi.dp(a, 52); bp.rightMargin = PUi.dp(a, 6); bp.bottomMargin = PUi.dp(a, 6);   // under the switch's title, not its tile
         card.addView(smoothBox, bp);
-        smoothPart(a, smoothBox, new PUi.Setting(a, "", "Start screen", null), dev.peanuts.smooth.SmoothItems.START_LOG);
+        // GANUPI: no Start screen switch: a game always starts on its loading screen (Smooth.hides)
         smoothPart(a, smoothBox, new PUi.Setting(a, "", "Preparing graphics notice", null), dev.peanuts.smooth.SmoothItems.WARM);
         smoothPart(a, smoothBox, new PUi.Setting(a, "", "Graphics driver notice", null), dev.peanuts.smooth.SmoothItems.SKIP);
         // Play with other apps' sound (#819; SettingsSections puts the row under App › Extras): off, a game asks for the audio focus as before; on, it plays beside

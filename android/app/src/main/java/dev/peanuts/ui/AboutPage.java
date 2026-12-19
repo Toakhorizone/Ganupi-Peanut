@@ -28,9 +28,7 @@ import dev.nxnative.android.R;
 /**
  * Settings › About: a Segmented at its top right, Overview, Games, Credits and Licenses.
  * <ul>
- * <li>Overview: the app's badge, its name and version (the build tag below, to copy), what it is, Check for updates, the website, GitHub, the
- *     project's own Forgejo and Questions and answers; beside it Peanuts
- * cracked, the app's own peanut cracked open (CrackedPeanut) over the count.</li>
+ * <li>Overview: the app's badge, its name and version (the build tag below, to copy) and Check for updates (GANUPI: only these).</li>
  * <li>Games: the games this version includes (GameCatalog), a search over them (GameSearch: names, short names, title IDs, a file's name), All, the ones
  * new in this version and the ones with a companion, each a card with the cover the library shows or its letter, its name, versions and tag, In your
  * library, and why a search found it; a card opens the game's page (GameCatalogPage). With a controller Y goes to the search, ZL and ZR jump by letter,
@@ -44,37 +42,24 @@ import dev.nxnative.android.R;
 final class AboutPage {
     private AboutPage() {}
 
-    static final String[] TABS = {"Overview", "Games", "Credits", "Licenses"};
+    static final String[] TABS = {"Overview", "Credits", "Licenses"};   // GANUPI: no longer shown as tabs: About is one page (fill)
     private static int tab, filter;
 
     /** The About section's page below its top: the tabs and the one picked. update and faq press the App and Help rows' own actions */
     static void fill(Activity a, LinearLayout col, boolean wide, CharSequence buildTag, Runnable update, Runnable faq) {
+        // GANUPI: one page, no tabs: the app and Check for updates, then Licenses and credits in one (Overview's games list and its tabs are gone)
         LinearLayout body = new LinearLayout(a);
         body.setOrientation(LinearLayout.VERTICAL);
-        PUi.Segmented seg = new PUi.Segmented(a, TABS, tab, i -> {
-            tab = i;
-            Haptics.play(col, Haptics.Word.CLICK);
-            render(a, body, wide, buildTag, update, faq);
-            Motion.enterPage(body, 0);
-        });
-        LinearLayout.LayoutParams sp = wide ? new LinearLayout.LayoutParams(PUi.dp(a, 380), ViewGroup.LayoutParams.WRAP_CONTENT) : PUi.fill();
-        if (wide) sp.gravity = Gravity.END;
-        PUi.add(col, seg, wide ? 4 : 12, sp);
-        PUi.add(col, body, 14);
+        PUi.add(col, body, wide ? 4 : 12);
         render(a, body, wide, buildTag, update, faq);
     }
 
     private static void render(Activity a, LinearLayout body, boolean wide, CharSequence buildTag, Runnable update, Runnable faq) {
         body.removeAllViews();
         field = null;
-        switch (tab) {
-            case 1: games(a, body, wide); break;
-            case 2: credits(a, body, wide); break;
-            case 3: licenses(a, body, wide); break;
-            default: overview(a, body, wide, buildTag, update, faq);
-        }
-        View first = tab == 1 && body.getChildCount() > 1 ? SettingsPage.firstClickable(body.getChildAt(1)) : null;   // Games: the first chip, not the search field (Y goes there)
-        if (first == null) first = SettingsPage.firstClickable(body);   // a controller: right from the sidebar, or down from the tabs, lands here (Overview: Check for updates)
+        overview(a, body, wide, buildTag, update, faq);
+        licensesAndCredits(a, body, wide);
+        View first = SettingsPage.firstClickable(body);   // a controller: right from the sidebar, or down from the tabs, lands here (Overview: Check for updates)
         if (first == null) return;
         first.setFocusedByDefault(true);
         if (first.getId() == View.NO_ID) first.setId(View.generateViewId());
@@ -89,46 +74,28 @@ final class AboutPage {
     // ---- Overview ----
 
     private static void overview(Activity a, LinearLayout body, boolean wide, CharSequence buildTag, Runnable update, Runnable faq) {
-        LinearLayout info = new LinearLayout(a);
-        info.setOrientation(LinearLayout.VERTICAL);
+        // GANUPI: one compact row: the gamepad alone (no white disc), the name and version, Check for updates at its right
         LinearLayout top = PUi.row(a);
-        top.addView(Themes.badge(a, 68));
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        android.widget.ImageView pad = new android.widget.ImageView(a);
+        pad.setImageResource(R.drawable.ic_ganupi_logo);
+        pad.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        pad.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        top.addView(pad, new LinearLayout.LayoutParams(PUi.dp(a, 52), PUi.dp(a, 52)));
         LinearLayout names = new LinearLayout(a);
         names.setOrientation(LinearLayout.VERTICAL);
-        names.setPadding(PUi.dp(a, 14), 0, 0, 0);
-        names.addView(PUi.text(a, "Peanuts Native", 24, R.color.bn_text, 800));
+        names.setPadding(PUi.dp(a, 12), 0, PUi.dp(a, 12), 0);
+        names.addView(PUi.text(a, "Ganupi Native", 20, R.color.bn_text, 800));
         String id = dev.nxnative.android.BuildConfig.NX_PEANUTS_ID;
-        if (!id.isEmpty()) PUi.add(names, PUi.text(a, id, 15, R.color.bn_text_2, 600), 2);
-        top.addView(names, PUi.weight());
-        info.addView(top);
+        if (!id.isEmpty()) PUi.add(names, PUi.text(a, id, 14, R.color.bn_text_2, 600), 1);
         if (buildTag != null && buildTag.length() > 0 && !buildTag.toString().equals(id)) {   // which build this is, to copy into a report (every log starts with it)
-            TextView tag = PUi.chip(a, buildTag);
+            TextView tag = PUi.text(a, buildTag.toString(), 13, R.color.bn_text_2, 500);
             tag.setTextIsSelectable(true);
-            PUi.add(info, tag, 10, PUi.wrap());
+            PUi.add(names, tag, 1);
         }
-        TextView what = PUi.body(a, "Plays your own Switch games natively on this device.");
-        what.setLineSpacing(0, 1.3f);
-        PUi.add(info, what, 12);
-        Flow buttons = new Flow(a, PUi.dp(a, 8));
-        buttons.addView(PUi.button(a, "Check for updates", PUi.Kind.PRIMARY, v -> update.run()));
-        buttons.addView(PUi.button(a, "Website", PUi.Kind.TONAL, v -> open(a, AboutData.SITE)));
-        buttons.addView(PUi.button(a, "GitHub", PUi.Kind.TONAL, v -> open(a, AboutData.REPO)));
-        buttons.addView(PUi.button(a, "Forgejo", PUi.Kind.TONAL, v -> open(a, AboutData.MIRROR)));
-        buttons.addView(PUi.button(a, "Questions and answers", PUi.Kind.TONAL, v -> faq.run()));
-        PUi.add(info, buttons, 14);
-        View cracked = crackedCard(a, wide);
-        if (wide) {
-            LinearLayout row = PUi.row(a);
-            row.setGravity(Gravity.TOP);
-            row.addView(info, PUi.weight());
-            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(PUi.dp(a, 200), ViewGroup.LayoutParams.WRAP_CONTENT);
-            cp.setMarginStart(PUi.dp(a, 14));
-            row.addView(cracked, cp);
-            body.addView(row, PUi.fill());
-        } else {
-            body.addView(info, PUi.fill());
-            PUi.add(body, cracked, 16);
-        }
+        top.addView(names, PUi.weight());
+        top.addView(PUi.button(a, "Check for updates", PUi.Kind.PRIMARY, v -> update.run()), PUi.wrap());
+        body.addView(top, PUi.fill());
     }
 
     /** Peanuts cracked: the peanut, open, in a round tile; the count under it, kept up to date while it shows */
@@ -170,7 +137,7 @@ final class AboutPage {
     private static Runnable typed, explaining;
 
     /** Home's Find matched none of the player's games: About opens on Games with its words (Library.noHit, then Settings › About) */
-    static void search(String q) { tab = 1; filter = 0; query = q == null ? "" : q.trim(); }
+    static void search(String q) { tab = 0; filter = 0; query = q == null ? "" : q.trim(); }
 
     /** How many games of the catalog the search finds for these words (Home's Find, when none of the player's games has them) */
     static int matches(Context c, String q) {
@@ -533,6 +500,51 @@ final class AboutPage {
         k.add(new String[] {"B", "Back"});
         e.keys = k;
         BottomScreen.explain(a, e);
+    }
+
+    // ---- Licenses and credits (GANUPI: Credits and Licenses in one) ----
+
+    /**
+     * The license notice the GPL asks an interactive program to show (GPL-3.0 section 5(d)): free software, no warranty, the license and where its source is;
+     * then who made what it is built on, what it carries with each license and notice, and the contributors on GitHub. The MIT and other notices stay reachable
+     * from here (All notices), as their licenses ask
+     */
+    private static void licensesAndCredits(Activity a, LinearLayout body, boolean wide) {
+        PUi.add(body, PUi.section(a, "Licenses and credits"), 18);
+        LinearLayout notice = section(a, "License");
+        TextView words = PUi.small(a, "Ganupi Native is free software under the GNU General Public License, version 3 or later (GPL-3.0-or-later). It comes with "
+                + "no warranty. Its source code and every license notice are on GitHub.");
+        int p = PUi.dp(a, 10);
+        words.setPadding(p, 0, p, PUi.dp(a, 4));
+        notice.addView(words);
+        notice.addView(linkRow(a, "License and source", "Toakhorizone/Ganupi-Peanut", "GPL-3.0-or-later", AboutData.GANUPI_REPO + "/blob/main/LICENSE", null));
+        notice.addView(linkRow(a, "All notices", "This app's license notices", "Read", AboutData.GANUPI_REPO + "/blob/main/NOTICE", null));
+        PUi.add(body, notice, 10, PUi.fill());
+        LinearLayout made = section(a, "Made by");
+        for (String[] m : AboutData.MADE_BY) made.addView(linkRow(a, m[0], m[1], null, m[2], initial(a, m[0], 36, 11)));
+        LinearLayout built = section(a, "Built on");
+        for (String[] l : AboutData.BUILT_ON) built.addView(linkRow(a, l[0], l[1], l[2], l[3], null));
+        LinearLayout row1 = new LinearLayout(a);
+        row1.setOrientation(LinearLayout.VERTICAL);
+        pair(a, row1, wide, made, built);
+        PUi.add(body, row1, 12, PUi.fill());
+        LinearLayout third = section(a, "In this app");
+        for (String[] l : AboutData.THIRD_PARTY) third.addView(linkRow(a, l[0], l[1], l[2], l[3], null));
+        LinearLayout people = section(a, "Contributors");
+        LinearLayout pad = new LinearLayout(a);
+        pad.setOrientation(LinearLayout.VERTICAL);
+        pad.setPadding(PUi.dp(a, 8), PUi.dp(a, 4), PUi.dp(a, 8), PUi.dp(a, 8));
+        TextView thanks = PUi.small(a, "Everyone who wrote code for it, and who tested a game on their device and wrote what they saw.");
+        pad.addView(thanks);
+        TextView everyone = PUi.button(a, "Everyone on GitHub", PUi.Kind.QUIET, v -> open(a, AboutData.CONTRIBUTORS));
+        everyone.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, Icons.get(a, "external", Icons.Ink.NORMAL), null);
+        everyone.setCompoundDrawablePadding(PUi.dp(a, 6));
+        PUi.add(pad, everyone, 8, PUi.wrap());
+        people.addView(pad);
+        LinearLayout row2 = new LinearLayout(a);
+        row2.setOrientation(LinearLayout.VERTICAL);
+        pair(a, row2, wide, third, people);
+        PUi.add(body, row2, 12, PUi.fill());
     }
 
     // ---- Credits ----

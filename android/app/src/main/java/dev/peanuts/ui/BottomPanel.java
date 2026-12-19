@@ -284,7 +284,7 @@ public final class BottomPanel extends Presentation {
         LinearLayout col = column(c);
         col.setGravity(Gravity.CENTER_HORIZONTAL);
         col.addView(Themes.badge(c, wide ? 128 : 96));   // the app's mark in the chosen theme
-        TextView t = PUi.title(c, "Peanuts Native");
+        TextView t = PUi.title(c, "Ganupi Native");
         t.setGravity(Gravity.CENTER);
         PUi.add(col, t, 16, PUi.wrap());
         String id = BuildConfig.NX_PEANUTS_ID;
@@ -1057,7 +1057,7 @@ public final class BottomPanel extends Presentation {
             line.setStrokeJoin(Paint.Join.ROUND);
         }
 
-        private boolean isShape() { return key.equals("cross") || key.equals("circle") || key.equals("square") || key.equals("triangle"); }
+        private boolean isShape() { return key.equals("cross") || key.equals("circle") || key.equals("square") || key.equals("triangle") || key.equals("play"); }
 
         @Override public void draw(Canvas canvas) {
             Rect r = getBounds();
@@ -1073,6 +1073,15 @@ public final class BottomPanel extends Presentation {
                     return;
                 case "square":
                     canvas.drawRect(cx - s * 0.9f, cy - s * 0.9f, cx + s * 0.9f, cy + s * 0.9f, line);
+                    return;
+                case "play":   // GANUPI: Continue: a filled play triangle, a little right of the middle
+                    path.rewind();
+                    path.moveTo(cx - s * 0.7f, cy - s * 1.05f);
+                    path.lineTo(cx + s * 1.1f, cy);
+                    path.lineTo(cx - s * 0.7f, cy + s * 1.05f);
+                    path.close();
+                    letter.setStyle(Paint.Style.FILL);
+                    canvas.drawPath(path, letter);
                     return;
                 case "triangle":
                     path.rewind();

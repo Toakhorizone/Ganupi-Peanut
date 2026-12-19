@@ -39,6 +39,44 @@
         <item name="pnWarnTint">@color/pn_classic_warn_tint</item>
     </style>
 
+    <!-- Slate: a console home at night. Cool dark grey, cyan buttons and focus -->
+    <style name="PeanutsColors.Slate" parent="">
+        <item name="pnBg">#FF16181D</item>
+        <item name="pnCard">#FF20232A</item>
+        <item name="pnCardStroke">#FF30343D</item>
+        <item name="pnTint">#FF2A2E36</item>
+        <item name="pnBanana">#FF36C5F0</item>
+        <item name="pnBananaDeep">#FF1FA8D2</item>
+        <item name="pnOnBanana">#FF06202A</item>
+        <item name="pnText">#FFF2F4F7</item>
+        <item name="pnText2">#FFA9B0BC</item>
+        <item name="pnAccent">#FF36C5F0</item>
+        <item name="pnLeaf">#FF5FD39A</item>
+        <item name="pnOnLeaf">#FF0B2217</item>
+        <item name="pnDanger">#FFFF7A6B</item>
+        <item name="pnDangerTint">#FF2E1716</item>
+        <item name="pnWarnTint">#FF2D2614</item>
+    </style>
+
+    <!-- Chalk (Ganupi Light): a soft sky blue, white cards, blue buttons and focus like the logo -->
+    <style name="PeanutsColors.Chalk" parent="">
+        <item name="pnBg">#FFEEF4FC</item>
+        <item name="pnCard">#FFFFFFFF</item>
+        <item name="pnCardStroke">#FFD8E3F2</item>
+        <item name="pnTint">#FFE4EDF9</item>
+        <item name="pnBanana">#FF1E6FD9</item>
+        <item name="pnBananaDeep">#FF155AB8</item>
+        <item name="pnOnBanana">#FFFFFFFF</item>
+        <item name="pnText">#FF12203A</item>
+        <item name="pnText2">#FF53627A</item>
+        <item name="pnAccent">#FF1E6FD9</item>
+        <item name="pnLeaf">#FF17905A</item>
+        <item name="pnOnLeaf">#FFFFFFFF</item>
+        <item name="pnDanger">#FFD32F45</item>
+        <item name="pnDangerTint">#FFFCE2E6</item>
+        <item name="pnWarnTint">#FFFFF1CF</item>
+    </style>
+
     <!-- True black, the cards only just above it -->
     <style name="PeanutsColors.Black" parent="">
         <item name="pnBg">#FF000000</item>

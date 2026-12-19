@@ -18,7 +18,7 @@ import dev.peanuts.shaders.ShaderWatch;
 final class InGamePeanuts {
     private InGamePeanuts() {}
 
-    static final String TAB = "Peanuts";
+    static final String TAB = "Ganupi";   // GANUPI: the tab is named after the app (was "Peanuts")
     private static FpsCaps caps;
 
     /** InGamePanel.attach (each time the game's screen is made): measuring starts, the goal and Save guard go on where they were left on */

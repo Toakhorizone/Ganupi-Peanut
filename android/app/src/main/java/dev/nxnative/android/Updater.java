@@ -103,13 +103,13 @@ final class Updater {
     /** Whether this app checks at all: the release app, or a test app with an update.txt naming a repository or a URL */
     static boolean available(Context c) { return !sources(c).isEmpty(); }
 
-    static final String PEANUTS_REPO = "igawa6/peanuts-native";   // PEANUTS: where the Peanuts app's releases are published
+    static final String PEANUTS_REPO = UpdateCheck.REPO;   // GANUPI: where Ganupi Native's releases are published (Toakhorizone/Ganupi-Peanut)
 
     /** The sources this app asks, in order: UpdateCheck.SOURCES in the release app, those update.txt names in a test app (none without it) */
     static List<UpdateCheck.Source> sources(Context c) {
         java.util.Map<String, String> o = override(c);
         List<UpdateCheck.Source> l = new ArrayList<>();
-        if (o.isEmpty() && !BuildConfig.NX_PEANUTS_ID.isEmpty() && BuildConfig.APPLICATION_ID.equals("dev.nxnative.android.peanuts")) { l.add(UpdateCheck.github(PEANUTS_REPO)); return l; }   // PEANUTS: official APKs update the standard package; side-by-side builds need update.txt
+        if (o.isEmpty() && !BuildConfig.NX_PEANUTS_ID.isEmpty() && (BuildConfig.APPLICATION_ID.equals("dev.nxnative.android.peanuts") || BuildConfig.APPLICATION_ID.equals("dev.nxnative.android.ganupi"))) { l.add(UpdateCheck.github(PEANUTS_REPO)); return l; }   // PEANUTS: official APKs update the standard package; side-by-side builds need update.txt (GANUPI: and Ganupi beside Peanuts Native, dev.nxnative.android.ganupi)
         if (o.containsKey("repo")) l.add(UpdateCheck.github(o.get("repo")));
         if (o.containsKey("forgejo")) l.add(UpdateCheck.forgejo(o.get("forgejo")));
         if (o.containsKey("dir")) l.add(UpdateCheck.github("test/test"));   // PEANUTS: a release in a folder (dev.peanuts.update.TestRelease)
@@ -482,7 +482,7 @@ final class Updater {
         if (!a.getPackageManager().canRequestPackageInstalls()) {
             pending = apk;
             new dev.peanuts.ui.Sheet(a).setTitle("Allow installs")
-                    .setMessage("To install the update, allow Peanuts Native to install apps (\"Install unknown apps\"), then come back.")   // PEANUTS: rebrand
+                    .setMessage("To install the update, allow Ganupi Native to install apps (\"Install unknown apps\"), then come back.")   // PEANUTS: rebrand
                     .setPositiveButton("Open settings", (d, w) -> a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + a.getPackageName()))))
                     .setNegativeButton("Cancel", (d, w) -> { pending = null; apk.delete(); })
                     .setCancelable(false).show();

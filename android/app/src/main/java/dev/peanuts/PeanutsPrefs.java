@@ -164,7 +164,7 @@ public final class PeanutsPrefs {
 
     public static File buildGameDir(String root, String titleId) {
         if (root == null || root.isEmpty() || !validTitleId(titleId)) return null;
-        return new File(root, titleId.toUpperCase(Locale.ROOT));
+        return dev.nxnative.android.BuildFolders.dir(new File(root), titleId);   // GANUPI: <build folder>/<game's name>, found by its .title mark
     }
 
     public static List<File> buildGameDirs(Context c, String titleId) {
@@ -321,7 +321,7 @@ public final class PeanutsPrefs {
     /** Home's Sort: true (default) = Ready, Build needed and Not supported yet stay apart in All, the order applies inside each; false = one list */
     public static boolean librarySortGrouped(Context c) { return of(c).getBoolean("library_sort_grouped", true); }
     public static void librarySortGrouped(Context c, boolean on) { of(c).edit().putBoolean("library_sort_grouped", on).apply(); }
-    /** Home's view (the View button, Settings › App › Look › Home view): "grid" (default), "row", "compact", "carousel" or "covers" (dev.peanuts.ui.HomeViews) */
+    /** Home's view (the View button, Settings › App › Look › Home view): "grid" (default), "row", "compact", "carousel", "covers" or "console" (dev.peanuts.ui.HomeViews) */
     public static String homeView(Context c) { return of(c).getString("home_view", "grid"); }
     public static void homeView(Context c, String key) { of(c).edit().putString("home_view", key).apply(); }
 

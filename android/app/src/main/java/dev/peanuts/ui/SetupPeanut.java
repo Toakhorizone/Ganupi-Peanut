@@ -26,7 +26,8 @@ final class SetupPeanut extends View {
     private static float shownCrack;      // how far the seam has run: a peanut made again starts there
     private static long endStart;         // when the end began (uptime), 0 before it
     private static float endFrom;         // how far the seam had run then
-    private final PeanutArt art = new PeanutArt();
+    private final Rumble pad;   // GANUPI: the gamepad rumbling in place of the peanut
+    private float amp;          // how hard it rumbles now
     private float target;
     private boolean open;
     private float crackT, swing, deg, shellDrop, dropTop, dropBottom;
@@ -35,7 +36,7 @@ final class SetupPeanut extends View {
 
     SetupPeanut(Context c) {
         super(c);
-        setLayerType(LAYER_TYPE_SOFTWARE, null);   // clipPath of the halves, on every device (as About's)
+        pad = new Rumble(c);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         crackT = target = shownCrack;
     }
@@ -97,9 +98,9 @@ final class SetupPeanut extends View {
         anim.setDuration((long) (SEAM_MS * Math.max(0.35f, (target - crackT) * SetupSteps.COUNTED.size())));   // a step's part of the seam in SEAM_MS
         anim.setStartDelay(180);
         anim.setInterpolator(new DecelerateInterpolator());
-        anim.addUpdateListener(v -> { crackT = (float) v.getAnimatedValue(); invalidate(); });
+        anim.addUpdateListener(v -> { crackT = (float) v.getAnimatedValue(); amp = (float) Math.sin(Math.PI * v.getAnimatedFraction()); invalidate(); });   // a step done: a short rumble
         anim.addListener(new android.animation.AnimatorListenerAdapter() {
-            @Override public void onAnimationEnd(android.animation.Animator x) { if (isAttachedToWindow()) Haptics.play(SetupPeanut.this, Haptics.Word.CLICK); }
+            @Override public void onAnimationEnd(android.animation.Animator x) { amp = 0; invalidate(); if (isAttachedToWindow()) Haptics.play(SetupPeanut.this, Haptics.Word.CLICK); }
         });
         anim.start();
     }
@@ -125,7 +126,7 @@ final class SetupPeanut extends View {
 
     /** The end's picture at ms after its start */
     private void at(float ms) {
-        if (!moves()) { crackT = 1; swing = 1; deg = 24.5f; shellDrop = dropTop = dropBottom = 0; invalidate(); return; }   // as it stands: open, the kernels in it
+        if (!moves()) { crackT = 1; swing = 1; deg = 24.5f; shellDrop = dropTop = dropBottom = 0; amp = 0; invalidate(); return; }   // as it stands: open, the kernels in it
         float seam = SEAM_MS * (1 - endFrom);
         float t0 = ms - DELAY_MS;
         crackT = seam <= 0 ? 1 : Math.min(1f, Math.max(endFrom, endFrom + (1 - endFrom) * t0 / seam));
@@ -137,6 +138,8 @@ final class SetupPeanut extends View {
         float fall = shells - KERNELS_LATER_MS;   // the kernels a moment after them, the lower one first
         dropBottom = Math.min(1f, Math.max(0f, fall / FALL_MS));
         dropTop = Math.min(1f, Math.max(0f, (fall - TOP_LATER_MS) / FALL_MS));
+        float end = endMs(), k = ms / end;   // GANUPI: the end is one long rumble that dies down at its last fifth
+        amp = ms <= DELAY_MS || ms >= end ? 0f : k < 0.8f ? 1f : (1f - k) / 0.2f;
         invalidate();
     }
 
@@ -148,11 +151,6 @@ final class SetupPeanut extends View {
     }
 
     @Override protected void onDraw(Canvas c) {
-        float s = (disc > 0 ? disc : Math.min(getWidth(), getHeight()) / ROOM) / 108f;
-        c.save();
-        c.translate(getWidth() / 2f - 54 * s, getHeight() / 2f - 56 * s);
-        c.scale(s, s);
-        art.draw(c, crackT, swing, deg, 255, shellDrop, dropTop, dropBottom);
-        c.restore();
+        pad.draw(c, this, (disc > 0 ? disc : Math.min(getWidth(), getHeight()) / ROOM) * 0.92f, amp);
     }
 }

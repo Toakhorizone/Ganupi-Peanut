@@ -67,14 +67,14 @@ public final class Rail {
         };
         box.setBackgroundColor(Look.RAIL);
         block = new View(c);
-        block.setBackgroundColor(Look.PEANUT);
+        block.setBackground(new android.graphics.drawable.InsetDrawable(Look.round(0x2636C5F0, Look.dp(c, 12)), Look.dp(c, 7), Look.dp(c, 3), Look.dp(c, 7), Look.dp(c, 3)));   // GANUPI: a soft cyan pill under the selected item
         block.setVisibility(View.INVISIBLE);
         box.addView(block, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, itemHeight()));
         LinearLayout column = new LinearLayout(c);
         column.setOrientation(LinearLayout.VERTICAL);
         column.setPadding(0, Look.dp(c, game != null ? 14 : 8), 0, Look.dp(c, 8));
         if (game != null) {
-            gameItem = item("game", "Game");
+            gameItem = item("game", "Game", "Game");
             gameItem.setOnClickListener(v -> game());
             column.addView(gameItem, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, itemHeight()));
             View sep = new View(c);
@@ -89,7 +89,7 @@ public final class Rail {
         tabs.setPadding(0, 0, 0, 0);
         column.addView(tabs, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         box.addView(column, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        sheet.addView(box, new LinearLayout.LayoutParams(Look.dp(c, game != null ? 56 : 60), ViewGroup.LayoutParams.MATCH_PARENT));
+        sheet.addView(box, new LinearLayout.LayoutParams(Look.dp(c, RAIL_DP), ViewGroup.LayoutParams.MATCH_PARENT));   // GANUPI: wide enough for each item's name
         View edge = new View(c);
         edge.setBackgroundColor(Look.RAIL_EDGE);
         sheet.addView(edge, new LinearLayout.LayoutParams(Math.max(1, Look.dp(c, 1)), ViewGroup.LayoutParams.MATCH_PARENT));
@@ -173,15 +173,35 @@ public final class Rail {
         return null;
     }
 
-    private int itemHeight() { return Look.dp(c, gameItem != null || names.length > 6 ? 46 : 50); }
+    /** GANUPI: the rail's width: an icon with its name under it */
+    private static final int RAIL_DP = 78;
 
-    private View item(String icon, String name) {
+    private int itemHeight() { return Look.dp(c, gameItem != null || names.length > 6 ? 54 : 58); }
+
+    /** GANUPI: an item is its icon over its short name (labelOf), both in the rest colours until paintItem */
+    private View item(String icon, String name) { return item(icon, name, null); }
+
+    private View item(String icon, String name, String label) {
         FrameLayout item = new FrameLayout(c);
+        LinearLayout col = new LinearLayout(c);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setGravity(Gravity.CENTER);
         ImageView ic = new ImageView(c);
-        ic.setScaleType(ImageView.ScaleType.CENTER);
+        ic.setScaleType(ImageView.ScaleType.FIT_CENTER);
         Drawable d = Look.icon(c, icon, Look.Ink.REST);
         if (d != null) ic.setImageDrawable(d);
-        item.addView(ic, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        col.addView(ic, new LinearLayout.LayoutParams(Look.dp(c, 22), Look.dp(c, 22)));
+        TextView tx = new TextView(c);
+        tx.setText(label != null ? label : name);
+        tx.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        tx.setTextColor(Look.QUIET);
+        tx.setSingleLine(true);
+        tx.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        tx.setGravity(Gravity.CENTER);
+        tx.setIncludeFontPadding(false);
+        tx.setPadding(Look.dp(c, 4), Look.dp(c, 4), Look.dp(c, 4), 0);
+        col.addView(tx, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        item.addView(col, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         item.setFocusable(true);
         item.setClickable(true);
         item.setDefaultFocusHighlightEnabled(false);   // the yellow frame alone, over the peanut block
@@ -324,7 +344,7 @@ public final class Rail {
             int h = itemHeight();
             for (int i = 0; i < names.length; i++) {
                 int k = i;
-                View item = item(iconOf(names[i]), titleOf(names[i]) + " tab, " + (i + 1) + " of " + names.length);
+                View item = item(iconOf(names[i]), titleOf(names[i]) + " tab, " + (i + 1) + " of " + names.length, labelOf(names[i]));
                 item.setOnClickListener(v -> { if (this.show != null && (k != selected || onGame)) pick(k); });
                 items.add(item);
                 if (i == names.length - 1) {   // the menu's own settings, at the bottom of the rail
@@ -363,18 +383,23 @@ public final class Rail {
     private void paintIcons() {
         boolean any = false;
         for (int i = 0; i < items.size(); i++) {
-            ImageView ic = (ImageView) ((FrameLayout) items.get(i)).getChildAt(0);
             boolean glow = names[i].equals(litTab);
             any |= glow;
-            Drawable d = Look.icon(c, iconOf(names[i]), glow || !onGame && i == selected ? Look.Ink.SELECTED : Look.Ink.REST);
-            if (d != null) ic.setImageDrawable(d);
+            paintItem(items.get(i), iconOf(names[i]), glow || !onGame && i == selected);
             items.get(i).setBackground(glow ? ring() : null);
         }
         breathe(any);
-        if (gameItem != null) {
-            Drawable d = Look.icon(c, "game", onGame ? Look.Ink.SELECTED : Look.Ink.REST);
-            if (d != null) ((ImageView) ((FrameLayout) gameItem).getChildAt(0)).setImageDrawable(d);
-        }
+        if (gameItem != null) paintItem(gameItem, "game", onGame);
+    }
+
+    /** GANUPI: an item's icon and name in the selected colours (cyan, bold) or at rest (grey) */
+    private void paintItem(View item, String icon, boolean on) {
+        LinearLayout col = (LinearLayout) ((FrameLayout) item).getChildAt(0);
+        Drawable d = Look.icon(c, icon, on ? Look.Ink.SELECTED : Look.Ink.REST);
+        if (d != null) ((ImageView) col.getChildAt(0)).setImageDrawable(d);
+        TextView tx = (TextView) col.getChildAt(1);
+        tx.setTextColor(on ? Look.YELLOW : Look.QUIET);
+        tx.setTypeface(on ? Typeface.create("sans-serif-medium", Typeface.NORMAL) : Typeface.DEFAULT);
     }
 
     private View blockAt;   // the item the block goes to: a later choice wins over an earlier one still waiting for the rail's first layout
@@ -415,7 +440,7 @@ public final class Rail {
         if (ring == null) {
             android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
             g.setStroke(Look.dp(c, 2), Look.YELLOW);
-            g.setColor(0x14FFD54F);
+            g.setColor(0x1436C5F0);
             g.setCornerRadius(Look.dp(c, 12));
             ring = new android.graphics.drawable.InsetDrawable(g, Look.dp(c, 9), Look.dp(c, 5), Look.dp(c, 9), Look.dp(c, 5));
         }
@@ -436,7 +461,7 @@ public final class Rail {
     /** The solid icon of a tab, by upstream's name (dev.nxnative.android.ModsPanel's names) */
     public static String iconOf(String tab) {
         switch (tab) {
-            case "Peanuts": return "peanut";
+            case "Ganupi": case "Peanuts": return "gauge";   // GANUPI: this session's numbers (time, frame rate, power): a gauge, not Game's console twice
             case "Performance": return "bolt";
             case "Display": return "display";
             case "Cheats": return "cheats";
@@ -448,6 +473,15 @@ public final class Rail {
         }
     }
 
+    /** GANUPI: a tab's short name under its icon on the rail */
+    public static String labelOf(String tab) {
+        switch (tab) {
+            case "Ganupi": case "Peanuts": return "Session";
+            case "General": return "Settings";
+            default: return tab;
+        }
+    }
+
     /** A tab's title in the header ("General", the menu's own settings, reads Menu settings) */
-    public static String titleOf(String tab) { return "General".equals(tab) ? "Menu settings" : tab; }
+    public static String titleOf(String tab) { return "General".equals(tab) ? "Menu settings" : "Ganupi".equals(tab) ? "Session" : tab; }
 }

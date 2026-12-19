@@ -14,7 +14,10 @@ public final class Smooth {
     public static boolean on(Context c) { return c != null && PeanutsPrefs.smooth(c); }
 
     /** Whether Smooth Experience is on and takes this item away (SmoothItems' keys) */
-    public static boolean hides(Context c, String key) { return SmoothItems.hides(on(c), PeanutsPrefs.smoothItem(c, key)); }
+    public static boolean hides(Context c, String key) {
+        if (SmoothItems.START_LOG.equals(key)) return true;   // GANUPI: a game always starts on its loading screen, never on log lines
+        return SmoothItems.hides(on(c), PeanutsPrefs.smoothItem(c, key));
+    }
 
     /** How many items are picked (the settings row's line) */
     public static int picked(Context c) {

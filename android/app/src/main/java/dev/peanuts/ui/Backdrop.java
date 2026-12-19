@@ -117,6 +117,8 @@ public final class Backdrop {
             case Themes.GAMEART: GameArt.paint(c, ctx, ox, oy, vw, vh); break;
             case Themes.CUSTOM: CustomTheme.paint(c, ctx, ox, oy, fw, fh, vw, vh); break;
             case Themes.WINTER: Winter.paint(c, ox, oy, fw, fh, hz, vw, vh, t); break;
+            case Themes.SLATE: console(c, ox, oy, fw, fh, vw, vh, false); break;
+            case Themes.CHALK: console(c, ox, oy, fw, fh, vw, vh, true); break;
             default: break;
         }
         c.restore();
@@ -443,6 +445,14 @@ public final class Backdrop {
         }));
         c.drawRect(ox, oy, ox + vw, oy + vh, FILL);
         FILL.setShader(null);
+    }
+
+    // ---- Slate and Chalk: a console home. One flat colour; nothing moves ----
+
+    private static void console(Canvas c, float ox, float oy, float fw, float fh, float vw, float vh, boolean light) {
+        FILL.setShader(null);   // GANUPI: one flat colour, no gradient or glow: the theme's pnBg (Chalk, Slate)
+        FILL.setColor(light ? 0xFFEEF4FC : 0xFF16181D);
+        c.drawRect(ox, oy, ox + vw, oy + vh, FILL);
     }
 
     // ---- Monochrome: charcoal silk. Soft folds of light drift very slowly across both screens, under a fine film grain and a soft vignette ----

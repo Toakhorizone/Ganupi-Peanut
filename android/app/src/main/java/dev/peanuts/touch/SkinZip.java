@@ -110,7 +110,7 @@ public final class SkinZip {
             m = (Map<?, ?>) o;
         }
         Object f = m.get("format");
-        if (f instanceof Number && ((Number) f).doubleValue() > FORMAT) throw new Refused("It was made for a newer version of Peanuts Native.");
+        if (f instanceof Number && ((Number) f).doubleValue() > FORMAT) throw new Refused("It was made for a newer version of Ganupi Native.");
         Skin s = new Skin();
         s.name = text(m.get("name"));
         if (s.name == null) s.name = text(fallbackName);

@@ -168,6 +168,7 @@ DM_NSP_ROMFS	developer	Diagnostics			text			both
 DM_NUP_CACHE_MB	developer	Diagnostics			text			both						
 DM_NUP_DISK_MB	developer	Diagnostics			text			both						
 DM_NUP_FD	developer	Diagnostics			text			both						
+DM_NUP_WARM	developer	Game			text			both						
 DM_NVN_API	developer	Graphics			text			both						
 DM_NVN_CAPTURE	internal	Diagnostics			text			both						Mac or iOS only
 DM_NVN_CBLOG	developer	Diagnostics			text			both						
@@ -358,6 +359,7 @@ DM_VK_CS_LANE	developer	Performance			text			both
 DM_VK_CS_WARM	developer	Performance			text		1 on Turnip, 0 elsewhere; DM_VK_CS_WARM=1 forces it on	both						
 DM_VK_CUBE_VIEW_FIX	developer	Diagnostics			text			both						
 DM_VK_DEFER_FREE	developer	Graphics			text			both						
+DM_VK_DEPTH_FAR	developer	Graphics			text			both						
 DM_VK_DEPTH_FEEDBACK_SPLIT	developer	Diagnostics			text			both						
 DM_VK_DEPTH_ONLY_BLEND	developer	Graphics			text		On with Qualcomm's driver before 512.800, off elsewhere	both						
 DM_VK_DESC_LOCK	developer	Diagnostics			text		On with Qualcomm's driver before 512.800, off elsewhere	both						
@@ -398,6 +400,7 @@ DM_VK_FSR3_OUT	developer	Graphics			text			both
 DM_VK_FSR3_SHARP	developer	Graphics			text			both						
 DM_VK_FSR3_WAVE	developer	Diagnostics			text		1 (quad shuffles) with Turnip, 0 with other drivers	both						
 DM_VK_FSR_SHARP	developer	Graphics			text			both						
+DM_VK_GAR_MEMO	developer	Memory			text			both						
 DM_VK_GATE_EVENT	developer	Graphics			text			both						
 DM_VK_GIVEBACK_ASYNC	developer	Graphics			text			both						
 DM_VK_GMEM_BYPASS	developer	Graphics			text		On	both						
@@ -405,6 +408,7 @@ DM_VK_GMEM_REACH	developer	Diagnostics			text			both
 DM_VK_GPL	developer	Graphics			text			both						
 DM_VK_GPL_GIVEUP	developer	Graphics			text			both						
 DM_VK_GPL_OPT	developer	Performance			text			both						
+DM_VK_GPL_OPT_THREADS	developer	Performance			text			both						
 DM_VK_GPL_PROBE	developer	Diagnostics			text			both						
 DM_VK_GPUPROF	developer	Diagnostics			text			both						
 DM_VK_GPUPROF_LIST	developer	Diagnostics			text			both						
@@ -571,6 +575,7 @@ DM_VK_SHLIB	developer	Diagnostics			text			both
 DM_VK_SHLIB_ALL	internal	Diagnostics			text			both						test harness
 DM_VK_SHLIB_CHECK	developer	Diagnostics			text			both						
 DM_VK_SHLIB_MODS	internal	Diagnostics			text			both						set by the launcher
+DM_VK_SHLIB_WARM	developer	Graphics			text			both						
 DM_VK_SHPOOL_LOG	developer	Diagnostics			text			both						
 DM_VK_SHUFFLE_LDS	developer	Graphics			text		1 (shuffles through workgroup memory) with Turnip, 0 with other drivers	both						
 DM_VK_SKIP_FS	developer	Graphics			text			both						
@@ -616,6 +621,7 @@ DM_VK_TL_POLL	developer	Diagnostics			text			both
 DM_VK_TS_LOG	developer	Diagnostics			text			both						
 DM_VK_TU_FLUSHALL	developer	Graphics			text			both						
 DM_VK_TU_UBWC_HINT	developer	Graphics			text			both						
+DM_VK_UBM_HASH	developer	Graphics			text			both						
 DM_VK_UBWC	developer	Graphics			text			both						
 DM_VK_UBWC_RAWVIEW	developer	Graphics			text			both						
 DM_VK_UB_DEFER	developer	Graphics			text			both						
@@ -646,6 +652,7 @@ DM_VK_XFB	developer	Graphics			text			both
 DM_VK_XP_TS	developer	Diagnostics			text			both						
 DM_VK_ZEROLOG	developer	Diagnostics			text			both						
 DM_VK_ZLOG	developer	Diagnostics			text			both						
+DM_VK_ZOOM	developer	Graphics			text			both						
 DM_VK_ZSHARE	developer	Graphics			text			both						
 DM_VK_ZSHARE_MAX_MB	developer	Graphics			text		No limit with Turnip, 32 MiB with other drivers	both						
 DM_VSYNC_HZ	developer	Game			text			both						

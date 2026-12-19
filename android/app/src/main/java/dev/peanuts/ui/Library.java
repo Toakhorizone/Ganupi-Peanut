@@ -190,6 +190,7 @@ public final class Library {
     private Button buildGoOn;   // the build card's Go on anyway, shown while the packer waits in a heat pause it lifts (BuildPipeline.goOnOffered, GitHub #803)
     private ProgressBar buildBar;
     // the building game's cover parts (null when they do not show: the Building filter shows the card instead)
+    private ProgressBar coverBar;   // GANUPI: the running build's loading bar under its name (Home)
     private CoverMarks.BuildPill coverPill;   // the running build's pill: its percent is written in place
     private View coverMark;                   // the building cover's mark, whatever it is (it shakes when the build stops)
     private TextView coverWords;              // Compact's words for it
@@ -207,6 +208,7 @@ public final class Library {
     private LinearLayout stage;          // Row and Carousel: the strip and its facts, between the tabs and the key bar (stageBox)
     private boolean stageLocked;         // the stage holds the page at its top (stageBox; let go when even the least cover does not fit, fit)
     private LinearLayout keyBar;         // Row and Carousel on a wide screen with a controller: what A and Y do, at the bottom as on a console's home
+    private LinearLayout consoleDock;    // Console (HomeViews.CONSOLE): the round buttons under the strip (ConsoleHome), null in the other views
     // ---- What a rebuild keeps (the grid is torn down and built again by every render that changes something) ----
     private String shown;   // the signature of what the box shows now (see render); null: build it again whatever it would be
     private final Map<String, View> keyed = new HashMap<>();   // the library's own focusable views by a key that outlives a rebuild ("cover:<title ID>", "chip:<filter>", "find", "hidden")
@@ -239,6 +241,7 @@ public final class Library {
             boolean stepChanged = !step.equals(b.step);
             b.step = step; b.percent = percent; b.detail = detail == null ? "" : detail;
             if (stepChanged || (buildStatus == null && coverPill == null && coverWords == null && factsBuild == null) || box == null) render(); else updateBuildCard(b, false);
+            SettingsGames.progress(b.titleId, stepWords(b), b.percent, b.detail, b.failed);   // GANUPI: Settings › Library's row of this game follows the build
             pushBuild();
         }
         @Override public void done(boolean ok, String message, String code) {
@@ -367,14 +370,14 @@ public final class Library {
         Tools(Activity a, boolean dock) {
             this.dock = dock;
             find = tool(a, dock, R.drawable.ic_search, "Find", "Find a game", Haptics.on(Haptics.Word.CLICK, v -> act(a, l -> l.findPressed(dock))));
-            sort = tool(a, dock, R.drawable.ic_sort, "Sort", "Sort", Haptics.on(Haptics.Word.CLICK, v -> act(a, Library::sortDialog)));
-            view = tool(a, dock, R.drawable.ic_sort, "View", "View", Haptics.on(Haptics.Word.CLICK, v -> act(a, l -> l.nextView(dock ? (View) v.getParent() : v))));   // the name shows under the button
+            sort = tool(a, dock, dock ? R.drawable.ic_sort : R.drawable.ic_sort_za, "Sort", "Sort", Haptics.on(Haptics.Word.CLICK, v -> act(a, Library::sortDialog)));
+            view = tool(a, dock, R.drawable.ic_sort, "View", "View", Haptics.on(Haptics.Word.CLICK, v -> act(a, l -> { if (dock) l.nextView((View) v.getParent()); })));   // the name shows under the button; GANUPI: the bar's opens every game as a grid
             buildAll = tool(a, dock, R.drawable.ic_build, "Build all", "Build all that need it", v -> act(a, Library::buildAllAsk));
             findCaption = (TextView) ((ViewGroup) find).getChildAt(1);
             findCaption.setMaxWidth(PUi.dp(a, 88));
             findCaption.setEllipsize(TextUtils.TruncateAt.END);
             viewIcon = (ImageView) ((ViewGroup) view).getChildAt(0);
-            press(view).setOnLongClickListener(v -> { chooseView(a, () -> act(a, Library::glide)); return true; });   // all five at once
+            if (dock) press(view).setOnLongClickListener(v -> { chooseView(a, () -> act(a, Library::glide)); return true; });   // all five at once
             for (View t : new View[] {find, sort, view, buildAll}) press(t).setOnKeyListener(keys(a));
         }
 
@@ -397,10 +400,14 @@ public final class Library {
         void show(Activity a, String findText, int homeView, boolean[] on) {
             View[] all = {find, sort, view, buildAll};
             for (int i = 0; i < all.length; i++) all[i].setVisibility(on[i] ? View.VISIBLE : View.GONE);
+            if (!dock) sort.setVisibility(View.VISIBLE);   // GANUPI: Sort in the bar beside Find and Settings, its Z-A mark alone
+            if (!dock) view.setVisibility(View.GONE);   // GANUPI: one view on Home   // GANUPI: the columns, while All games shows; Home opens it from the footer   // GANUPI: All games, while there is more than one
             findCaption.setText(findText.isEmpty() ? "Find" : findText);
-            if (!dock) findCaption.setVisibility(findText.isEmpty() ? View.GONE : View.VISIBLE);   // the bar: Find's words beside its icon while it filters
+            if (!dock) findCaption.setVisibility(findText.isEmpty() ? View.GONE : View.VISIBLE);   // the bar: icons alone; Find's words beside its icon while it filters
             press(find).setContentDescription(findText.isEmpty() ? "Find a game" : "Find: " + findText);
-            Drawable d = CoverMarks.icon(a, HomeViews.ICONS[homeView], PUi.col(a, R.color.bn_text));
+            Drawable d;
+            if (dock) d = CoverMarks.icon(a, HomeViews.ICONS[homeView], PUi.col(a, R.color.bn_text));
+            else d = null;   // GANUPI: the bar has no View button
             if (d != null) viewIcon.setImageDrawable(d);
             press(view).setContentDescription("View: " + HomeViews.NAMES[homeView] + ". Press for the next view, hold to choose");
         }
@@ -431,6 +438,104 @@ public final class Library {
         return bar;
     }
 
+    private static final String BAR_TAG = "ganupi.homebar";
+
+    /**
+     * GANUPI: Home's bar of buttons moves from the page's column (centred, at most its width: the bar stood in the middle of a wide screen) to the screen's
+     * top right corner, over the page: the same 16 dp from the right edge and 12 dp under the status bar on every screen, clear of a cutout and the bars
+     */
+    private static void pinBar(LinearLayout header) {
+        int last = header.getChildCount() - 1;
+        View bar = last >= 0 ? header.getChildAt(last) : null;
+        if (!(bar instanceof ViewGroup) || bar instanceof TextView) return;
+        FrameLayout frame = null;
+        for (android.view.ViewParent p = header.getParent(); p != null; p = p.getParent())
+            if (p instanceof android.widget.ScrollView && p.getParent() instanceof FrameLayout) { frame = (FrameLayout) p.getParent(); break; }
+        if (frame == null) return;
+        View old = frame.findViewWithTag(BAR_TAG);
+        if (old != null) frame.removeView(old);
+        int h = bar.getHeight();
+        header.removeView(bar);
+        if (h > 0) header.setMinimumHeight(h);   // the header keeps its height: the games do not move up under the bar
+        bar.setTag(BAR_TAG);
+        Context c = frame.getContext();
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END);
+        frame.addView(bar, lp);
+        View b = bar;
+        Runnable place = () -> {
+            android.view.WindowInsets in = b.getRootWindowInsets();
+            android.graphics.Insets i = in == null ? android.graphics.Insets.NONE : in.getInsets(android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout());
+            FrameLayout.LayoutParams l = (FrameLayout.LayoutParams) b.getLayoutParams();
+            l.topMargin = i.top + PUi.dp(c, 12);
+            l.rightMargin = i.right + PUi.dp(c, 16);
+            b.setLayoutParams(l);
+        };
+        place.run();
+        bar.post(place);
+        clock(frame, b);
+    }
+
+    private static final String CLOCK_TAG = "ganupi.homeclock";
+
+    /**
+     * GANUPI: the time and the date in the screen's top left corner, as a console's home: level with the bar of buttons at the top right (the same 12 dp
+     * under the status bar, as tall as the bar, its middle on the bar's), 16 dp in from the left edge as the bar from the right; the system's 12 or 24 hour clock
+     */
+    private static void clock(FrameLayout frame, View bar) {
+        View old = frame.findViewWithTag(CLOCK_TAG);
+        if (old != null) frame.removeView(old);
+        Context c = frame.getContext();
+        LinearLayout box = new LinearLayout(c);
+        box.setTag(CLOCK_TAG);
+        box.setOrientation(LinearLayout.HORIZONTAL);
+        box.setGravity(Gravity.CENTER_VERTICAL);
+        box.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        android.widget.TextClock time = new android.widget.TextClock(c);
+        time.setFormat24Hour("HH:mm");
+        time.setFormat12Hour("h:mm");
+        time.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 32);   // GANUPI: its digits as tall as the Settings icon
+        time.setTextColor(PUi.col(c, R.color.bn_text));
+        time.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, 700, false));
+        time.setIncludeFontPadding(false);
+        box.addView(time, PUi.wrap());
+        View rule = new View(c);   // a hairline between the time and the date
+        rule.setBackgroundColor((PUi.col(c, R.color.bn_text_2) & 0x00FFFFFF) | 0x66000000);
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(Math.max(1, PUi.dp(c, 1)), PUi.dp(c, 28));
+        rl.leftMargin = PUi.dp(c, 14);
+        rl.rightMargin = PUi.dp(c, 14);
+        box.addView(rule, rl);
+        android.widget.TextClock date = new android.widget.TextClock(c);
+        date.setFormat24Hour("EEE, d MMM");
+        date.setFormat12Hour("EEE, d MMM");
+        date.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 18);
+        date.setTextColor(PUi.col(c, R.color.bn_text_2));
+        date.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, 500, false));
+        date.setIncludeFontPadding(false);
+        box.addView(date, PUi.wrap());
+        frame.addView(box, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START));
+        Runnable place = () -> {
+            android.view.WindowInsets in = box.getRootWindowInsets();
+            android.graphics.Insets i = in == null ? android.graphics.Insets.NONE : in.getInsets(android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout());
+            FrameLayout.LayoutParams l = (FrameLayout.LayoutParams) box.getLayoutParams();
+            // GANUPI: level with the bar (its top, its height, the digits in its middle as the icons are), and as far in from the left as the digits are
+            // under the screen's top: the same room above and beside them
+            int h = bar.getHeight();
+            android.graphics.Rect d = new android.graphics.Rect();
+            time.getPaint().getTextBounds("0", 0, 1, d);
+            int top = i.top + PUi.dp(c, 12), left = i.left + PUi.dp(c, 12) + Math.max(0, (h - d.height()) / 2);
+            if (l.topMargin != top || l.leftMargin != left || (h > 0 && l.height != h)) {
+                l.topMargin = top; l.leftMargin = left; if (h > 0) l.height = h;
+                box.setLayoutParams(l);
+            }
+        };
+        place.run();
+        bar.addOnLayoutChangeListener((v, a1, a2, a3, a4, a5, a6, a7, a8) -> box.post(place));
+        bar.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View v) {}
+            @Override public void onViewDetachedFromWindow(View v) { if (box.getParent() == frame) frame.removeView(box); }
+        });
+    }
+
     /**
      * MainActivity.buildHome (PEANUTS hook): Home's header with the build line under the title as plain text. Upstream makes it selectable, which makes it a
      * focus stop: a controller's first focus landed on it (the first focusable view of the page) and drew the focus frame round the whole line. The first
@@ -440,6 +545,13 @@ public final class Library {
         plainText(header);
         oneLine(header);
         Themes.markIn(header);   // the app's mark in the chosen theme
+        // GANUPI: Home is for picking a game: no logo, name or build line (About shows them); the bar of buttons stays at the right
+        for (int i = 0; i < header.getChildCount(); i++) {
+            View c = header.getChildAt(i);
+            if (i == header.getChildCount() - 1 && c instanceof ViewGroup && !(c instanceof TextView)) break;   // the trailing bar
+            c.setVisibility(c.getLayoutParams() instanceof LinearLayout.LayoutParams && ((LinearLayout.LayoutParams) c.getLayoutParams()).weight > 0 ? View.INVISIBLE : View.GONE);
+        }
+        header.post(() -> pinBar(header));   // GANUPI: the bar in the screen's top right corner
         return header;
     }
 
@@ -511,6 +623,110 @@ public final class Library {
         if (current != null && current.a == a) current.restoreKey = "cover:" + id;
     }
 
+    // ---- GANUPI: Settings › Library's game list (SettingsGames): every game, to build native, play or remove; Home shows only the ones ready to play ----
+
+    /** GANUPI: Home with no game ready to play: the theme's controller icon (no disc behind it), a line and Open Library, in the middle of the screen */
+    private TextView emptyHome() {
+        LinearLayout c = new LinearLayout(a);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setGravity(Gravity.CENTER);
+        c.setMinimumHeight(PUi.dp(a, Math.max(260, heightDp() - 120)));
+        FrameLayout disc = new FrameLayout(a);
+        ImageView icon = new ImageView(a);
+        icon.setImageDrawable(Icons.get(a, "controller", Icons.Ink.NORMAL));   // the theme's own icon: its ink is the theme's text colour, its dots the accent
+        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        int d = PUi.dp(a, 112);
+        disc.addView(icon, new FrameLayout.LayoutParams(d, d, Gravity.CENTER));
+        c.addView(disc, new LinearLayout.LayoutParams(d, d));
+        TextView title = PUi.text(a, "No game ready to play yet", 22, R.color.bn_text, 800);
+        title.setGravity(Gravity.CENTER);
+        PUi.add(c, title, 20);
+        TextView line = PUi.small(a, "Add your games and build them native in Settings › Library. They show here once they are ready.");
+        line.setGravity(Gravity.CENTER);
+        line.setMaxWidth(PUi.dp(a, 420));
+        PUi.add(c, line, 6, PUi.wrap());
+        Button go = PUi.button(a, "Open Library", PUi.Kind.PRIMARY, Haptics.on(Haptics.Word.CLICK, v -> { if (BottomScreen.toSettings()) SettingsPage.goSoon(a, "Games"); }));
+        go.setOnKeyListener(shoulders);
+        PUi.add(c, go, 18, PUi.wrap());
+        PUi.add(box, c, 0, PUi.fill());
+        c.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {   // the middle of the screen, not of the page (its gutters differ left and right)
+            android.widget.ScrollView page = null;   // GANUPI: no game, nothing to scroll: the page is exactly as tall as the screen, upright or on its side
+            for (android.view.ViewParent p = v.getParent(); p != null && page == null; p = p.getParent()) if (p instanceof android.widget.ScrollView) page = (android.widget.ScrollView) p;
+            if (page != null && page.getChildCount() > 0 && page.getHeight() > 0) {
+                int over = page.getChildAt(0).getHeight() - (page.getHeight() - page.getPaddingTop() - page.getPaddingBottom());
+                int want = Math.max(PUi.dp(a, 260), v.getHeight() - over);
+                if (Math.abs(over) > 1 && want != v.getMinimumHeight()) { v.setMinimumHeight(want); v.post(v::requestLayout); }
+                if (page.getScrollY() != 0 && over <= 1) page.scrollTo(0, 0);
+            }
+            View root = v.getRootView();
+            int[] at = new int[2];
+            v.getLocationOnScreen(at);
+            float shift = root.getWidth() / 2f - (at[0] - v.getTranslationX() + v.getWidth() / 2f);
+            if (Math.abs(shift - v.getTranslationX()) > 1) v.setTranslationX(shift);
+            float lift = root.getHeight() / 2f - (at[1] - v.getTranslationY() + v.getHeight() / 2f);   // GANUPI: and in the middle from top to bottom (the page starts under the top bar)
+            if (Math.abs(lift - v.getTranslationY()) > 1) v.setTranslationY(lift);
+        });
+        return title;
+    }
+
+    /** A game as Settings › Library lists it */
+    static final class GameItem {
+        static final int READY = 0, BUILD = 1, NO_PROFILE = 2, BUILDING = 3;
+        final String id, name, state; final int kind; final Bitmap icon;
+        /** GANUPI: a game being built now: its percent over the whole build (-1: waiting in the queue, or not building), its step in words, and whether it stopped */
+        int percent = -1; String step = ""; boolean failed;
+        GameItem(String id, String name, String state, int kind, Bitmap icon) { this.id = id; this.name = name; this.state = state; this.kind = kind; this.icon = icon; }
+    }
+
+    /** Every game of the library (the scan's and upstream's list), by name; empty before Home has been made */
+    static List<GameItem> games(Activity a) {
+        Library l = current;
+        List<GameItem> out = new ArrayList<>();
+        if (l == null || l.a != a) return out;
+        for (Row r : l.rows()) {
+            int st = r.status();
+            String state; int kind;
+            Build b = build;
+            boolean now = b != null && r.id().equalsIgnoreCase(b.titleId);   // GANUPI: the build running now, with its step and percent (the list follows it live)
+            if (l.isBuilding(r)) { kind = GameItem.BUILDING; state = now ? (b.failed ? "Build stopped" : "Building") : l.queueItem(r.id()) != null ? "Waiting to build" : "Building…"; }
+            else if (st == READY) { kind = GameItem.READY; state = "Ready"; }
+            else if (st == BUILD) { kind = GameItem.BUILD; String h = homeState(r.id()); state = h != null ? h : "Build needed"; }
+            else { kind = GameItem.NO_PROFILE; state = a.getString(R.string.not_supported_yet); }
+            GameItem g = new GameItem(r.id(), r.name(), state, kind, icons.get(r.id()));
+            if (kind == GameItem.BUILDING && now) { g.percent = b.percent; g.step = stepWords(b).toString(); g.failed = b.failed; }
+            out.add(g);
+        }
+        out.sort((x, y) -> x.name.compareToIgnoreCase(y.name));
+        return out;
+    }
+
+    private static Row rowOf(Activity a, String id) {
+        Library l = current;
+        if (l == null || l.a != a) return null;
+        for (Row r : l.rows()) if (r.id().equalsIgnoreCase(id)) return r;
+        return null;
+    }
+
+    /** A game's main button in the list: Play (from Home) when it is ready, else its page, where Build native starts */
+    static void primary(Activity a, String id) {
+        Row r = rowOf(a, id);
+        if (r == null) return;
+        if (r.status() == READY && !current.isBuilding(r)) {
+            dev.nxnative.android.GamePagePort.showHome(a);
+            Library l = current;
+            if (l != null) l.box.post(() -> l.play(r));
+        } else { GamePage.fromSettings(); GameSheet.open(a, id); }
+    }
+
+    /** A game's ⋯ in the list: upstream's Manage (with Remove from list) for a game in its list, else the game's page */
+    static void more(Activity a, String id) {
+        Row r = rowOf(a, id);
+        if (r == null) return;
+        if (r.game != null) current.manage.accept(r.game);
+        else { GamePage.fromSettings(); GameSheet.open(a, id); }
+    }
+
     /** Settings › Library › Rescan, a folder change: the folders are read again */
     static void rescan(Activity a) {
         if (current == null || current.a != a) return;
@@ -574,9 +790,26 @@ public final class Library {
 
     // ---- The scan ----
 
+    /** GANUPI: Home's games held out of sight while the process's first scan reads the folders (at most HOLD_MS): they show once, with a fade, not twice with a jump */
+    private boolean heldForScan;
+    private static final long HOLD_MS = 1500;
+
+    private void showHeld() {
+        if (!heldForScan) return;
+        heldForScan = false;
+        if (box == null) return;
+        if (Motion.on()) box.animate().alpha(1f).setDuration(240).start(); else box.setAlpha(1f);
+    }
+
     private void scan() {
         if (scanning) return;
         scanning = true;
+        if (!everScanned && box != null && !SetupPage.needed(a)) {   // GANUPI: the app's start: Home waits for the folders before it shows its games
+            heldForScan = true;
+            box.animate().cancel();
+            box.setAlpha(0f);
+            box.postDelayed(this::showHeld, HOLD_MS);
+        }
         render();
         new Thread(() -> { try {
             List<LibraryScanner.Title> t = new LibraryScanner(a).scan();
@@ -600,6 +833,7 @@ public final class Library {
                 everScannedHere = true;
                 kits();
                 if (box != null && box.isAttachedToWindow()) refresh.run(); else render();   // upstream's list again too (Prepare and the add above put games into it)
+                if (heldForScan && box != null) box.postDelayed(this::showHeld, 120);   // GANUPI: once the new rows are laid out and the focus is back on its game
                 PackImportUi.scanned(a);   // a pack picked while Android made the process anew (GitHub issue #44) goes on now that the game is known
                 LibrarySettings.scanned();   // Settings › Library › Rescan says what it found
             });
@@ -623,7 +857,7 @@ public final class Library {
             for (LibraryScanner.Title x : t)   // the fonts and build id every ready game's env needs (GameEnv)
                 if (x.status == LibraryScanner.Status.READY && x.launch != null) { GameEnv.ensureDefaults(a, x.titleId); GameEnv.ensureBuildId(a, x.titleId, x.launch); }
         } catch (RuntimeException e) {   // a failed scan must not leave the library "scanning" for good
-            UI.post(() -> { scanning = false; if (current == this) { render(); PackImportUi.scanned(a); LibrarySettings.scanned(); } });   // a waiting pick: its checks say what is wrong
+            UI.post(() -> { scanning = false; if (current == this) { render(); showHeld(); PackImportUi.scanned(a); LibrarySettings.scanned(); } });   // a waiting pick: its checks say what is wrong
         } }, "peanuts-scan").start();
     }
 
@@ -1368,7 +1602,7 @@ public final class Library {
             Motion.clear();
             if (lazy != null) { lazy.stop(); lazy = null; }
             tiles.clear(); keyed.clear(); coverOf.clear(); gridPos.clear(); showNow = Collections.emptyList(); shown = null; lastCells = 0; hadNote = false;
-            paneBox = null; chosenCell = null; gridInto = null; shelf = null; shelfCovers = Collections.emptyList(); facts = null; stage = null; keyBar = null; firstCover = null;
+            paneBox = null; chosenCell = null; gridInto = null; shelf = null; shelfCovers = Collections.emptyList(); facts = null; stage = null; keyBar = null; consoleDock = null; firstCover = null;
             stageBox(false);   // and what Home floats over its page: the name bar, the letter rail, the header's and the dock's buttons
             HomeDock.nameBar(frame(), null, null, null);
             LetterRail.show(frame(), null, 0, 0, null);
@@ -1381,6 +1615,7 @@ public final class Library {
         List<Row> rows = rows();
         if (rows.isEmpty()) BottomScreen.idle(false);   // bottom screen: logo
 
+        if (BuildPipeline.queueNow() == null) BuildPipeline.queue(a);   // GANUPI: the queue read before Home's first drawing (a small file): a queued game is there at once, Home does not jump when it is read later
         Build b = build;
         if (b != null && b.failed && b.step.equals("prepare")) pc = null;   // a build that stopped in Prepare: one card, this build's (its Retry builds again), not upstream's failed card beside it
         boolean buildCard = b != null && !(b.step.equals("prepare") && pc != null && !b.failed);   // during Prepare upstream's own card is the card
@@ -1409,17 +1644,18 @@ public final class Library {
         Comparator<Row> order = LibrarySort.order(sort, Row::name, Row::used, this::added, this::playMs);
         List<Row> allRows = LibrarySort.all(bl, rd, bd, np, order, PeanutsPrefs.librarySortGrouped(a));   // sorts rd, bd and np too
         List<Row> show = new ArrayList<>();   // the cover grid: one grid, the filters are the sections (the Building filter shows the full cards instead)
+        filter = ALL;   // GANUPI: Home has no filters: it shows the games ready to play (default below); every game is in Settings › Library
         switch (filter) {
             case BUILDING: break;
             case READY: show.addAll(rd); break;
             case BUILD: show.addAll(bd); break;
             case NO_PROFILE: show.addAll(np); break;
-            default: show.addAll(allRows);
+            default: show.addAll(bl); show.addAll(rd);   // GANUPI: Home: the games being built (dimmed, their percent), then the ones ready to play
         }
         int hidden = hiddenGameCount();
         view = HomeViews.of(PeanutsPrefs.homeView(a));
         dual = BottomScreen.twoScreens(a);
-        split = HomeViews.split(view, dual, docked(), widthDp(), heightDp()) && filter != BUILDING;
+        split = HomeViews.split(view, dual, docked(), widthDp(), heightDp()) && filter != BUILDING;   // GANUPI: All games: the grid alone, across the screen
         int cols = HomeViews.shelf(view) ? Math.max(1, show.size()) : HomeViews.columns(view, split ? gridDp() : widthDp(), PeanutsPrefs.homeZoom(a, HomeViews.KEYS[view]));   // a pinch's change kept per view   // the bottom screen slides the way the D-pad went: a strip is one row
         gridPos.clear();
         for (int i = 0; i < show.size(); i++) gridPos.put(show.get(i).id(), i);
@@ -1450,9 +1686,9 @@ public final class Library {
         tiles.clear(); keyed.clear(); coverOf.clear(); paneBox = null; chosenCell = null; gridInto = null;
         if (lazy != null) { lazy.stop(); lazy = null; }
         lostKey = null; restoreKey = null;   // the removal above is not a focus lost to restore at the next rebuild
-        buildStatus = null; buildBody = null; buildPct = null; buildBar = null; buildGoOn = null; coverPill = null; coverMark = null; coverWords = null; factsBuild = null;
+        buildStatus = null; buildBody = null; buildPct = null; buildBar = null; buildGoOn = null; coverPill = null; coverBar = null; coverMark = null; coverWords = null; factsBuild = null;
         firstCover = null;
-        shelf = null; shelfCovers = Collections.emptyList(); facts = null; stage = null; keyBar = null;
+        shelf = null; shelfCovers = Collections.emptyList(); facts = null; stage = null; keyBar = null; consoleDock = null;
         stageBox(false);   // shelf() takes the window's height for Row and Carousel again
         HomeDock.nameBar(frame(), null, null, null);
         if (ondeviceCard != null && ondeviceCard.getParent() instanceof ViewGroup) ((ViewGroup) ondeviceCard.getParent()).removeView(ondeviceCard);
@@ -1462,31 +1698,12 @@ public final class Library {
         boolean any = !rows.isEmpty();
         tools(rows, any);
         LinearLayout chipRow = PUi.row(a);
-        if (chipsOn[ALL]) chip(chipRow, "All " + all, ALL);
-        if (building > 0) {
-            SpannableString s = new SpannableString("Building " + building);
-            if (filter != BUILDING) s.setSpan(new ForegroundColorSpan(PUi.col(a, R.color.bn_banana)), 9, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);   // the count in banana: something runs
-            chip(chipRow, s, BUILDING);
-        }
-        if (chipsOn[READY]) chip(chipRow, "Ready " + ready, READY);
-        if (chipsOn[BUILD]) chip(chipRow, "Build needed " + toBuild, BUILD);
-        if (chipsOn[NO_PROFILE]) chip(chipRow, a.getString(R.string.not_supported_yet) + " " + noProfile, NO_PROFILE);
-        if (hidden > 0) {
-            // Found in review: lets the player see and remove a confirmed-missing (or currently unreachable) game themselves, through upstream's
-            // own "Game file gone → Remove" dialog, instead of this code ever deleting the record on its own
-            Button hideB = PUi.button(a, PUi.joined(hidden + " hidden", showHidden ? "Hide" : "Show"),
-                    PUi.Kind.QUIET, v -> { Haptics.play(v, Haptics.Word.CLICK); showHidden = !showHidden; render(); });
-            hideB.setOnKeyListener(shoulders);
-            focusRing(hideB, Color.TRANSPARENT);
-            track(hideB, "hidden", null);
-            LinearLayout.LayoutParams hlp = PUi.wrap();
-            hlp.gravity = Gravity.CENTER_VERTICAL;
-            if (chipRow.getChildCount() > 0) hlp.leftMargin = PUi.dp(a, 8);
-            chipRow.addView(hideB, hlp);
-        }
+        // GANUPI: Home has no filter tabs: every game, with its state, is in Settings › Library
         if (chipRow.getChildCount() == 0) { HomeDock dk = HomeDock.of(frame()); if (dk != null) dk.pinTabs(null, null); }
         Row last = filter == ALL && find.isEmpty() ? lastPlayed(rows) : null;   // Continue: the game played last
-        View goOn = last != null && !docked() ? continuePill(last) : null;
+        continueId = last != null ? last.id() : null;   // GANUPI: Continue: the play mark before that game's name on Home (fillFacts)
+        last = null;
+        View goOn = null;
         if (goOn != null && chipRow.getChildCount() == 0) {   // no tabs: Continue alone, at the end of their line
             LinearLayout line = PUi.row(a);
             line.addView(PUi.spacer(a));
@@ -1513,7 +1730,7 @@ public final class Library {
                 PUi.add(box, accessNeeded ? underAccess(line, PUi.dp(a, 4)) : line, 0, clp);
             }
             HomeDock dk = HomeDock.of(frame());
-            if (dk != null && dk.getVisibility() == View.VISIBLE) dk.pinTabs(chips, pinnedTabs(all, building, ready, toBuild, noProfile, chipsOn));   // a phone upright: the tabs stay at the top
+            if (dk != null && dk.getVisibility() == View.VISIBLE) dk.pinTabs(null, null);   // GANUPI: Home has no tabs to pin   // a phone upright: the tabs stay at the top
             View on = keyed.get("chip:" + filter);
             if (on != null) chips.post(() -> { if (on.getRight() > chips.getWidth() + chips.getScrollX() || on.getLeft() < chips.getScrollX()) chips.smoothScrollTo(Math.max(0, on.getLeft() - PUi.dp(a, 16)), 0); });   // large type: the chosen tab stays in sight
         }
@@ -1526,6 +1743,9 @@ public final class Library {
             note = PUi.add(box, PUi.small(a, (dirs.size() == 1 ? "No games found in " + dirs.get(0) + ". Put NSP, NSZ, XCI, XCZ, .nup files or dump folders there"
                     : "No games found in your " + dirs.size() + " game folders. Put NSP, NSZ, XCI, XCZ, .nup files or dump folders in one of them") + ", then Rescan (Settings › Library)."), 8);
         }
+        if (note == null && !scanning && rd.isEmpty() && bl.isEmpty() && !rows.isEmpty() && find.isEmpty())   // GANUPI: Home with no game ready yet (nor building)
+            note = emptyHome();   // GANUPI: in the middle of the screen, with the logo and Open Library
+        SettingsGames.refresh();   // GANUPI: Settings › Library's list follows the scan and the builds
         if (note != null && !hadNote) Motion.fadeIn(note);
         hadNote = note != null;
         if (last != null && docked() && !HomeViews.shelf(view) && filter != BUILDING) PUi.add(box, continueCard(last), 6);   // a phone upright: a card over the games
@@ -2011,33 +2231,83 @@ public final class Library {
     }
 
     private void sortDialog() {
+        // GANUPI: the orders as one card of rows (a name over what it does, a check at the picked one), then the grouping as a row with its switch
         String cur = PeanutsPrefs.librarySort(a);
         Sheet.Body wrap = new Sheet.Body(a);
-        android.widget.RadioGroup g = new android.widget.RadioGroup(a);
+        LinearLayout list = new LinearLayout(a);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setBackground(ThemeParts.surface(a, ThemeParts.Part.CARD, PUi.col(a, R.color.bn_tint), PUi.dp(a, 16), 0, 0));
+        list.setClipToOutline(true);
+        HomeBar.lines(list, 0);
+        list.setShowDividers(LinearLayout.SHOW_DIVIDER_MIDDLE);
+        list.setDividerPadding(PUi.dp(a, 16));
+        ImageView[] checks = new ImageView[LibrarySort.MODES.length];
         for (int i = 0; i < LibrarySort.MODES.length; i++) {
-            android.widget.RadioButton rb = new android.widget.RadioButton(a);
-            rb.setId(View.generateViewId());
-            rb.setText(LibrarySort.HINTS[i] == null ? LibrarySort.LABELS[i] : PUi.joined(LibrarySort.LABELS[i], LibrarySort.HINTS[i]));
-            rb.setMinHeight(PUi.dp(a, 48));
-            rb.setTag(LibrarySort.MODES[i]);
-            g.addView(rb);
-            if (i == LibrarySort.index(cur)) rb.setChecked(true);
+            String hint = LibrarySort.HINTS[i] == null ? "Alphabetical" : LibrarySort.HINTS[i];
+            String mode = LibrarySort.MODES[i];
+            int at = i;
+            LinearLayout row = sortRow(LibrarySort.LABELS[i], hint);
+            ImageView check = new ImageView(a);
+            check.setImageDrawable(Icons.get(a, "check", Icons.Ink.NORMAL));
+            check.setVisibility(i == LibrarySort.index(cur) ? View.VISIBLE : View.INVISIBLE);
+            row.addView(check, new LinearLayout.LayoutParams(PUi.dp(a, 24), PUi.dp(a, 24)));
+            checks[i] = check;
+            row.setContentDescription(LibrarySort.LABELS[i] + ", " + hint);
+            row.setOnClickListener(v -> {
+                Haptics.play(v, Haptics.Word.CLICK);
+                for (int k = 0; k < checks.length; k++) checks[k].setVisibility(k == at ? View.VISIBLE : View.INVISIBLE);
+                PeanutsPrefs.librarySort(a, mode);
+                animateNext = true; render();
+            });
+            list.addView(row, PUi.fill());
         }
-        wrap.group(g);
+        wrap.group(list);
+
+        LinearLayout grouped = sortRow("Group by status", "Ready, Build needed and Not supported yet apart");
+        grouped.setBackground(ThemeParts.pressable(a, ThemeParts.Part.CARD, PUi.col(a, R.color.bn_tint), PUi.dp(a, 16), 0, 0));
         android.widget.Switch apart = new android.widget.Switch(a);
-        apart.setText("Keep Ready, Build needed and Not supported yet apart");
         apart.setChecked(PeanutsPrefs.librarySortGrouped(a));
-        apart.setMinHeight(PUi.dp(a, 48));
-        wrap.group(apart);
-        g.setOnCheckedChangeListener((x, id) -> {
-            View v = g.findViewById(id);
-            if (v == null) return;
+        apart.setFocusable(false);
+        apart.setClickable(false);   // the row is the switch: a tap or A anywhere on it
+        grouped.addView(apart, PUi.wrap());
+        grouped.setOnClickListener(v -> {
             Haptics.play(v, Haptics.Word.CLICK);
-            PeanutsPrefs.librarySort(a, (String) v.getTag());
+            boolean on = !apart.isChecked();
+            apart.setChecked(on);
+            PeanutsPrefs.librarySortGrouped(a, on);
             animateNext = true; render();
         });
-        apart.setOnCheckedChangeListener((x, on) -> { Haptics.play(x, Haptics.Word.CLICK); PeanutsPrefs.librarySortGrouped(a, on); animateNext = true; render(); });
+        LinearLayout box = new LinearLayout(a);
+        box.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams gl = PUi.fill();
+        gl.topMargin = PUi.dp(a, 12);
+        box.addView(grouped, gl);
+        wrap.group(box);
         PUi.sheet(a, "Sort", wrap).setPositiveButton("Done", null).show();
+    }
+
+    /** GANUPI: a row of the Sort sheet: its name over a quieter line of what it does, room at its right for a check or a switch */
+    private LinearLayout sortRow(String name, String hint) {
+        LinearLayout row = PUi.row(a);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(PUi.dp(a, 16), PUi.dp(a, 12), PUi.dp(a, 16), PUi.dp(a, 12));
+        row.setMinimumHeight(PUi.dp(a, 60));
+        row.setBackground(ThemeParts.pressable(a, ThemeParts.Part.ROW, Color.TRANSPARENT, 0, 0, 0));
+        row.setFocusable(true);
+        row.setClickable(true);
+        LinearLayout words = new LinearLayout(a);
+        words.setOrientation(LinearLayout.VERTICAL);
+        TextView t = PUi.text(a, name, 16, R.color.bn_text, 700);
+        t.setSingleLine(true);
+        words.addView(t, PUi.wrap());
+        TextView h = PUi.text(a, hint, 13, R.color.bn_text_2, 500);
+        LinearLayout.LayoutParams hl = PUi.wrap();
+        hl.topMargin = PUi.dp(a, 2);
+        words.addView(h, hl);
+        LinearLayout.LayoutParams wl = PUi.weight();
+        wl.rightMargin = PUi.dp(a, 12);
+        row.addView(words, wl);
+        return row;
     }
 
     private void findDialog() {
@@ -2301,6 +2571,12 @@ public final class Library {
         tiles.put(r.id(), tile);
         cover.addView(tile);
         k.tile = tile;
+        if (k.building) {   // GANUPI: a game being built: its cover darker until it is ready, its percent on the pill, a loading bar under its name
+            float rr = ThemeParts.radius(a, ThemeParts.Part.COVER, PUi.dp(a, 16));
+            View shade = new View(a);
+            shade.setBackground(PUi.round(0x8C000000, rr, 0, 0));
+            cover.addView(shade, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));   // the whole cover, whatever size the strip fits it to
+        }
         if (!k.building && st == NO_PROFILE) {   // no profile: the cover greyed under the NO SUPPORT tape (peanuts only on a small one)
             CoverMarks.greyed(tile);
             cover.addView(new CoverMarks.Tape(a, PUi.dp(a, 16)), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, PUi.dp(a, coverDp)));
@@ -2326,7 +2602,7 @@ public final class Library {
 
         Runnable manageOrSheet = r.game != null ? () -> toPage(r, null) : () -> sheet(r.title);
         k.plays = !k.building && st == READY && r.game != null;
-        if (k.building) { k.tap = () -> BuildsPage.open(a, r.id()); k.hold = manageOrSheet; }   // Builds shows it (its steps, its place, why it stopped); hold: its page's Build area says it too
+        if (k.building) { k.tap = () -> BuildsPage.open(a, r.id()); k.hold = manageOrSheet; }   // Builds shows it (its steps, its place, why it stopped); hold: its page's Build area says it too   // Builds shows it (its steps, its place, why it stopped); hold: its page's Build area says it too
         else if (st == READY) { UpdateFound.Found f = k.found; k.tap = k.askFound ? () -> askFound(r, f) : k.kitFix ? () -> askKitFix(r) : k.plays ? () -> play(r) : () -> sheet(r.title); k.hold = manageOrSheet; }
         else if (st == BUILD) { k.tap = r.title != null ? () -> sheet(r.title) : () -> toPage(r, null); k.hold = k.tap; }
         else { k.tap = manageOrSheet; k.hold = manageOrSheet; }   // listed: Banana's Manage (the sentence, Remove from list); scanned: the sheet (Profile.missing's sentence)
@@ -2347,12 +2623,13 @@ public final class Library {
         if (k.queued) m = CoverMarks.queued(a, markDp, BuildPipeline.queueNow() == null ? 0 : BuildPipeline.queueNow().place(k.qi));
         else if (k.stopped || k.queueStopped) m = round(markDp, R.color.bn_danger_tint, R.color.bn_danger, "stop", R.color.bn_danger);
         else if (k.building) {
-            CoverMarks.BuildPill pill = new CoverMarks.BuildPill(a, markDp, k.ownBuild ? Math.max(0, b.percent) : -1, k.letter);
+            CoverMarks.BuildPill pill = new CoverMarks.BuildPill(a, markDp, -1, k.letter);   // GANUPI: the hammer alone: Building and its percent are under the name
             if (k.ownBuild) { coverPill = pill; if (pillGrown != b.id) { pillGrown = b.id; pill.grow(); } }   // it grows from the round mark once, when the build starts
             m = pill;
         } else if (st == READY && k.found != null) m = k.askFound ? round(markDp, R.color.bn_banana, edge, "update", R.color.bn_on_banana) : round(markDp, R.color.bn_tint, 0, "update", R.color.bn_accent);
         else if (st == READY && k.kitFix) m = round(markDp, R.color.bn_banana, edge, "update", R.color.bn_on_banana);   // a newer build kit: a tap asks, as an update's (askKitFix)
         else if (st == READY) {
+            if (k.r.game != null) { popReady = null; return null; }   // GANUPI: Home lists only games that play: no check on their covers
             m = round(markDp, R.color.bn_leaf, 0, "check", R.color.bn_on_leaf);
             if (popReady != null && popReady.equalsIgnoreCase(k.r.id())) {   // its build ended a moment ago, in front of the user: the check is new
                 if (android.os.SystemClock.uptimeMillis() - popReadyAt < 60_000L) {
@@ -2494,7 +2771,7 @@ public final class Library {
         int nameColor = !k.building && r.status() == NO_PROFILE ? R.color.bn_text_2 : R.color.bn_text;
         TextView n = null;
         if (named) {
-            n = PUi.text(a, k.name, 14, nameColor, 600);
+            n = PUi.text(a, k.name, Math.max(14, Math.min(20, Math.round(cellDp * 0.075f))), nameColor, 600);   // GANUPI: the name grows with its cover
             n.setMaxLines(2);
             n.setEllipsize(TextUtils.TruncateAt.END);
             n.setBreakStrategy(Layout.BREAK_STRATEGY_SIMPLE);
@@ -2673,7 +2950,9 @@ public final class Library {
         });
         made[0] = sh;
         shelf = sh;
-        sh.set(views, at, PUi.dp(a, big), PUi.dp(a, small), PUi.dp(a, carousel ? 16 : 14));
+        String fitKey = view + "|" + widthDp() + "x" + heightDp() + "|" + dual + "|" + beside;   // GANUPI: the size fit() found the last time, for the same screen
+        boolean known = fitKey.equals(fittedKey) && fittedBig > 0;
+        sh.set(views, at, known ? fittedBig : PUi.dp(a, big), known ? fittedSmall : PUi.dp(a, small), PUi.dp(a, carousel ? 16 : 14));   // drawn anew at that size: no first frame at the guess
         chosenId = ids.get(at);
         sh.setFocusedByDefault(true);   // a controller's first focus on Home: the strip (homeHeader)
         if (firstCover == null) firstCover = sh;
@@ -2689,6 +2968,7 @@ public final class Library {
         facts = new LinearLayout(a);
         facts.setOrientation(LinearLayout.VERTICAL);
         stageBox(true);
+        if (view == HomeViews.CONSOLE) box.addView(ConsoleHome.statusLine(a), 0, PUi.fill());   // Console: the time, the date and the battery over everything
         stage = new LinearLayout(a);   // the strip and its facts in the middle of the room the tabs and the key bar leave
         stage.setOrientation(LinearLayout.VERTICAL);
         stage.setGravity(Gravity.CENTER_VERTICAL);
@@ -2710,16 +2990,19 @@ public final class Library {
             PUi.add(stage, sh, 0);
             PUi.add(stage, facts, 12);
             factsKeys = facts;
+            facts.setMinimumHeight(factsRoom(upright));   // GANUPI: as tall for every game: the strip stays put when the lines under a name change
         }
-        if (!docked() && Pads.connected(a)) {   // a wide screen with a controller: what the keys do, at the bottom, as a console's home says it
+        if (!docked()) {   // GANUPI: every wide screen (not only with a controller): what the keys do, at the bottom, as a console's home says it; a finger taps them
             keyBar = new LinearLayout(a);
             keyBar.setOrientation(LinearLayout.HORIZONTAL);
             keyBar.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
             keyBar.setMinimumHeight(PUi.dp(a, 40));
-            keyBar.setBackground(keyBarLine());
-            LinearLayout.LayoutParams klp = PUi.fill();
-            klp.topMargin = PUi.dp(a, 8);
-            box.addView(keyBar, klp);
+            // GANUPI: no hairline over the footer: the keys alone, as a console's home
+            View holder = new View(a);   // GANUPI: the bar's place in the column; the bar itself stands on the frame across the screen (floatBar)
+            LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, PUi.dp(a, 40));
+            hl.topMargin = PUi.dp(a, 8);
+            box.addView(holder, hl);
+            floatBar(keyBar, holder);
         }
         unclip(sh);
         fillFacts(ks.get(at));
@@ -2733,6 +3016,10 @@ public final class Library {
      */
     /** The least large cover on a stage, in dp: the Thor's 411 dp top screen with the facts and Play under a Carousel's cover still holds it */
     private static final int LEAST = 80;
+
+    /** GANUPI: the strip's covers as fit() last sized them (px), and for which view and screen: Home drawn again starts at that size, not at the guess */
+    private static String fittedKey;
+    private static int fittedBig, fittedSmall;
 
     private void fit(HomeShelf sh, int forView, boolean beside, int widest) {
         LinearLayout st = stage;
@@ -2752,6 +3039,7 @@ public final class Library {
                     pg.getLocationInWindow(p);
                     st.getLocationInWindow(s);
                     int keys = keyBar != null && keyBar.getParent() != null ? keyBar.getHeight() + PUi.dp(a, 8) : 0;
+                    if (consoleDock != null && consoleDock.getParent() != null) keys += consoleDock.getHeight() + PUi.dp(a, 6);   // Console: its dock stands under the stage too
                     int avail = pg.getHeight() - pg.getPaddingBottom() - keys - (s[1] - p[1]);
                     if (avail > 0) stH = Math.min(stH, avail);
                 }
@@ -2761,8 +3049,11 @@ public final class Library {
                     pg.setOnScrollChangeListener(null);                    // scrolls again and nothing is out of reach
                     stageLocked = false;
                 }
-                if (Math.abs(big - sh.getHeight()) <= PUi.dp(a, 4)) return;
                 int small = smallFor(big, beside);
+                if (Math.abs(big - sh.getHeight()) > PUi.dp(a, 4)) { fittedBig = big; fittedSmall = small; }
+                else { fittedBig = sh.getHeight(); fittedSmall = sh.smallPx(); }
+                fittedKey = forView + "|" + widthDp() + "x" + heightDp() + "|" + dual + "|" + beside;
+                if (Math.abs(big - sh.getHeight()) <= PUi.dp(a, 4)) return;
                 sh.resize(big, small);
                 if (beside && facts.getLayoutParams() instanceof FrameLayout.LayoutParams) {
                     FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) facts.getLayoutParams();
@@ -2796,20 +3087,158 @@ public final class Library {
         box.setLayoutParams(lp);
     }
 
-    /** The key bar's hairline at its top, across the page as a console's footer */
-    private Drawable keyBarLine() {
-        int c = (PUi.col(a, R.color.bn_text_2) & 0x00FFFFFF) | 0x40000000;
-        GradientDrawable line = new GradientDrawable();
-        line.setColor(c);
-        android.graphics.drawable.LayerDrawable d = new android.graphics.drawable.LayerDrawable(new Drawable[] {line});
-        d.setLayerGravity(0, Gravity.TOP | Gravity.FILL_HORIZONTAL);
-        d.setLayerHeight(0, Math.max(1, PUi.dp(a, 1)));
-        return d;
+    private static final String KEYS_TAG = "ganupi.homekeys";
+    /** GANUPI: the console footer's height over the screen's bottom edge, Home's and a game page's (GamePage.keyBar): the line at the same place on both */
+    static final int KEYS_DP = 64;
+
+    /**
+     * GANUPI: the key bar spans the screen as the bar at the top right sits, its ends 16 dp in from the window's edges (clear of the bars and a cutout),
+     * not the page's column: it stands on the page's frame (a view outside its parent's bounds gets no touch), level with a holder of its height that
+     * keeps its place at the bottom of the column; it leaves the frame with the holder
+     */
+    private static void floatBar(View bar, View holder) {
+        holder.post(() -> {
+            FrameLayout frame = null;
+            for (android.view.ViewParent p = holder.getParent(); p != null; p = p.getParent())
+                if (p instanceof android.widget.ScrollView && p.getParent() instanceof FrameLayout) { frame = (FrameLayout) p.getParent(); break; }
+            if (frame == null || !holder.isAttachedToWindow()) return;
+            View old = frame.findViewWithTag(KEYS_TAG);
+            if (old != null && old != bar) frame.removeView(old);
+            if (bar.getParent() instanceof ViewGroup && bar.getParent() != frame) ((ViewGroup) bar.getParent()).removeView(bar);
+            bar.setTag(KEYS_TAG);
+            FrameLayout f = frame;
+            // down to the frame's bottom: the keys in the middle between the hairline and the screen's edge (over the navigation bar's room, padded out)
+            if (bar.getParent() == null) f.addView(bar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
+            Runnable place = () -> {
+                android.view.WindowInsets in = bar.getRootWindowInsets();
+                android.graphics.Insets i = in == null ? android.graphics.Insets.NONE : in.getInsets(android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout());
+                int edge = PUi.dp(bar.getContext(), 16);
+                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) bar.getLayoutParams();
+                int tall = PUi.dp(bar.getContext(), KEYS_DP) + i.bottom;
+                if (bar.getPaddingBottom() != i.bottom || bar.getMinimumHeight() != tall) { bar.setPadding(0, 0, 0, i.bottom); bar.setMinimumHeight(tall); }
+                if (lp.leftMargin != i.left + edge || lp.rightMargin != i.right + edge) {   // GANUPI: as GamePage's footer: KEYS_DP tall over the bottom edge
+                    lp.leftMargin = i.left + edge; lp.rightMargin = i.right + edge;
+                    bar.post(() -> bar.setLayoutParams(lp));
+                }
+            };
+            place.run();
+            holder.addOnLayoutChangeListener((v, l, t, r, b2, ol, ot, or, ob) -> place.run());
+            holder.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override public void onViewAttachedToWindow(View v) {}
+                @Override public void onViewDetachedFromWindow(View v) { if (bar.getParent() == f) f.removeView(bar); }
+            });
+        });
     }
+
+
+    /**
+     * GANUPI: the footer's bottom left corner: the controller in use (its name, "+1" with another) or "No controller", the theme's controller icon before it;
+     * it follows a pad coming or going (Pads.watch) while the footer shows
+     */
+    /** GANUPI: a hairline between the footer's facts, as the clock's between the time and the date */
+    /** GANUPI: the footer's left (Home's and a game page's): the battery, a hairline as the clock's between the time and the date, the gamepad in use */
+    static void footFacts(Activity a, LinearLayout box) {
+        View b = batteryHint(a);
+        b.setPadding(PUi.dp(a, 4), b.getPaddingTop(), b.getPaddingRight(), b.getPaddingBottom());   // the first at the footer's edge
+        box.addView(b, PUi.wrap());
+        footRule(a, box);
+        View p = padHint(a);
+        p.setPadding(PUi.dp(a, 10), p.getPaddingTop(), p.getPaddingRight(), p.getPaddingBottom());
+        box.addView(p, PUi.wrap());
+    }
+
+    static void footRule(Activity a, LinearLayout box) {
+        View rule = new View(a);
+        rule.setBackgroundColor((PUi.col(a, R.color.bn_text_2) & 0x00FFFFFF) | 0x66000000);
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(Math.max(1, PUi.dp(a, 1)), PUi.dp(a, 20));
+        rl.leftMargin = PUi.dp(a, 6);
+        rl.rightMargin = PUi.dp(a, 6);
+        box.addView(rule, rl);
+    }
+
+    /** GANUPI: one fact in the footer's left: its icon and its words, quiet */
+    static LinearLayout footFact(Activity a, Drawable icon, String words) {
+        LinearLayout h = PUi.row(a);
+        h.setGravity(Gravity.CENTER_VERTICAL);
+        h.setPadding(PUi.dp(a, 10), PUi.dp(a, 6), PUi.dp(a, 10), PUi.dp(a, 6));
+        ImageView g = new ImageView(a);
+        g.setImageDrawable(icon);
+        h.addView(g, new LinearLayout.LayoutParams(PUi.dp(a, 22), PUi.dp(a, 22)));
+        TextView t = PUi.text(a, words, 15, R.color.bn_text, 600);   // as bright as the keys' words at the right
+        t.setSingleLine(true);
+        LinearLayout.LayoutParams tl = PUi.wrap();
+        tl.leftMargin = PUi.dp(a, 8);
+        h.addView(t, tl);
+        h.setContentDescription(words);
+        return h;
+    }
+
+    /** GANUPI: the device's battery in the footer (its level, "charging" while plugged in), kept current while the footer shows */
+    static View batteryHint(Activity a) {
+        LinearLayout h = footFact(a, Icons.get(a, "battery", Icons.Ink.NORMAL), "");
+        TextView t = (TextView) h.getChildAt(1);
+        android.content.BroadcastReceiver r = new android.content.BroadcastReceiver() {
+            @Override public void onReceive(Context c, android.content.Intent i) {
+                if (i == null) return;
+                int level = i.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1), scale = i.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100);
+                int st = i.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1);
+                boolean charging = st == android.os.BatteryManager.BATTERY_STATUS_CHARGING || st == android.os.BatteryManager.BATTERY_STATUS_FULL;
+                if (level < 0 || scale <= 0) return;
+                String w = Math.round(level * 100f / scale) + " %" + (charging ? "  Charging" : "");
+                t.setText(w);
+                h.setContentDescription("Battery " + w);
+            }
+        };
+        android.content.IntentFilter f = new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED);
+        r.onReceive(a, a.registerReceiver(null, f));   // the sticky state now, before the first change
+        h.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            boolean on;
+            @Override public void onViewAttachedToWindow(View v) { if (!on) { a.registerReceiver(r, f); on = true; } }
+            @Override public void onViewDetachedFromWindow(View v) { if (on) { try { a.unregisterReceiver(r); } catch (RuntimeException ignored) {} on = false; } }
+        });
+        return h;
+    }
+
+    static View padHint(Activity a) {
+        LinearLayout h = PUi.row(a);
+        h.setGravity(Gravity.CENTER_VERTICAL);
+        h.setPadding(PUi.dp(a, 4), PUi.dp(a, 6), PUi.dp(a, 10), PUi.dp(a, 6));
+        ImageView g = new ImageView(a);
+        g.setImageDrawable(Icons.get(a, "controller", Icons.Ink.NORMAL));
+        h.addView(g, new LinearLayout.LayoutParams(PUi.dp(a, 26), PUi.dp(a, 26)));
+        TextView t = PUi.text(a, "", 15, R.color.bn_text, 600);
+        t.setSingleLine(true);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        t.setMaxWidth(PUi.dp(a, 320));
+        LinearLayout.LayoutParams tl = PUi.wrap();
+        tl.leftMargin = PUi.dp(a, 10);
+        h.addView(t, tl);
+        Runnable say = () -> {
+            String[] names = Pads.names(a);
+            boolean none = names.length == 0;
+            t.setText(none ? "No gamepad connected" : names.length == 1 ? names[0] : names[0] + "  +" + (names.length - 1));
+            t.setTextColor(PUi.col(a, R.color.bn_text));   // GANUPI: bright either way, as the footer's other words
+            g.setAlpha(1f);
+            h.setContentDescription(none ? "No gamepad connected" : "Gamepad connected: " + String.join(", ", names));
+        };
+        say.run();
+        Runnable change = () -> { if (h.isAttachedToWindow()) say.run(); };
+        h.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View v) { Pads.watch(a.getApplicationContext(), change); say.run(); }
+            @Override public void onViewDetachedFromWindow(View v) { Pads.unwatch(change); }
+        });
+        return h;
+    }
+
 
     /** The key bar: a key's glyph and its word, the way a console's footer names them; a finger can tap it too */
     private void keyHint(String key, String word, Runnable r, boolean heavy) {
         if (keyBar == null || word == null || r == null) return;
+        keyBar.addView(hintView(key, word, r, heavy), PUi.wrap());
+    }
+
+    /** One key's glyph and its word; a finger can tap it too */
+    private View hintView(String key, String word, Runnable r, boolean heavy) {
         LinearLayout h = PUi.row(a);
         h.setGravity(Gravity.CENTER_VERTICAL);
         h.setPadding(PUi.dp(a, 10), PUi.dp(a, 6), PUi.dp(a, 10), PUi.dp(a, 6));
@@ -2824,7 +3253,7 @@ public final class Library {
         h.setOnClickListener(v -> { Haptics.play(v, heavy ? Haptics.Word.HEAVY : Haptics.Word.CLICK); r.run(); });
         h.setFocusable(false);   // the strip has the controller: these are its keys
         h.setContentDescription(word);
-        keyBar.addView(h, PUi.wrap());
+        return h;
     }
 
     /** The strip's covers show to the window's edges: its parents up to the page's scroll view do not cut them at the gutter */
@@ -2839,8 +3268,31 @@ public final class Library {
      * The chosen game's facts at its large cover: its name, its state with when it was last played; on one screen also its play time as one quiet line ("3 h
      * 43 min played, 7 min last time") and its buttons: Play and Game page under it on a phone upright, A and Y with their words on a wide screen
      */
+    /**
+     * GANUPI: the most the facts under a Carousel's large cover take: the name (one line on a wide screen, two upright; the Continue mark beside it), the
+     * state or the play time, and a build's loading bar under it. Every game's facts get this room, so the stage, centred, does not move as the choice does
+     */
+    private int factsRoom(boolean upright) {
+        int un = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
+        TextView name = PUi.text(a, "Ag", upright ? 24 : dual ? 18 : 21, R.color.bn_text, 800);
+        name.setMaxLines(upright ? 2 : 1);
+        if (upright) name.setText("Ag\nAg");
+        name.measure(un, un);
+        TextView line = PUi.text(a, "Ag", 15, R.color.bn_text, 600);
+        line.measure(un, un);
+        int nameH = Math.max(name.getMeasuredHeight(), upright ? 0 : PUi.dp(a, 26));
+        return nameH + PUi.dp(a, 4) + line.getMeasuredHeight() + PUi.dp(a, 8) + PUi.dp(a, 6);
+    }
+
+    /** GANUPI: words over the game's art (Home's name and its Building line): white, with a soft black shadow under them */
+    private void overArt(TextView t) {
+        t.setTextColor(Color.WHITE);
+        t.setShadowLayer(PUi.dp(a, 4), 0, PUi.dp(a, 1), 0xD9000000);
+    }
+
     private void fillFacts(Cover k) {
         if (facts == null || k == null) return;
+        backdrop(k.r.id());   // GANUPI: the selected game's cover behind Home
         facts.removeAllViews();
         if (factsKeys != null && factsKeys != facts) factsKeys.removeAllViews();
         factsBuild = null;
@@ -2851,47 +3303,104 @@ public final class Library {
         Runnable primary = k.tap, second = k.secondAction();
         if (keyBar != null) {   // the console's footer: what A and Y do for this game
             keyBar.removeAllViews();
-            keyHint("A", p, primary, k.plays);
-            keyHint("Y", q, second, false);
+            // GANUPI: the keys at the footer's right
+            LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            LinearLayout sortBox = PUi.row(a);
+            sortBox.setGravity(Gravity.CENTER_VERTICAL);
+            keyBar.addView(sortBox, sl);
+            footFacts(a, sortBox);   // GANUPI: at the footer's left the battery, then the gamepad in use (or that none is connected)
+            // GANUPI: at its right what the keys do for this game: A and Y
+            keyHint("A", k.primaryLabel(), k.tap, true);
+            keyHint("Y", k.secondLabel(), k.secondAction(), false);
         }
         TextView n = PUi.text(a, k.name, upright ? 24 : dual ? 18 : 21, R.color.bn_text, 800);
         n.setMaxLines(upright ? 2 : 1);   // a wide screen's stage keeps its height whatever the name
+        overArt(n);   // GANUPI: white with a black shadow, over the game's art behind Home
         n.setEllipsize(TextUtils.TruncateAt.END);
         n.setGravity(along);
         n.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);   // the strip says it
-        facts.addView(n, PUi.wrap());
+        boolean cont = k.r.status() == READY && !k.building && continueId != null && continueId.equalsIgnoreCase(k.r.id());
+        if (cont) {   // GANUPI: the game played last (Continue): the play mark alone, before its name; a tap plays it
+            LinearLayout title = PUi.row(a);
+            title.setGravity(Gravity.CENTER_VERTICAL | along);
+            int ts = PUi.dp(a, upright ? 30 : 26);
+            ImageView pm = new ImageView(a);
+            pm.setImageDrawable(BottomScreen.keyGlyph(a, "play", upright ? 30 : 26));
+            pm.setContentDescription("Continue");
+            pm.setOnClickListener(v -> { Haptics.play(v, Haptics.Word.HEAVY); primary.run(); });
+            LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(ts, ts);
+            pl.rightMargin = PUi.dp(a, 10);
+            title.addView(pm, pl);
+            LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            n.setLayoutParams(nl);
+            title.addView(n);
+            facts.addView(title, PUi.wrap());
+        } else facts.addView(n, PUi.wrap());
 
         LinearLayout line = PUi.row(a);
         line.setGravity(Gravity.CENTER_VERTICAL | along);
         int st = k.r.status();
-        if (!k.building && st == READY && k.found == null) {
-            ImageView ok = round(20, R.color.bn_leaf, 0, "check", R.color.bn_on_leaf);
-            LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(PUi.dp(a, 20), PUi.dp(a, 20));
-            olp.rightMargin = PUi.dp(a, 8);
-            ok.setElevation(0);
-            line.addView(ok, olp);
+        // GANUPI: Home lists only games that play, so it does not say Ready (nor its check): only what else there is to say (an update, a fix)
+        String said = String.valueOf(k.state);
+        if (!k.building && st == READY) said = said.equals("Ready") ? "" : said.startsWith("Ready, ") ? said.substring(7) : said;
+        Build bb = build;
+        ProgressBar underBar = null;
+        if (k.ownBuild && !k.stopped && bb != null) {   // GANUPI: a game being built: Building and its percent under its name, a loading bar under them
+            ProgressBar bar = new ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal);
+            bar.setMax(100);
+            bar.setProgress(Math.max(0, bb.percent));
+            bar.setProgressTintList(ColorStateList.valueOf(Color.WHITE));   // GANUPI: white with a black shadow, as the words over it
+            bar.setProgressBackgroundTintList(ColorStateList.valueOf(0x40FFFFFF));
+            bar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            float br = PUi.dp(a, 3);
+            bar.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                @Override public void getOutline(View v, android.graphics.Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), br); }
+            });
+            bar.setClipToOutline(true);
+            bar.setElevation(PUi.dp(a, 3));
+            bar.setOutlineSpotShadowColor(Color.BLACK);
+            bar.setOutlineAmbientShadowColor(Color.BLACK);
+            underBar = bar;
+            coverBar = bar;
         }
-        TextView sw = PUi.text(a, k.state, 15, k.stateColor, 600);
-        sw.setSingleLine(true);
-        sw.setEllipsize(TextUtils.TruncateAt.END);
-        line.addView(sw, PUi.wrap());
-        if (k.ownBuild) factsBuild = sw;
+        if (!said.isEmpty()) {
+            TextView sw = PUi.text(a, said, 15, k.stateColor, 600);
+            sw.setSingleLine(true);
+            sw.setEllipsize(TextUtils.TruncateAt.END);
+            line.addView(sw, PUi.wrap());
+            if (k.ownBuild) { factsBuild = sw; if (!k.stopped) overArt(sw); }
+        }
         dev.peanuts.launch.PlayLedger.Entry e = playTimes.get(k.r.id().toUpperCase(Locale.ROOT));
-        if (!k.building && st == READY && k.r.game != null) {
+        boolean homeTimes = false;   // GANUPI: Home says only Play and Game page; when and how long it was played is on the game page
+        if (homeTimes && !k.building && st == READY && k.r.game != null) {
             long last = e != null && e.last > 0 ? e.last : k.r.used();
             TextView when = PUi.text(a, HomeViews.played(last, System.currentTimeMillis()), 15, R.color.bn_text_2, 400);
             when.setSingleLine(true);
             LinearLayout.LayoutParams wl = PUi.wrap();
-            wl.leftMargin = PUi.dp(a, 12);
+            wl.leftMargin = line.getChildCount() > 0 ? PUi.dp(a, 12) : 0;
             line.addView(when, wl);
         }
         line.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         LinearLayout.LayoutParams lineLp = PUi.wrap();
         lineLp.topMargin = PUi.dp(a, 4);
         facts.addView(line, lineLp);
+        if (underBar != null) {
+            LinearLayout.LayoutParams ul = new LinearLayout.LayoutParams(PUi.dp(a, 220), PUi.dp(a, 6));
+            ul.topMargin = PUi.dp(a, 8);
+            ul.gravity = along;
+            facts.addView(underBar, ul);
+        }
         if (dual) return;   // the bottom screen's card has the rest
 
-        if (e != null && e.ms > 0) {   // the play time, the numbers bold: its own line upright, on the state's line on a wide screen (room is in height there)
+        if (!homeTimes && e != null && e.ms > 0 && !k.building && st == READY) {   // GANUPI: only how long it was played, under its name
+            TextView pt = PUi.text(a, dev.peanuts.launch.PlayLedger.text(e.ms) + " played", 15, R.color.bn_text_2, 500);
+            pt.setSingleLine(true);
+            pt.setGravity(along);
+            LinearLayout.LayoutParams plp = PUi.wrap();
+            plp.topMargin = PUi.dp(a, 2);
+            if (line.getChildCount() == 0) line.addView(pt, PUi.wrap()); else facts.addView(pt, plp);
+        }
+        if (homeTimes && e != null && e.ms > 0) {   // the play time, the numbers bold: its own line upright, on the state's line on a wide screen (room is in height there)
             TextView pt = playText(e);
             if (upright) {
                 pt.setGravity(along);
@@ -2908,7 +3417,8 @@ public final class Library {
         }
 
         if (p == null && q == null) return;
-        if (upright) {   // a phone upright: Play and Game page under the facts, as large buttons
+        if (upright) return;   // GANUPI: upright as on a wide screen: no Play or Game page buttons under the name; a tap on the cover plays, a long press opens its page
+        if (upright) {   // a phone upright: Play and Game page under the facts, as large buttons (GANUPI: no longer reached, kept for upstream's shape)
             View pb = null, qb = null;
             if (p != null) {
                 PUi.Action act = PUi.action(a, k.primaryIcon(), p, PUi.Kind.PRIMARY, v -> { Haptics.play(v, k.plays ? Haptics.Word.HEAVY : Haptics.Word.CLICK); primary.run(); });
@@ -2931,7 +3441,7 @@ public final class Library {
         LinearLayout keys = factsKeys != null && factsKeys != facts ? factsKeys : line;
         LinearLayout row = keys;
         row.setGravity(Gravity.CENTER_VERTICAL | along);
-        if (row == line) {
+        if (row == line && line.getChildCount() > 0) {
             View gap = new View(a);
             row.addView(gap, new LinearLayout.LayoutParams(PUi.dp(a, 18), 1));
         }
@@ -3012,7 +3522,7 @@ public final class Library {
 
     /** The header bar's buttons, or the dock's: what they say, and whether they show (a library with games; on a phone upright the dock, else the bar) */
     private void tools(List<Row> rows, boolean any) {
-        boolean docked = docked(), several = rows.size() > 1, canBuildAll = any && offersBuildAll(rows);
+        boolean docked = docked(), several = rows.size() > 1, canBuildAll = false;   // GANUPI: Home shows ready games only: building is in Settings › Library
         if (headerTools != null) headerTools.show(a, find, view, HomeViews.tools(any && !docked, several, !find.isEmpty(), canBuildAll));
         FrameLayout f = frame();
         HomeDock d = docked && any && f != null ? HomeDock.in(f) : HomeDock.of(f);
@@ -3300,6 +3810,26 @@ public final class Library {
             if (Upstream.launch(a, r.game)) Motion.launched(a);
             else { BottomScreen.launchCancelled(); Haptics.play(anchor(), Haptics.Word.REJECT); manage.accept(r.game); }
         });
+    }
+
+    private String continueId;   // GANUPI: the game played last: the play mark before its name on Home (fillFacts)
+
+    /** GANUPI: Home's backdrop: the selected game's cover behind every page (CoverBackdrop); read off the main thread when the cache has none yet */
+    private String backdropLoading;
+    private void backdrop(String titleId) {
+        Bitmap bm = titleId == null ? null : icons.get(titleId);
+        if (bm == null && titleId != null) {
+            if (titleId.equalsIgnoreCase(CoverBackdrop.shown())) return;   // it shows already
+            if (titleId.equals(backdropLoading)) return;
+            backdropLoading = titleId;
+            java.io.File file = new java.io.File(dev.peanuts.PeanutsPrefs.iconsDir(a), titleId + ".png");
+            new Thread(() -> {
+                Bitmap b = file.isFile() ? android.graphics.BitmapFactory.decodeFile(file.getPath()) : null;
+                UI.post(() -> { backdropLoading = null; if (b != null && !a.isFinishing()) CoverBackdrop.set(a, titleId, b); });
+            }, "ganupi-backdrop").start();
+            return;
+        }
+        CoverBackdrop.set(a, titleId, bm);
     }
 
     /** The green two-screen badge, bottom-right of a cover whose game has a companion installed (above the strip while it builds) */
@@ -3662,11 +4192,12 @@ public final class Library {
 
     /** The build's state into the card and the cover that show it; fresh: the views were just built (a bar shows its value as it is, later values animate their fill) */
     private void updateBuildCard(Build b, boolean fresh) {
-        if (coverPill != null && !b.failed) coverPill.percent(b.percent);   // the building cover's pill, Compact's words and the large cover's line (the Building filter not chosen)
+        // GANUPI: the cover's pill is the hammer alone (no percent): the words and the bar under the name say how far
+        if (coverBar != null && !b.failed) coverBar.setProgress(b.percent);   // GANUPI: the loading bar under the building game's name on Home   // the building cover's pill, Compact's words and the large cover's line (the Building filter not chosen)
         for (TextView w : new TextView[] {coverWords, factsBuild}) {
             if (w == null) continue;
             w.setText(b.failed ? "Build stopped" : PUi.joined("Building", b.percent + " %"));
-            w.setTextColor(PUi.col(a, b.failed ? R.color.bn_danger : R.color.bn_accent));
+            w.setTextColor(b.failed ? PUi.col(a, R.color.bn_danger) : w == factsBuild ? Color.WHITE : PUi.col(a, R.color.bn_accent));   // GANUPI: Home's line under the name: white
         }
         if (buildStatus == null) return;
         PUi.status(buildStatus, stepWords(b), b.failed ? R.color.bn_danger : b.step.equals("done") ? R.color.bn_leaf : R.color.bn_accent);

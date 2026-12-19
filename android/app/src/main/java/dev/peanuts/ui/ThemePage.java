@@ -66,14 +66,14 @@ public final class ThemePage extends Activity {
             watchFocus();
             return;
         }
-        content.addView(PUi.header(this, PUi.back(this, v -> finish()), "Theme", "The background, the colours and the look of every part. Games never change.", files(false)));
+        content.addView(PUi.header(this, PUi.back(this, v -> finish()), "Theme", "How the app looks. Games never change.", files(false)));
         PUi.add(content, glassRow(now), 12);
         boolean wide = getResources().getConfiguration().screenWidthDp >= 600;
         GridLayout grid = new GridLayout(this);
-        grid.setColumnCount(wide ? 4 : 1);   // a phone held upright: one theme a row, its picture beside its words; more themes are more rows
+        grid.setColumnCount(wide ? 4 : 2);   // GANUPI: Light and Dark side by side, upright too
         View first = null;
         for (String k : Themes.shown(this)) {
-            View card = card(k, k.equals(now), !wide);
+            View card = card(k, k.equals(now), false);
             GridLayout.LayoutParams lp = new GridLayout.LayoutParams(GridLayout.spec(GridLayout.UNDEFINED), GridLayout.spec(GridLayout.UNDEFINED, 1f));
             lp.width = 0;
             int m = PUi.dp(this, 6);
@@ -82,7 +82,7 @@ public final class ThemePage extends Activity {
             if (k.equals(now)) first = card;
         }
         PUi.add(content, grid, 12);
-        TextView hint = PUi.small(this, "A tap uses the theme at once; Custom opens its own page. Classic is the app's own look.");
+        TextView hint = PUi.small(this, "A tap uses the theme at once.");
         PUi.add(content, hint, 12);
         if (first != null) first.setFocusedByDefault(true);
         watchFocus();
@@ -192,7 +192,7 @@ public final class ThemePage extends Activity {
             again(Themes.current(c));
         });
         row.value(!can ? Themes.name(now) + " has no background for glass to bend."
-                : "Panels of clear glass that bend your theme's background, a gliding focus ring and soft springs.");
+                : "Clear glass panels over the background.");
         if (!can) {
             row.toggle.setEnabled(false);
             row.view.setAlpha(0.6f);
@@ -416,7 +416,7 @@ public final class ThemePage extends Activity {
                         }
                     }
                     done = unlocked != null ? Themes.name(unlocked) + " is unlocked. Happy holidays!"
-                            : ok ? null : request == REQ_PICTURE ? "That file is not a picture this phone can read." : "That file is not a theme from Peanuts Native.";
+                            : ok ? null : request == REQ_PICTURE ? "That file is not a picture this phone can read." : "That file is not a theme from Ganupi Native.";
                 }
             } catch (java.io.IOException | SecurityException e) {
                 Log.w(TAG, "Custom " + request + ": " + e);

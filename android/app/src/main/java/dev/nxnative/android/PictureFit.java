@@ -23,9 +23,21 @@ final class PictureFit {
     static float[] rect(int w, int h, float px, float py, boolean stretch, int sizePct) { return rect(w, h, px, py, stretch, sizePct, 16f / 9f); }
 
     /** The same for a picture shown at aspect (width / height): 16:9 as the game draws it, or DM_VK_PICTURE_ASPECT's (Game settings › Aspect ratio 4:3) */
-    static float[] rect(int w, int h, float px, float py, boolean stretch, int sizePct, float aspect) {
+    static float[] rect(int w, int h, float px, float py, boolean stretch, int sizePct, float aspect) { return rect(w, h, px, py, stretch, sizePct, aspect, false); }
+
+    /** GANUPI: zoom (DM_VK_ZOOM, Zoom to fill): the picture covers the view, its overflow beyond the edges (pw or ph above 1, x or y below 0), as the present's
+     *  vka_zoom_crop draws it: the part on screen has the view's shape, sized and placed as vka_fit_rect does, the rest beyond it */
+    static float[] rect(int w, int h, float px, float py, boolean stretch, int sizePct, float aspect, boolean zoom) {
         float pw = 1, ph = 1;
         if (!(aspect > 0)) aspect = 16f / 9f;
+        if (!stretch && zoom && w > 0 && h > 0) {
+            if (w > h * aspect) ph = w / aspect / h; else pw = h * aspect / w;   // the picture's size covering the view
+            float s = size(sizePct) / 100f;
+            px = Math.max(0, Math.min(1, px)); py = Math.max(0, Math.min(1, py));
+            float vx = (1 - s) * px, vy = (1 - s) * py;   // the part on screen: the view's shape at Picture size, placed as vka_fit_rect places it
+            pw *= s; ph *= s;
+            return new float[] {vx - (pw - s) / 2, vy - (ph - s) / 2, pw, ph};
+        }
         if (!stretch && w > 0 && h > 0) { if (w > h * aspect) pw = h * aspect / w; else ph = w / aspect / h; }
         float s = size(sizePct) / 100f;
         pw *= s; ph *= s;

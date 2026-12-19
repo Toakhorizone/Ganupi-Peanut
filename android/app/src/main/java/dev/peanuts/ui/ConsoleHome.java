@@ -1,0 +1,111 @@
+package dev.peanuts.ui;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.os.BatteryManager;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import dev.nxnative.android.R;
+
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+
+/**
+ * Home's Console view (HomeViews.CONSOLE), the parts around Row's strip that Library.shelf adds: a status line over it (the time, the date and the
+ * battery, as a console's home shows them). Every colour is the theme's (R.color.bn_*), so each theme dresses it, Slate and Chalk being made for it.
+ * GANUPI: Home is only for picking a game; adding and building are in Settings › Library (SettingsGames).
+ */
+final class ConsoleHome {
+    private ConsoleHome() {}
+
+    /** How often the status line reads the clock and the battery again while it shows, in ms */
+    private static final long TICK_MS = 20_000;
+
+    // ---- The status line ----
+
+    /** The time large at the left with the date under it; the battery's percent at the right. It keeps itself current while it is on screen */
+    static View statusLine(Activity a) {
+        LinearLayout line = PUi.row(a);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        line.setPadding(PUi.dp(a, 2), 0, PUi.dp(a, 2), 0);
+
+        LinearLayout when = new LinearLayout(a);
+        when.setOrientation(LinearLayout.VERTICAL);
+        TextView time = PUi.text(a, "", 26, R.color.bn_text, 800);
+        time.setIncludeFontPadding(false);
+        TextView date = PUi.text(a, "", 13, R.color.bn_text_2, 500);
+        when.addView(time, PUi.wrap());
+        when.addView(date, PUi.wrap());
+        line.addView(when, PUi.wrap());
+        line.addView(PUi.spacer(a));
+
+        LinearLayout power = PUi.row(a);
+        power.setGravity(Gravity.CENTER_VERTICAL);
+        power.setPadding(PUi.dp(a, 12), PUi.dp(a, 6), PUi.dp(a, 12), PUi.dp(a, 6));
+        power.setBackground(ThemeParts.surface(a, ThemeParts.Part.PILL, PUi.col(a, R.color.bn_tint), PUi.dp(a, 999), 0, 0));
+        Drawable bi = Icons.get(a, "battery", Icons.Ink.NORMAL);
+        if (bi != null) {
+            ImageView i = new ImageView(a);
+            i.setImageDrawable(bi);
+            i.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(PUi.dp(a, 20), PUi.dp(a, 20));
+            il.rightMargin = PUi.dp(a, 6);
+            power.addView(i, il);
+        }
+        TextView pct = PUi.text(a, "", 14, R.color.bn_text, 700);
+        power.addView(pct, PUi.wrap());
+        line.addView(power, PUi.wrap());
+
+        Handler ui = new Handler(Looper.getMainLooper());
+        Runnable[] tick = new Runnable[1];
+        tick[0] = () -> {
+            fill(a, time, date, pct);
+            if (line.isAttachedToWindow()) ui.postDelayed(tick[0], TICK_MS);
+        };
+        line.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View v) { ui.removeCallbacks(tick[0]); tick[0].run(); }
+            @Override public void onViewDetachedFromWindow(View v) { ui.removeCallbacks(tick[0]); }
+        });
+        fill(a, time, date, pct);
+        return line;
+    }
+
+    private static void fill(Activity a, TextView time, TextView date, TextView pct) {
+        Date now = new Date();
+        time.setText(android.text.format.DateFormat.getTimeFormat(a).format(now));   // 24 or 12 hours, as the phone is set
+        date.setText(new SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(now));
+        int[] b = battery(a);
+        pct.setText(b[0] < 0 ? "–" : b[0] + "%" + (b[1] == 1 ? " ⚡" : ""));
+        ((View) pct.getParent()).setContentDescription(b[0] < 0 ? "Battery" : "Battery " + b[0] + " percent" + (b[1] == 1 ? ", charging" : ""));
+    }
+
+    /** {percent or -1, 1 while charging}: the sticky battery broadcast, read without a receiver */
+    static int[] battery(Activity a) {
+        Intent i;
+        try { i = a.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED)); } catch (RuntimeException e) { i = null; }
+        if (i == null) return new int[] {-1, 0};
+        int level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1), scale = i.getIntExtra(BatteryManager.EXTRA_SCALE, -1);
+        int status = i.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+        boolean charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL;
+        return new int[] {percent(level, scale), charging ? 1 : 0};
+    }
+
+    /** The battery's percent from its level and scale, -1 when either is not known */
+    static int percent(int level, int scale) {
+        if (level < 0 || scale <= 0) return -1;
+        return Math.max(0, Math.min(100, Math.round(level * 100f / scale)));
+    }
+
+}

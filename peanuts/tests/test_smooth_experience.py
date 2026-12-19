@@ -50,7 +50,7 @@ class Names(unittest.TestCase):
         """Each part a row of its own right under Smooth Experience (App › Extras), its title as SmoothItems has it, shown while the switch is on"""
         table, help_, lib = read(UI / 'SettingsSections.java'), read(UI / 'SettingsHelp.java'), read(UI / 'LibrarySettings.java')
         titles = re.findall(r'new Item\((?:START_LOG|WARM|SKIP), "([^"]+)"', read(SMOOTH / 'SmoothItems.java'))
-        self.assertEqual(titles, ['Start screen', 'Preparing graphics notice', 'Graphics driver notice'])
+        self.assertEqual(titles, ['Preparing graphics notice', 'Graphics driver notice'])   # GANUPI: the start screen is always on
         extras = re.search(r'new Group\("Extras", (.*?)\)\)\),', table, re.S).group(1)
         self.assertEqual(re.findall(r'r\("([^"]+)"', extras), ['Smooth Experience'] + titles + ["Play with other apps' sound"])   # #819's row after the parts
         for t in titles:
@@ -63,7 +63,7 @@ class Names(unittest.TestCase):
         self.assertIn('if (smoothBox != null) smoothBox.setVisibility(on ? android.view.View.VISIBLE : android.view.View.GONE);', lib)
         page = read(UI / 'SettingsPage.java')
         self.assertIn('else if (last != null) last.after.add(k);', page)
-        self.assertIn('for (View v : it.after) card.addView(v);', page)
+        self.assertIn('for (View v : it.after) card.addView(inset(a, v));', page)   # GANUPI: notes keep clear of the card's edge
         self.assertFalse((SMOOTH / 'SmoothPage.java').exists())   # no sheet: the page grows under the switch
 
     def test_where_the_rows_are(self):

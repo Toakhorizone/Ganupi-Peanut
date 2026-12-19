@@ -46,13 +46,13 @@ class Library(unittest.TestCase):
         self.assertGreater(chips, r.index('default: noProfile++;'), 'after the counts')
         shown = r.index('filter = HomeFilters.shown(filter, chipsOn);')
         self.assertLess(shown, r.index('switch (filter) {'), 'the grid shows the filter that is left')
-        for line in ('if (chipsOn[ALL]) chip(chipRow, "All " + all, ALL);',
-                     'if (chipsOn[READY]) chip(chipRow, "Ready " + ready, READY);',
-                     'if (chipsOn[BUILD]) chip(chipRow, "Build needed " + toBuild, BUILD);',
-                     'if (chipsOn[NO_PROFILE]) chip(chipRow, a.getString(R.string.not_supported_yet) + " " + noProfile, NO_PROFILE);'):
-            self.assertIn(line, r)
-        self.assertIn('if (building > 0) {', r, 'the Building chip as before')
-        self.assertIn('if (hidden > 0) {', r, 'the hidden games toggle as before')
+        # GANUPI: Home shows the games ready to play, with no tabs; the tabs over every game are Settings › Library's (SettingsGames)
+        self.assertNotIn('chip(chipRow, "All " + all, ALL);', r)
+        self.assertIn('default: show.addAll(rd);', r, 'Home: the games ready to play')
+        games = (Path(__file__).resolve().parents[2] / 'android/app/src/main/java/dev/peanuts/ui/SettingsGames.java').read_text(encoding='utf-8')
+        for line in ('tabButton(tabs, "All " + games.size(), ALL);', 'tabButton(tabs, "Build needed " + build, Library.GameItem.BUILD);',
+                     'tabButton(tabs, "Ready " + ready, Library.GameItem.READY);'):
+            self.assertIn(line, games)
         tools = method(self.src, 'Tools(Activity a, boolean dock) {')
         for kept in ('"Build all"', 'R.drawable.ic_sort', '"Find"', '"View"'):
             self.assertIn(kept, tools, 'the buttons stay without a tab row (in the header, or the dock on a phone upright)')

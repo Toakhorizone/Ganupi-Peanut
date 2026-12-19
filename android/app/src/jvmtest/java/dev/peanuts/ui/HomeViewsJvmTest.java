@@ -21,32 +21,32 @@ public final class HomeViewsJvmTest {
 
     public static void main(String[] args) {
         // the stored word
-        check("none: Grid", HomeViews.of(null), GRID);
-        check("unknown (a newer version's): Grid", HomeViews.of("shelves"), GRID);
-        for (int v = 0; v < HomeViews.COUNT; v++) check("round trip " + v, HomeViews.of(HomeViews.KEYS[v]), v);
-        check("five names", HomeViews.NAMES.length + "," + HomeViews.ICONS.length, "5,5");
+        check("none: Carousel", HomeViews.of(null), HomeViews.CAROUSEL);   // GANUPI: one view
+        check("unknown: Carousel", HomeViews.of("shelves"), HomeViews.CAROUSEL);
+        for (int v = 0; v < HomeViews.COUNT; v++) check("every stored word: Carousel " + v, HomeViews.of(HomeViews.KEYS[v]), HomeViews.CAROUSEL);
+        check("six names", HomeViews.NAMES.length + "," + HomeViews.ICONS.length, "6,6");
 
         // the View button: every view once, then Grid again
         StringBuilder order = new StringBuilder();
         int v = GRID;
-        for (int i = 0; i < 6; i++) { order.append(HomeViews.NAMES[v]).append(' '); v = HomeViews.next(v); }
-        check("View presses", order.toString().trim(), "Grid Row Compact Carousel Covers Grid");
+        for (int i = 0; i < 7; i++) { order.append(HomeViews.NAMES[v]).append(' '); v = HomeViews.next(v); }
+        check("View presses", order.toString().trim(), "Grid Row Compact Carousel Covers Console Grid");
         check("a broken value goes on from Grid", HomeViews.next(9), ROW);
-        check("strips", HomeViews.shelf(ROW) + "," + HomeViews.shelf(CAROUSEL) + "," + HomeViews.shelf(GRID) + "," + HomeViews.shelf(COVERS), "true,true,false,false");
+        check("strips", HomeViews.shelf(ROW) + "," + HomeViews.shelf(CAROUSEL) + "," + HomeViews.shelf(GRID) + "," + HomeViews.shelf(COVERS) + "," + HomeViews.shelf(HomeViews.CONSOLE), "true,true,false,false,true");
 
         // the dock: a phone held upright only
-        check("phone upright", HomeViews.dock(411, 891, 411), true);
+        check("phone upright", HomeViews.dock(411, 891, 411), false);   // GANUPI: the bar at the top right, upright too
         check("phone on its side", HomeViews.dock(891, 411, 411), false);
         check("Thor", HomeViews.dock(731, 411, 411), false);
         check("tablet upright", HomeViews.dock(800, 1280, 800), false);
 
         // the library's buttons that show (Find, Sort, View, Build all): what is left of Home's bar is drawn without a gap where one went
         check("no games: none", Arrays.toString(HomeViews.tools(false, true, true, true)), "[false, false, false, false]");
-        check("one game: View only", Arrays.toString(HomeViews.tools(true, false, false, false)), "[false, false, true, false]");
-        check("one game, Find has words to clear", Arrays.toString(HomeViews.tools(true, false, true, false)), "[true, false, true, false]");
-        check("several games", Arrays.toString(HomeViews.tools(true, true, false, false)), "[true, true, true, false]");
-        check("several, something to build", Arrays.toString(HomeViews.tools(true, true, false, true)), "[true, true, true, true]");
-        check("one game to build", Arrays.toString(HomeViews.tools(true, false, false, true)), "[false, false, true, true]");
+        check("one game: nothing (no View button)", Arrays.toString(HomeViews.tools(true, false, false, false)), "[false, false, false, false]");
+        check("one game, Find has words to clear", Arrays.toString(HomeViews.tools(true, false, true, false)), "[true, false, false, false]");
+        check("several games", Arrays.toString(HomeViews.tools(true, true, false, false)), "[true, true, false, false]");
+        check("several, something to build", Arrays.toString(HomeViews.tools(true, true, false, true)), "[true, true, false, true]");
+        check("one game to build", Arrays.toString(HomeViews.tools(true, false, false, true)), "[false, false, false, true]");
 
         // columns
         check("Grid on the Thor, a phone on its side, upright", HomeViews.columns(GRID, 731) + "," + HomeViews.columns(GRID, 600) + "," + HomeViews.columns(GRID, 411), "4,3,2");

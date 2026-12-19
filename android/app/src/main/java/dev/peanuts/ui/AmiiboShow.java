@@ -31,7 +31,7 @@ import android.widget.FrameLayout;
 public final class AmiiboShow extends View {
     static final long DROP_AT = 250, LAND_AT = 500, CRACK_AT = 650, OPEN_END = 900, RISE_END = 1150, END = 2300, DIM_IN = 380, OUT_MS = 560, SKIP_OUT_MS = 280;
     static final int DIM = 140;   // the dim's alpha at its fullest
-    private final PeanutArt art = new PeanutArt();
+    private final Rumble pad;   // GANUPI: the gamepad that rumbles, in place of the peanut
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Bitmap picture;
     private final float baseX, baseY;   // where the figure's base is in the picture (fractions of its width and height): it stands on the ring's centre
@@ -66,6 +66,7 @@ public final class AmiiboShow extends View {
         this.atCrack = atCrack;
         this.done = done;
         stand = dev.peanuts.ingame.Look.icon(c, "amiibo", dev.peanuts.ingame.Look.Ink.SELECTED);
+        pad = new Rumble(c);
         setLayerType(LAYER_TYPE_SOFTWARE, null);   // PeanutArt's clipPath of the halves, on every device
         setClickable(true);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -228,11 +229,8 @@ public final class AmiiboShow extends View {
                     c.drawCircle(gx, gy, gr, paint);
                     paint.setShader(null);
                 }
-                c.save();
-                c.translate(cx - 54 * scale, y);
-                c.scale(scale, scale);
-                art.draw(c, crackT, swing, 24.5f * swing, pa);
-                c.restore();
+                float hit = t < LAND_AT ? 0f : t < OPEN_END ? 1f - 0.5f * swing : 0.5f * (1 - faded);   // GANUPI: it rumbles from the landing, calming as the figure rises
+                pad.draw(c, cx, y + 56 * scale, size * 0.8f, hit, pa);
             }
         }
 

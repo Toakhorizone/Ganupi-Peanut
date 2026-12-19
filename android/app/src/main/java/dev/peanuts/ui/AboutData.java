@@ -12,6 +12,7 @@ final class AboutData {
     static final String SITE = "https://peanuts-native.dev";   // the website
     static final String MIRROR = "https://git.peanuts-native.dev/igawa6/peanuts-native";   // the project's own Forgejo, kept if GitHub is unavailable
     static final String CONTRIBUTORS = REPO + "/graphs/contributors";
+    static final String GANUPI_REPO = "https://github.com/Toakhorizone/Ganupi-Peanut";   // GANUPI: this app's own source, license and notices
 
     /** The makers: name, project, page */
     static final String[][] MADE_BY = {

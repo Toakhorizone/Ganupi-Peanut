@@ -1093,7 +1093,12 @@ static void opt_queue(gval *g, vka_shader *const sh[VKA_NSTAGE], const vka_layou
     if (!VKA_ENV("DM_VK_GPL_OPT", 1)) return;   // PEANUTS: 0: no optimized pipelines, the linked ones stay (they draw a little slower; the one background slot is the frame misses')
     opt_job *j = malloc(sizeof *j); if (!j) return;
     j->next = NULL; j->g = g; memcpy(j->sh, sh, sizeof j->sh); j->lay = *lay; j->k = *k;
-    if (!ok) { pthread_t th; static _Atomic int tried; if (!atomic_exchange(&tried, 1)) { ok = !pthread_create(&th, NULL, opt_main, NULL); if (ok) pthread_detach(th); else VRED("pipeline optimizer thread not started: linked pipelines stay"); } }
+    // GANUPI: two optimizer threads off Turnip (DM_VK_GPL_OPT_THREADS, 1-4): one alone left a new scene's hundreds of linked pipelines drawing for seconds (Mario Tennis
+    // Aces' stadium on an Adreno 840: 683 draws a frame still linked, GPU 20 ms, 48 fps); the gate still bounds them by memory and serves the frame's compiles first
+    if (!ok) { static _Atomic int tried; if (!atomic_exchange(&tried, 1)) {
+        int want = VKA_ENV("DM_VK_GPL_OPT_THREADS", V.driver_id == VK_DRIVER_ID_MESA_TURNIP ? 1 : 2); want = want < 1 ? 1 : want > 4 ? 4 : want;
+        for (int i = 0; i < want; i++) { pthread_t th; if (!pthread_create(&th, NULL, opt_main, NULL)) { pthread_detach(th); ok++; } }
+        if (!ok) VRED("pipeline optimizer thread not started: linked pipelines stay"); else VLOG("pipeline optimizer: %d background threads (DM_VK_GPL_OPT_THREADS)", ok); } }
     if (!ok) { free(j); return; }
     pthread_mutex_lock(&g_mu); atomic_fetch_add(&g_opt_waiting, 1); pthread_mutex_unlock(&g_mu);   // PEANUTS
     pthread_mutex_lock(&g_opt_mu); *g_opt_tail = j; g_opt_tail = &j->next; pthread_cond_signal(&g_opt_cv); pthread_mutex_unlock(&g_opt_mu);

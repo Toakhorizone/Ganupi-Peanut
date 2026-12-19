@@ -755,6 +755,7 @@ final class GameSettings {
     static void setDisplay(android.content.Context a, Game g, int w) { storeDisplay(a, g.titleId, w, filling(a, g)); }   // the dialog's: Fill as the opened card has it (#701 review)
     private static void storeDisplay(android.content.Context a, String id, int w, boolean wasFilling) {
         Prefs.stretch(a, id, w == 1);
+        Prefs.zoom(a, id, false);   // GANUPI: Zoom to fill is removed (owner 2026-12-19: menus and buttons were cut off); an old choice is cleared here
         if (w == 2) Prefs.aspect(a, id, ScreenShape.CHOICE);   // Fill
         else if (wasFilling) Prefs.aspect(a, id, null);   // Fit or Stretch after Fill: the game as shipped again
     }

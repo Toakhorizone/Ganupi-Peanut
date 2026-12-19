@@ -51,6 +51,7 @@ public final class BuildsPage {
 
     static final String NOW = "now", HISTORY = "history";
     private static boolean open;
+    private static boolean embedded;   // GANUPI: Now and History inside Settings › Build (its Queue), not in Home's place
     private static String tab = NOW;
     private static String focusOn;   // the game the focus goes to when the page opens (a cover's tap), null: the first
     private static Activity owner;
@@ -110,9 +111,30 @@ public final class BuildsPage {
         dev.nxnative.android.GamePagePort.showHome(a);
     }
 
+    /** GANUPI: Now and History into Settings › Build's card (SettingsGames' Queue): no header, no cards of its own, the focus left where it is */
+    static void embed(Activity a, LinearLayout content) {
+        open = false;
+        embedded = true;
+        owner = a;
+        box = content;
+        expanded = null;
+        render();
+        watch();
+    }
+
+    /** GANUPI: Settings › Build shows its games again: the queue no longer followed there */
+    static void unembed() {
+        if (!embedded) return;
+        embedded = false;
+        box = null;
+        if (observer != null) BuildPipeline.unobserve(observer);
+        observer = null;
+    }
+
     /** MainActivity.build's hook: the page into Home's place while it is open; false: Home as before */
     public static boolean lay(Activity a, LinearLayout content) {
         if (!open) return false;
+        embedded = false;
         owner = a;
         box = content;
         BottomScreen.page(a);   // off Home: the second screen explains what the focus is on
@@ -149,7 +171,7 @@ public final class BuildsPage {
         shownSig = sig();
         observer = new Runnable() {
             @Override public void run() {
-                if (!showing()) { BuildPipeline.unobserve(this); if (observer == this) observer = null; return; }
+                if (!showing() && !(embedded && box != null && box.isAttachedToWindow())) { BuildPipeline.unobserve(this); if (observer == this) observer = null; return; }
                 String s = sig();
                 if (!s.equals(shownSig)) { shownSig = s; render(); return; }
                 live();
@@ -195,13 +217,14 @@ public final class BuildsPage {
         nowBar = null;
         nowGoOn = null;
         java.util.Arrays.fill(stepRight, null);
-        header(a, c);
+        if (!embedded) header(a, c);
         tabs(a, c);
         if (NOW.equals(tab)) now(a, c); else history(a, c);
         Haptics.watch(c);
         for (View v : keyed) v.setOnKeyListener(KEYS);
         String target = keep != null ? keep : focusOn;
         focusOn = null;
+        if (embedded) { if (keep != null && rowOf.get(keep) != null) rowOf.get(keep).requestFocus(); return; }   // GANUPI: in Settings the focus stays where the player put it
         c.post(() -> {
             if (c.isInTouchMode()) { explainPage(); return; }
             View t = target == null ? null : rowOf.get(target);
@@ -804,7 +827,8 @@ public final class BuildsPage {
     // ---- Pieces ----
 
     private static LinearLayout card(Activity a) {
-        LinearLayout c = PUi.card(a);
+        LinearLayout c = embedded ? new LinearLayout(a) : PUi.card(a);   // GANUPI: inside Settings' card: no card in the card
+        if (embedded) c.setOrientation(LinearLayout.VERTICAL);
         int p = PUi.dp(a, 16);
         c.setPadding(p, p, p, p);
         return c;

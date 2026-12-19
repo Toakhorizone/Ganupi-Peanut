@@ -66,7 +66,7 @@ class ThemeColours(unittest.TestCase):
         declared = set(re.findall(r'<attr name="(pn[A-Za-z0-9]+)" format="color" />', THEMES_XML.read_text(encoding='utf-8')))
         self.assertEqual(declared, attrs)
         s = styles()
-        self.assertEqual(sorted(s), sorted(['Classic', 'Black', 'Aurora', 'Contours', 'Horizon', 'Paper', 'Monochrome', 'Frost', 'Iridescent', 'Glass', 'GameArt', 'Winter']))
+        self.assertEqual(sorted(s), sorted(['Classic', 'Slate', 'Chalk', 'Black', 'Aurora', 'Contours', 'Horizon', 'Paper', 'Monochrome', 'Frost', 'Iridescent', 'Glass', 'GameArt', 'Winter']))
         for name, items in s.items():
             self.assertEqual(set(items), attrs, name)
 
@@ -95,7 +95,7 @@ class ThemeColours(unittest.TestCase):
         keys = re.findall(r'(\w+) = "([a-z]+)"', java.split('ALL')[0])
         names = {'classic': 'Classic', 'black': 'Black', 'aurora': 'Aurora', 'contours': 'Contours', 'horizon': 'Horizon', 'paper': 'Paper',
                  'mono': 'Monochrome', 'frost': 'Liquid frost', 'iridescent': 'Iridescent', 'glass': 'Lens', 'gameart': 'Game art', 'custom': 'Custom',
-                 'winter': 'Winter'}
+                 'winter': 'Winter', 'slate': 'Slate', 'chalk': 'Chalk'}
         self.assertEqual(sorted(v for _, v in keys), sorted(names))
         for k, n in names.items():
             self.assertIn('return "%s";' % n, java) if k != 'classic' else None
@@ -266,7 +266,7 @@ class Winter(unittest.TestCase):
         java = THEMES_JAVA.read_text(encoding='utf-8')
         self.assertNotIn('WINTER', re.search(r'String\[\] ALL = \{([^}]*)\}', java).group(1))
         self.assertIn('static final String[] LIMITED = {WINTER};', java)
-        self.assertIn('if (WINTER.equals(k) && !unlocked(c, k)) k = CLASSIC;', java)
+        self.assertIn('if (k != null) for (String a : ALL) if (a.equals(k)) return a;', java)   # GANUPI: Light and Dark only; Winter is never shown
         page = (self.UI / 'ThemePage.java').read_text(encoding='utf-8')
         self.assertIn('for (String k : Themes.shown(this))', page)
         self.assertNotIn('Themes.ALL', page)
@@ -359,7 +359,7 @@ class StartFrame(unittest.TestCase):
 
     def test_every_frame_is_the_covers_shape_with_glass_on_and_off(self):
         themes = self.themes()
-        self.assertGreaterEqual(len(themes), 13)
+        self.assertGreaterEqual(len(themes), 2)   # GANUPI: Light and Dark
         start = self.src('StartView.java')
         # the frame's corner at its bounds is the cover's corner, in the chosen look (Glass or not), plus the gap between them; Classic's frame takes it too
         self.assertIn('float corner = ' + self.COVER + 'PUi.dp(c, 16)) + gap;', start)

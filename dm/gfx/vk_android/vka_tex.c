@@ -1857,6 +1857,12 @@ static uint64_t g_zown;
 // buffer it did not. No valid-usage rule of ours was found broken (queue order, a full barrier at the batch's end), so this is a workaround for the driver, whose cause is
 // open; it holds for every driver
 static int ds_here(const vka_img *im, VkCommandBuffer cb) { return im->f.kind >= 3 && cb && cb == vka_rp_cb() && !vka_rp_is_open(); }
+// GANUPI: the depth a new depth image starts with (img_first_use, img_own): 0, or with DM_VK_DEPTH_FAR=1 (live: images first used from then on; a game option) the far
+// plane, 1. On the console a new texture over storage clears nothing. Mario Tennis Aces makes the crowd's sprite targets (40x40 to 128x128, colour, normals, D16) anew as
+// the camera moves, never clears a new one's depth (nvnCommandBufferDiscardDepthStencil, a no-op here) and draws its figure with LESS in a depth slice that steps nearer each
+// frame, clearing to 1 only when the slice wraps. From 0 every draw failed until that wrap, up to 136 frames: the crowd compute (307f0d94a75f3a2b) found 17.6 % of the
+// sprites empty and the stadium crowd came in late and blinked (Lenovo TB323FU, Turnip v27.0.0-R4, 2026-12-19); from 1, 8 of 52,347 and none in view
+static float depth_first(void) { return VKA_ENV("DM_VK_DEPTH_FAR", 0) ? 1.0f : 0.0f; }
 static int img_own(vka_img *im, VkCommandBuffer cb) {   // caller holds g_tmu; 1 = im has memory of its own
     if (!im->m.z) return 1;
     tex_t t = {0}; t.serial = im->serial; t.mem = (uint8_t *)im->mem; t.d = im->d; t.L = im->L;
@@ -1869,7 +1875,7 @@ static int img_own(vka_img *im, VkCommandBuffer cb) {   // caller holds g_tmu; 1
         return 0; }
     vka_img_barrier(rc, n->img, n->aspect, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL);
     VkImageSubresourceRange rg = {n->aspect, 0, VK_REMAINING_MIP_LEVELS, 0, VK_REMAINING_ARRAY_LAYERS};
-    if (n->f.kind >= 3) { VkClearDepthStencilValue z = {0, 0}; vk.vkCmdClearDepthStencilImage(rc, n->img, VK_IMAGE_LAYOUT_GENERAL, &z, 1, &rg); }
+    if (n->f.kind >= 3) { VkClearDepthStencilValue z = {depth_first(), 0}; vk.vkCmdClearDepthStencilImage(rc, n->img, VK_IMAGE_LAYOUT_GENERAL, &z, 1, &rg); }
     else { VkClearColorValue z = {{0}}; vk.vkCmdClearColorImage(rc, n->img, VK_IMAGE_LAYOUT_GENERAL, &z, 1, &rg); }
     vka_barrier(rc);
     if (ucb) vka_up_end();
@@ -2286,7 +2292,7 @@ static void img_first_use(vka_img *im, const tex_t *t, VkCommandBuffer cb, int m
     if (mode == ST_FILL) { upload_fill(im, t, cb); g_st_up[mode]++; if ((cb = vka_up_cur(cb))) vka_barrier(cb); return; }   // the copy before the draw or copy that reads it
     g_st_up[ST_ZERO]++;
     VkImageSubresourceRange rg = {im->aspect, 0, VK_REMAINING_MIP_LEVELS, 0, VK_REMAINING_ARRAY_LAYERS};
-    if (im->f.kind >= 3) { VkClearDepthStencilValue z = {0, 0}; vk.vkCmdClearDepthStencilImage(cb, im->img, VK_IMAGE_LAYOUT_GENERAL, &z, 1, &rg); }
+    if (im->f.kind >= 3) { VkClearDepthStencilValue z = {depth_first(), 0}; vk.vkCmdClearDepthStencilImage(cb, im->img, VK_IMAGE_LAYOUT_GENERAL, &z, 1, &rg); }
     else if (!compressed(&im->f)) { VkClearColorValue z = {{0}}; vk.vkCmdClearColorImage(cb, im->img, VK_IMAGE_LAYOUT_GENERAL, &z, 1, &rg); }
     else if (t->mem) { im->from_mem = 1; upload_fill(im, t, cb); cb = vka_up_cur(cb); }   // a compressed texture with no data yet: its storage (zeros) is a valid block pattern; Vulkan cannot clear it
     if (cb) vka_barrier(cb);

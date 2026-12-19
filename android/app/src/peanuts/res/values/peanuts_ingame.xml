@@ -7,18 +7,18 @@
 
     <!-- The quick menu's rail at rest: a muted grey with a muted banana -->
     <style name="PeanutsSolidRest">
-        <item name="pnSolidBase">#FFAEB3BA</item>
-        <item name="pnSolidAccent">#FFD9B45A</item>
+        <item name="pnSolidBase">#FFA9B0BC</item>
+        <item name="pnSolidAccent">#FF5BB8D6</item>
     </style>
     <!-- The selected tab, on the peanut-brown block: peanut cream with banana yellow -->
     <style name="PeanutsSolidSelected">
-        <item name="pnSolidBase">#FFFFF1D2</item>
-        <item name="pnSolidAccent">#FFFFD54F</item>
+        <item name="pnSolidBase">#FFE6F7FD</item>
+        <item name="pnSolidAccent">#FF36C5F0</item>
     </style>
     <!-- The game menu's rows and the quick menu's back button: the panel's text colour with banana yellow -->
     <style name="PeanutsSolidMenu">
-        <item name="pnSolidBase">#FFE8EAED</item>
-        <item name="pnSolidAccent">#FFFFD54F</item>
+        <item name="pnSolidBase">#FFF2F4F7</item>
+        <item name="pnSolidAccent">#FF36C5F0</item>
     </style>
     <!-- The game page's Cheats row (upstream's strings.xml): the cheats are the quick menu's Cheats tab now (InGamePanel) -->
     <string name="cheats_on">Cheat list in the quick menu (Cheats tab). Cheated values are stored when the game saves</string>

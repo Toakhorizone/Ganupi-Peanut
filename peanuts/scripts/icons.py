@@ -116,7 +116,9 @@ ICONS = {
     # Game content
     "dlc": [("k", "M12 5.6 16.8 8 12 10.4 7.2 8Z"), ("s", "M12 3.5 20.5 8 12 12.5 3.5 8Z"), ("s", "M3.5 12 12 16.5 20.5 12M3.5 16 12 20.5 20.5 16")],
     "companion": [("s", TOP_SCREEN), ("s", BOTTOM_SCREEN), ("k", rrect(7.25, 15.75, 9.5, 3, 1))],
-    "peanut": [("s", PEANUT), ("k", SEED_TOP), ("k", SEED_BOTTOM)],
+    # GANUPI: the app's mark is the Ganupi logo (ic_ganupi_logo: a game controller): its outline, a cross and the buttons. The name stays "peanut"
+    # so every place that asks for the app's mark (Settings › About, the setup's welcome, cover marks) shows it
+    "peanut": [("s", CONTROLLER), ("s", "M7.5 10.5v3M6 12h3"), ("k", circle(15.5, 11, 1.1)), ("k", circle(17.5, 13, 1.1))],
 
     # System
     "controller": [("s", CONTROLLER), ("s", "M7.5 10.5v4M5.5 12.5h4"), ("k", circle(16, 11.3, 1.25)), ("k", circle(18.2, 13.5, 1.25))],

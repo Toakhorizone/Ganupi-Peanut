@@ -20,7 +20,7 @@ static int gr_w, gr_h;
 static int g_rx, g_ry, g_rw, g_rh;   // the bars' box in the launcher's bitmap; g_rw or g_rh 0 = off
 static int gr_shift;                 // the leading transparent rows moved to the bottom of the copy (a bottom corner): the box is that many rows higher
 static _Atomic int gr_plain;   // pn_graph_plain: on-pace bars light grey (the pill) instead of green (the table, the default)
-static _Atomic int gr_solid;   // pn_graph_solid: the table's bars, on pace in the menu's yellow and slow orange, solid
+static _Atomic int gr_solid;   // pn_graph_solid: the table's bars, on pace in the menu's accent (GANUPI: Ganupi's cyan, Look.YELLOW, not the old yellow) and slow orange, solid
 static _Atomic int gr_bars = PN_GRAPH_BARS;   // the columns the box is split into (pn_graph_bars: the table 48, the pill fewer)
 static _Atomic int gr_corner = 1;    // the stats block's place, vka_ovl.h: 0 top left, 1 top right, 2 bottom left, 3 bottom right, 4 top centre, 6 bottom centre
 
@@ -63,7 +63,7 @@ void pn_graph_draw(uint8_t *px, int stride, int x, int y, int w, int h, const fl
         int bh = h * (bucket + 1) / 8;
         if (bh < 1) bh = 1;
         int plain = atomic_load(&gr_plain), solid = atomic_load(&gr_solid);
-        uint32_t rgb = f <= target * 1.15f ? (solid ? 0xFFD54F : plain ? 0xBDBDBD : 0x4CAF50) : f >= target * 2.0f ? 0xF44336 : solid || plain ? 0xFF9670 : 0xFFC107;   // very slow red; on pace / slow: green / yellow by default, light grey / orange (Look.BAD) on the pill (pn_graph_plain), yellow / orange on the table (pn_graph_solid)
+        uint32_t rgb = f <= target * 1.15f ? (solid ? 0x36C5F0 : plain ? 0xBDBDBD : 0x4CAF50) : f >= target * 2.0f ? 0xF44336 : solid || plain ? 0xFF9670 : 0xFFC107;   // very slow red; on pace / slow: green / yellow by default, light grey / orange (Look.BAD) on the pill (pn_graph_plain), yellow / orange on the table (pn_graph_solid)
         for (int r = h - bh; r < h; r++) {
             uint8_t *row = px + (size_t)(y + r) * stride + (size_t)x * 4;
             for (int c = x0; c < x1; c++) put(row + c * 4, rgb, solid ? 255 : 217);

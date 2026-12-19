@@ -36,6 +36,9 @@ def built_rows():
         kits = (UI / 'KitsUi.java').read_text(encoding='utf-8')
         rows += ROW.findall(between(kits, 'static View row(Activity a) {', '\n    }\n'))
         rows += ROW.findall(between(kits, 'static View modRow(Activity a) {', '\n    }\n'))   # in its place in an APK that brings its build kits
+    if 'SettingsGames.add(a, card);' in lib:   # GANUPI: the game list's row (Your games) is built in its own file
+        games = (UI / 'SettingsGames.java').read_text(encoding='utf-8')
+        rows += ROW.findall(between(games, 'static void add(Activity a, LinearLayout card) {', '\n    }\n'))
     # the folder rows (LibraryFolders.rows, called from add): Add folder, and one row of each folder titled by its kind (FolderKinds, issue #546)
     folders = (UI / 'LibraryFolders.java').read_text(encoding='utf-8')
     rows += ROW.findall(between(folders, 'static void rows(Activity a, LinearLayout card) {', '\n    }\n'))
@@ -85,7 +88,7 @@ class Mapping(unittest.TestCase):
 
     def test_icons_are_in_the_resources(self):
         sections, rows = table()
-        self.assertEqual([s[1] for s in sections], ['Library', 'Console', 'Graphics', 'Controls', 'Screens', 'Users', 'App', 'Help', 'Developer', 'About'])
+        self.assertEqual([s[1] for s in sections], ['Library', 'Build', 'Console', 'Graphics', 'Controls', 'Screens', 'Users', 'App', 'Help', 'Developer', 'About'])
         icons = {s[2] for s in sections} | {i for _, i in rows} | {'menu', 'close'}
         icons |= set(re.findall(r'\("[^"]+", "([\w-]+)", "\w+"\)', (UI / 'DeviceScreens.java').read_text(encoding='utf-8')))   # Screens on each kind of device
         icons |= {i for r in by_value() for i in r[2::2]}
@@ -217,8 +220,7 @@ class Wiring(unittest.TestCase):
         self.assertIn('for (SettingsSections.Section s : SettingsSections.ALL) if (!s.key.equals("about") && !s.key.equals("developer")) grid.add(s);',
                       overview, 'every section, as the sidebar has them: the grid, About and Developer')
         self.assertIn('appCard(a)', overview)
-        self.assertIn('SettingsSections.section("developer")', overview)
-        self.assertIn('r.view.setTag(new Entry(dev.key));', overview)
+        self.assertIn('// GANUPI: no Developer entry (SettingsSections.hidden)', overview)   # Ganupi Native hides Developer
         for name in ('private static View appCard(Activity a) {', 'private static View card(Activity a, SettingsSections.Section s) {'):
             body = between(page, name, '\n    }\n')
             self.assertIn('setTag(new Entry(s.key));', body, 'Back puts a controller on the card of the section it left (showHub, tileOf)')

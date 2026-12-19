@@ -6,19 +6,26 @@
 // width_u32 (the same for a 32-bit width in data), area_width_u32 and area_height_u32 (a 16:9 width and height that change together,
 // the pixel count about kept), nop (a BL the shape makes needless), ratio_fmov (an FDIV or LDR that leaves the ratio in a float
 // register becomes FMOV #imm8: the nearest value that instruction holds, within 3.2 % of the shape), ratio_movz and ratio_movk (the two
-// halves of the float 16/9 built in a register become the shape's). All rows are checked before any is written.
+// halves of the float 16/9 built in a register become the shape's), width_orr (GANUPI: a width made by ORR Wd,WZR,#imm, a logical immediate as
+// Mario Tennis Aces's docked 1920, becomes MOVZ Wd,#width for the shape), code_<word> (GANUPI: the instruction the row expects becomes
+// <word>, 8 hex as in the file, whatever the shape: code that follows the screen's own size where the game assumed 16:9, written only
+// with the other rows, so only when Fill is on), hscale_<f32> and wscale_<f32> (GANUPI: a MOVZ or MOVK that builds one half of the float
+// <f32>, its bits as 8 hex digits (c3b40000 for -360.0), a 16:9 layout's height or width, becomes that half of the float scaled to the shape: heights by (16/9) / shape
+// on a taller screen, widths by shape / (16/9) on a wider one, else kept; a MOVZ of the high half alone, with no MOVK for a low half of
+// zeros, takes the nearest high half). All rows are checked before any is written.
 #ifndef DM_ASPECT_PLAN_H
 #define DM_ASPECT_PLAN_H
 #include "fpslocker_plan.h"
 #include <math.h>
 #include <stdio.h>
-#define ASP_ROWS 64
-#define ASP_TEXT 8192
+#define ASP_ROWS 256   // GANUPI: 64 left no room for code caves (Mario Kart 8 Deluxe 4.0.1)
+#define ASP_TEXT 32768
 #define ASP_K169 (16.0 / 9.0)
 struct asp_row {
-  char kind;   // 'r' ratio_f32, 'w' width_movz, 'u' width_u32, 'a' area_width_u32, 'h' area_height_u32, 'n' nop, 'f' ratio_fmov, 'l' ratio_movz, 'k' ratio_movk
+  char kind;   // 'H' hscale_<f32>, 'W' wscale_<f32> (GANUPI), 'c' code_<word> (GANUPI), 'o' width_orr (GANUPI), 'r' ratio_f32, 'w' width_movz, 'u' width_u32, 'a' area_width_u32, 'h' area_height_u32, 'n' nop, 'f' ratio_fmov, 'l' ratio_movz, 'k' ratio_movk
   uint64_t off;
   uint32_t expected;
+  uint32_t lit;   // GANUPI: code_<word>'s word, or hscale_ / wscale_'s float bits
 };
 struct asp_plan {
   struct asp_row row[ASP_ROWS];
@@ -52,8 +59,47 @@ static inline unsigned asp_fmov_imm8(double shape) {
     }
   return best;
 }
+// GANUPI: the value of ORR Wd/Xd,ZR,#imm's logical immediate (N:immr:imms), 0 where it is not one or not below 2^32
+static inline uint64_t asp_orr_value(uint32_t w) {
+  unsigned n = (w >> 22) & 1, immr = (w >> 16) & 63, imms = (w >> 10) & 63, len = 0;
+  unsigned x = (n << 6) | (~imms & 63);
+  for (int i = 6; i >= 0; i--)
+    if (x & (1u << i)) { len = (unsigned)i; break; }
+  if (len < 1)
+    return 0;
+  unsigned esize = 1u << len, levels = esize - 1, s = imms & levels, r = immr & levels;
+  if (s == levels)
+    return 0;
+  uint64_t welem = (s + 1 == 64) ? ~0ull : ((1ull << (s + 1)) - 1), mask = esize == 64 ? ~0ull : ((1ull << esize) - 1);
+  uint64_t e = r ? (((welem >> r) | (welem << (esize - r))) & mask) : welem, v = 0;
+  for (unsigned i = 0; i < 64; i += esize)
+    v |= e << i;
+  return (w >> 31) ? v : (v & 0xffffffffull);
+}
 // The word a row writes for the shape, from the word it expects; 0 when the expected word is not what the kind takes
 static inline int asp_word(const struct asp_row *r, double shape, uint32_t *out) {
+  if (r->kind == 'c') {   // GANUPI: code_<word>: the row's own word
+    *out = r->lit;
+    return 1;
+  }
+  if (r->kind == 'H' || r->kind == 'W') {   // GANUPI: MOVZ / MOVK Wd,#imm16,LSL #(16 * hw), hw 0 or 1, holding that half of the float lit
+    uint32_t op = r->expected & 0xff800000u, hw = (r->expected >> 21) & 3, imm = (r->expected >> 5) & 0xffff;
+    if ((op != 0x52800000u && op != 0x72800000u) || hw > 1 || imm != (hw ? r->lit >> 16 : r->lit & 0xffff))
+      return 0;
+    float f;
+    memcpy(&f, &r->lit, 4);
+    double k = r->kind == 'H' ? ASP_K169 / shape : shape / ASP_K169;
+    if (!isfinite(f) || fabs((double)f) > 65536.0 || shape <= 0)
+      return 0;
+    f = (float)((double)f * (k > 1.0 ? k : 1.0));
+    uint32_t bits;
+    memcpy(&bits, &f, 4);
+    uint32_t half = hw ? bits >> 16 : bits & 0xffff;
+    if (hw && op == 0x52800000u && (r->lit & 0xffff) == 0 && (bits & 0xffff) >= 0x8000)   // a high half alone: the nearest
+      half = (half + 1) & 0xffff;
+    *out = (r->expected & ~(0xffffu << 5)) | (half << 5);
+    return 1;
+  }
   if (r->kind == 'r') {
     float f;
     memcpy(&f, &r->expected, 4);
@@ -70,6 +116,16 @@ static inline int asp_word(const struct asp_row *r, double shape, uint32_t *out)
     if (imm < 64 || w < 64 || w > 0xffff)
       return 0;
     *out = (r->expected & ~(0xffffu << 5)) | (w << 5);
+    return 1;
+  }
+  if (r->kind == 'o') {   // GANUPI: ORR Wd,WZR,#imm (sf 01 100100 N immr imms 11111 Rd) -> MOVZ Wd,#width, the same size and register
+    if ((r->expected & 0x7f8003e0u) != 0x320003e0u)
+      return 0;
+    uint64_t v = asp_orr_value(r->expected);
+    uint32_t w = v >= 64 && v <= 16384 ? asp_width((uint32_t)v, shape) : 0;
+    if (w < 64 || w > 0xffff)
+      return 0;
+    *out = (r->expected & 0x8000001fu) | 0x52800000u | (w << 5);
     return 1;
   }
   if (r->kind == 'u') {
@@ -143,10 +199,16 @@ static inline int asp_plan_parse(const char *spec, const char *build, struct asp
     struct asp_row r = {0};
     r.kind = !strcmp(f[1], "ratio_f32") ? 'r' : !strcmp(f[1], "width_movz") ? 'w' : !strcmp(f[1], "width_u32") ? 'u'
              : !strcmp(f[1], "area_width_u32") ? 'a' : !strcmp(f[1], "area_height_u32") ? 'h' : !strcmp(f[1], "nop") ? 'n' : !strcmp(f[1], "ratio_fmov") ? 'f'
-             : !strcmp(f[1], "ratio_movz") ? 'l' : !strcmp(f[1], "ratio_movk") ? 'k' : 0;
+             : !strcmp(f[1], "ratio_movz") ? 'l' : !strcmp(f[1], "ratio_movk") ? 'k' : !strcmp(f[1], "width_orr") ? 'o' : 0;
+    if (!r.kind && !strncmp(f[1], "code_", 5) && fpw_plan_word(f[1] + 5, &r.lit))   // GANUPI: code_<word>
+      r.kind = 'c';
+    if (!r.kind && (!strncmp(f[1], "hscale_", 7) || !strncmp(f[1], "wscale_", 7)) && strlen(f[1]) == 15 && strspn(f[1] + 7, "0123456789abcdef") == 8) {
+      r.lit = (uint32_t)strtoul(f[1] + 7, NULL, 16);   // GANUPI: hscale_ / wscale_<f32>: the float's bits as a number (-360.0f is c3b40000)
+      r.kind = f[1][0] == 'h' ? 'H' : 'W';
+    }
     if (!r.kind || f[2][0] != 'm' || !fpw_plan_hex(f[2] + 1, &r.off) || !fpw_plan_word(f[3], &r.expected))
       return -1;
-    if (strchr("wnflk", r.kind) && (r.off & 3))
+    if (strchr("wnflkocHW", r.kind) && (r.off & 3))
       return -1;
     uint32_t probe;
     if (!asp_word(&r, 21.0 / 9.0, &probe))   // the expected word must be one the kind takes, whatever the build

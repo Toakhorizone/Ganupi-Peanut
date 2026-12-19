@@ -51,7 +51,7 @@ public final class ModShareActivity extends Activity {
         }
         Intent i = getIntent();
         Uri u = Intent.ACTION_SEND.equals(i.getAction()) ? i.getParcelableExtra(Intent.EXTRA_STREAM) : i.getData();
-        if (u == null) { end("Nothing added", "This share holds no file. Share a mod's zip with Peanuts Native."); return; }
+        if (u == null) { end("Nothing added", "This share holds no file. Share a mod's zip with Ganupi Native."); return; }
         String[] meta = meta(u);
         new Thread(() -> take(u, meta[0], i.getType() != null ? i.getType() : getContentResolver().getType(u), meta[1] == null ? -1 : Long.parseLong(meta[1])), "peanuts-mod-share").start();
     }
@@ -61,11 +61,11 @@ public final class ModShareActivity extends Activity {
         byte[] head = head(u);
         ModShare.Kind kind = ModShare.kind(name, mime, head);
         if (kind == ModShare.Kind.RAR || kind == ModShare.Kind.SEVEN_ZIP) {
-            end("Not added", "Peanuts Native adds zip files. Extract this " + (kind == ModShare.Kind.RAR ? "RAR" : "7z") + " file with a file manager, then share a zip with "
-                    + "Peanuts Native, or add the folder in the game's Mods & Cheats.");
+            end("Not added", "Ganupi Native adds zip files. Extract this " + (kind == ModShare.Kind.RAR ? "RAR" : "7z") + " file with a file manager, then share a zip with "
+                    + "Ganupi Native, or add the folder in the game's Mods & Cheats.");
             return;
         }
-        if (kind != ModShare.Kind.ZIP) { end("Not added", "This file is not a zip, so nothing was added. Share a mod's zip with Peanuts Native."); return; }
+        if (kind != ModShare.Kind.ZIP) { end("Not added", "This file is not a zip, so nothing was added. Share a mod's zip with Ganupi Native."); return; }
         String local = ModImportUi.localPath(this, u);
         File zip = local != null && new File(local).canRead() ? new File(local) : null;
         boolean own = zip == null;

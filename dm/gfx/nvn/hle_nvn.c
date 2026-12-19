@@ -1797,11 +1797,45 @@ NVN(nvnCommandBufferSetScissor, void, NVNcommandBuffer *c, int x, int y, int w, 
     *REC(c, OP_SCISSOR, p_scissor) = (p_scissor){x, y, w, h}; }
 NVN(nvnCommandBufferSetDepthRange, void, NVNcommandBuffer *c, float n, float f) {
     *REC(c, OP_DEPTH_RANGE, p_depth_range) = (p_depth_range){n, f}; }
-// The record binds its own copy of the program and its keys (nvn_progsnap.h): the game may finalize the program and reuse its memory before the replay reads the record
+// GANUPI: the program copies of BindProgram records, one per distinct copy (the program's bytes, its keys), kept by the host for the run and never changed once made.
+// The copy used to sit in the record itself: 8909cf09 made every BindProgram record 16 + 168 bytes, and Mario Tennis Aces, which binds programs often and gives its
+// command buffers a fixed pool with no out-of-memory handler, then ran out of command memory on its world map (frame ~3200 in every run): the host lent a segment, and the
+// replay read the records there as programs that hold none ("a draw names program memory that holds no program"), skipping 41 % of the draws: the island, the sea and the
+// sky were black. 0.2.1 (a pointer, 16 bytes) never ran short. A record now names the shared copy, so it is 16 bytes again and the copy still outlives the game's object
+static pthread_mutex_t g_psi_mu = PTHREAD_MUTEX_INITIALIZER;
+static prog_snap_t **g_psi; static size_t g_psi_cap, g_psi_n;   // open addressing by the copy's hash
+enum { PSI_CAP = 1u << 20 };   // copies kept at most (168 MB); past it a record carries its copy, as before
+static uint64_t psi_hash(const prog_snap_t *s) { const uint8_t *b = (const uint8_t *)s; uint64_t h = 1469598103934665603ull; for (size_t i = 0; i < sizeof *s; i++) h = (h ^ b[i]) * 1099511628211ull; return h; }
+static const prog_t *prog_intern(const prog_t *g, const uint8_t (*key)[8], uint8_t ok) {
+    prog_snap_t s; memset(&s, 0, sizeof s);   // (the padding too: the copy's bytes are its identity)
+    if (nvn_prog_snap(&s, g, key, ok) != &s.p) return g;   // no initialized program: as is
+    uint64_t h = psi_hash(&s); const prog_t *out = NULL;
+    pthread_mutex_lock(&g_psi_mu);
+    if (g_psi_n * 2 >= g_psi_cap && g_psi_n < PSI_CAP) {   // grow to keep the table at most half full
+        size_t nc = g_psi_cap ? g_psi_cap * 2 : 4096; prog_snap_t **nt = calloc(nc, sizeof *nt);
+        if (nt) { for (size_t i = 0; i < g_psi_cap; i++) if (g_psi[i]) { size_t j = psi_hash(g_psi[i]) & (nc - 1); while (nt[j]) j = (j + 1) & (nc - 1); nt[j] = g_psi[i]; }
+                  free(g_psi); g_psi = nt; g_psi_cap = nc; }
+    }
+    if (g_psi_cap && g_psi_n * 2 < g_psi_cap) {
+        size_t j = h & (g_psi_cap - 1);
+        while (g_psi[j] && memcmp(g_psi[j], &s, sizeof s)) j = (j + 1) & (g_psi_cap - 1);
+        if (!g_psi[j] && (g_psi[j] = malloc(sizeof s))) {
+            memcpy(g_psi[j], &s, sizeof s); g_psi_n++;
+            if (g_psi_n == 1 || !(g_psi_n & (g_psi_n - 1))) LOG("[nvn] BindProgram: %zu program copies kept by the host (the records name them)", g_psi_n);
+        }
+        if (g_psi[j]) out = &g_psi[j]->p;
+    }
+    pthread_mutex_unlock(&g_psi_mu);
+    return out;   // NULL: the table is full or memory ran out
+}
+// The record binds a copy of the program and its keys (nvn_progsnap.h): the game may finalize the program and reuse its memory before the replay reads the record
 NVN(nvnCommandBufferBindProgram, void, NVNcommandBuffer *c, const NVNprogram *p, int stages) {
-    p_bind_program *r = (p_bind_program *)rec(c, OP_BIND_PROGRAM, SNAP_OFF(p_bind_program) + sizeof(prog_snap_t));
     const prog_t *g = (const prog_t *)p; uint8_t key[6][8]; uint8_t ok = g && g->magic == PROG_MAGIC ? pk_copy(g, key) : 0;
-    r->prog = nvn_prog_snap((prog_snap_t *)((uint8_t *)r + SNAP_OFF(p_bind_program)), g, ok ? (const uint8_t (*)[8])key : NULL, ok); r->stages = stages;
+    const prog_t *in = prog_intern(g, ok ? (const uint8_t (*)[8])key : NULL, ok);   // GANUPI: the host's shared copy (above)
+    p_bind_program *r;
+    if (in) { r = REC(c, OP_BIND_PROGRAM, p_bind_program); r->prog = in; r->stages = stages; }
+    else { r = (p_bind_program *)rec(c, OP_BIND_PROGRAM, SNAP_OFF(p_bind_program) + sizeof(prog_snap_t));
+           r->prog = nvn_prog_snap((prog_snap_t *)((uint8_t *)r + SNAP_OFF(p_bind_program)), g, ok ? (const uint8_t (*)[8])key : NULL, ok); r->stages = stages; }
     if (g && r->prog == g) { static int red;
         if (red++ < 4) LOG("[RED] BindProgram of an object that is no initialized program (magic %08x): recorded as is; the replay skips its draws while it is not one", g->magic); }
 }
