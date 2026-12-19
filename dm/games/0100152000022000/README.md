@@ -60,7 +60,7 @@ The game builds Mii heads from the console's MiiModel system data, starting at b
 <!-- PEANUTS begin: picture shapes -->
 ## Picture shapes (Android)
 
-**Untested.** Game settings › Display offers **Fill the screen** on 4.0.0 through 2 `aspect_plan` rows that nobody has seen on a device (the game is not in `peanuts/aspect-tested.tsv`, and the Fill choice says so). They are every place this build's main has the width,height pairs in data, from a scan of the code on 2026-11-21 with each expected word read on the pack; no community patch stands behind them. With Fill the 3D view may follow the screen, the HUD and menus may not, or the game may draw wrongly or not start. Fit and Stretch are unchanged. Open: every screen, at any shape.
+<!-- GANUPI --> **Seen on 4.0.1; 4.0.0 not yet.** Game settings › Display offers **Fill the screen** through 2 `aspect_plan` rows a build: 4.0.0's from a scan of the code on 2026-11-21, 4.0.1's (its one 1280,720 pair, 0x820 earlier) from a scan of a 4.0.1 pack on 2026-12-19; no community patch stands behind them. On a Lenovo TB323FU (3040x1904, 16:10) 4.0.1 with Fill renders about 1214x760, the pixel count kept: the title screen and a race fill the screen at 60 fps with round shapes right. The menus' 2D layer stays 1280x720 at 1:1 in the middle of that, so on a screen taller than 16:9 the menus show white bands above and below (50 px of 1904 each) and lose about 2.6 % at each side; the B and OK buttons touch the edges. Fit and Stretch are unchanged. Open: 4.0.0 on a device, and wider-than-16:9 screens.
 
 <!-- PEANUTS end -->
 
