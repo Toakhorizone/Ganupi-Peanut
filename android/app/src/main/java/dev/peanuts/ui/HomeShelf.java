@@ -97,6 +97,7 @@ final class HomeShelf extends ViewGroup implements FocusGlide.Part {
     }
 
     int chosen() { return sel; }
+    int smallPx() { return small; }   // GANUPI: Library keeps the fitted sizes
 
     /** The covers' sizes again (Library fits the large one to the room the page leaves): laid out anew */
     void resize(int bigPx, int smallPx) {

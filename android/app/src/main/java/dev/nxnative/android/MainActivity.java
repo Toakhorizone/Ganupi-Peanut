@@ -327,7 +327,7 @@ public final class MainActivity extends Activity {
         dev.peanuts.ui.BottomScreen.home(this, () -> page(true));   // PEANUTS: bottom screen (dev.peanuts.ui.BottomScreen)
         Ondevice.attach(this, content, content.getChildCount());   // a game being prepared and its progress (hidden when there is none)
         fixGap(content, Ui.GAP);
-        gameBox = new LinearLayout(this);
+        gameBox = new LinearLayout(this) { @Override public boolean hasOverlappingRendering() { return false; } };   // GANUPI: its fade at the start (Library) draws each part faded, not one layer cut at the column: the covers out to the screen's edges stay whole
         gameBox.setOrientation(LinearLayout.VERTICAL);
         Ui.add(content, gameBox, 16);
         refresh();

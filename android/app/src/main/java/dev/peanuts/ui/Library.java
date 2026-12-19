@@ -790,9 +790,26 @@ public final class Library {
 
     // ---- The scan ----
 
+    /** GANUPI: Home's games held out of sight while the process's first scan reads the folders (at most HOLD_MS): they show once, with a fade, not twice with a jump */
+    private boolean heldForScan;
+    private static final long HOLD_MS = 1500;
+
+    private void showHeld() {
+        if (!heldForScan) return;
+        heldForScan = false;
+        if (box == null) return;
+        if (Motion.on()) box.animate().alpha(1f).setDuration(240).start(); else box.setAlpha(1f);
+    }
+
     private void scan() {
         if (scanning) return;
         scanning = true;
+        if (!everScanned && box != null && !SetupPage.needed(a)) {   // GANUPI: the app's start: Home waits for the folders before it shows its games
+            heldForScan = true;
+            box.animate().cancel();
+            box.setAlpha(0f);
+            box.postDelayed(this::showHeld, HOLD_MS);
+        }
         render();
         new Thread(() -> { try {
             List<LibraryScanner.Title> t = new LibraryScanner(a).scan();
@@ -816,6 +833,7 @@ public final class Library {
                 everScannedHere = true;
                 kits();
                 if (box != null && box.isAttachedToWindow()) refresh.run(); else render();   // upstream's list again too (Prepare and the add above put games into it)
+                if (heldForScan && box != null) box.postDelayed(this::showHeld, 120);   // GANUPI: once the new rows are laid out and the focus is back on its game
                 PackImportUi.scanned(a);   // a pack picked while Android made the process anew (GitHub issue #44) goes on now that the game is known
                 LibrarySettings.scanned();   // Settings › Library › Rescan says what it found
             });
@@ -839,7 +857,7 @@ public final class Library {
             for (LibraryScanner.Title x : t)   // the fonts and build id every ready game's env needs (GameEnv)
                 if (x.status == LibraryScanner.Status.READY && x.launch != null) { GameEnv.ensureDefaults(a, x.titleId); GameEnv.ensureBuildId(a, x.titleId, x.launch); }
         } catch (RuntimeException e) {   // a failed scan must not leave the library "scanning" for good
-            UI.post(() -> { scanning = false; if (current == this) { render(); PackImportUi.scanned(a); LibrarySettings.scanned(); } });   // a waiting pick: its checks say what is wrong
+            UI.post(() -> { scanning = false; if (current == this) { render(); showHeld(); PackImportUi.scanned(a); LibrarySettings.scanned(); } });   // a waiting pick: its checks say what is wrong
         } }, "peanuts-scan").start();
     }
 
@@ -1597,6 +1615,7 @@ public final class Library {
         List<Row> rows = rows();
         if (rows.isEmpty()) BottomScreen.idle(false);   // bottom screen: logo
 
+        if (BuildPipeline.queueNow() == null) BuildPipeline.queue(a);   // GANUPI: the queue read before Home's first drawing (a small file): a queued game is there at once, Home does not jump when it is read later
         Build b = build;
         if (b != null && b.failed && b.step.equals("prepare")) pc = null;   // a build that stopped in Prepare: one card, this build's (its Retry builds again), not upstream's failed card beside it
         boolean buildCard = b != null && !(b.step.equals("prepare") && pc != null && !b.failed);   // during Prepare upstream's own card is the card
@@ -2554,7 +2573,7 @@ public final class Library {
         if (k.queued) m = CoverMarks.queued(a, markDp, BuildPipeline.queueNow() == null ? 0 : BuildPipeline.queueNow().place(k.qi));
         else if (k.stopped || k.queueStopped) m = round(markDp, R.color.bn_danger_tint, R.color.bn_danger, "stop", R.color.bn_danger);
         else if (k.building) {
-            CoverMarks.BuildPill pill = new CoverMarks.BuildPill(a, markDp, k.ownBuild ? Math.max(0, b.percent) : -1, k.letter);
+            CoverMarks.BuildPill pill = new CoverMarks.BuildPill(a, markDp, -1, k.letter);   // GANUPI: the hammer alone: Building and its percent are under the name
             if (k.ownBuild) { coverPill = pill; if (pillGrown != b.id) { pillGrown = b.id; pill.grow(); } }   // it grows from the round mark once, when the build starts
             m = pill;
         } else if (st == READY && k.found != null) m = k.askFound ? round(markDp, R.color.bn_banana, edge, "update", R.color.bn_on_banana) : round(markDp, R.color.bn_tint, 0, "update", R.color.bn_accent);
@@ -2881,7 +2900,9 @@ public final class Library {
         });
         made[0] = sh;
         shelf = sh;
-        sh.set(views, at, PUi.dp(a, big), PUi.dp(a, small), PUi.dp(a, carousel ? 16 : 14));
+        String fitKey = view + "|" + widthDp() + "x" + heightDp() + "|" + dual + "|" + beside;   // GANUPI: the size fit() found the last time, for the same screen
+        boolean known = fitKey.equals(fittedKey) && fittedBig > 0;
+        sh.set(views, at, known ? fittedBig : PUi.dp(a, big), known ? fittedSmall : PUi.dp(a, small), PUi.dp(a, carousel ? 16 : 14));   // drawn anew at that size: no first frame at the guess
         chosenId = ids.get(at);
         sh.setFocusedByDefault(true);   // a controller's first focus on Home: the strip (homeHeader)
         if (firstCover == null) firstCover = sh;
@@ -2945,6 +2966,10 @@ public final class Library {
     /** The least large cover on a stage, in dp: the Thor's 411 dp top screen with the facts and Play under a Carousel's cover still holds it */
     private static final int LEAST = 80;
 
+    /** GANUPI: the strip's covers as fit() last sized them (px), and for which view and screen: Home drawn again starts at that size, not at the guess */
+    private static String fittedKey;
+    private static int fittedBig, fittedSmall;
+
     private void fit(HomeShelf sh, int forView, boolean beside, int widest) {
         LinearLayout st = stage;
         android.view.ViewTreeObserver vto = sh.getViewTreeObserver();   // the window's, while the strip is attached: removed from it, not from a detached strip's own
@@ -2973,8 +2998,11 @@ public final class Library {
                     pg.setOnScrollChangeListener(null);                    // scrolls again and nothing is out of reach
                     stageLocked = false;
                 }
-                if (Math.abs(big - sh.getHeight()) <= PUi.dp(a, 4)) return;
                 int small = smallFor(big, beside);
+                if (Math.abs(big - sh.getHeight()) > PUi.dp(a, 4)) { fittedBig = big; fittedSmall = small; }
+                else { fittedBig = sh.getHeight(); fittedSmall = sh.smallPx(); }
+                fittedKey = forView + "|" + widthDp() + "x" + heightDp() + "|" + dual + "|" + beside;
+                if (Math.abs(big - sh.getHeight()) <= PUi.dp(a, 4)) return;
                 sh.resize(big, small);
                 if (beside && facts.getLayoutParams() instanceof FrameLayout.LayoutParams) {
                     FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) facts.getLayoutParams();
@@ -3145,16 +3173,16 @@ public final class Library {
         String said = String.valueOf(k.state);
         if (!k.building && st == READY) said = said.equals("Ready") ? "" : said.startsWith("Ready, ") ? said.substring(7) : said;
         Build bb = build;
-        if (k.ownBuild && !k.stopped && bb != null) {   // GANUPI: a game being built: a loading bar under its name, no words
+        ProgressBar underBar = null;
+        if (k.ownBuild && !k.stopped && bb != null) {   // GANUPI: a game being built: Building and its percent under its name, a loading bar under them
             ProgressBar bar = new ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal);
             bar.setMax(100);
             bar.setProgress(Math.max(0, bb.percent));
             bar.setProgressTintList(ColorStateList.valueOf(PUi.col(a, R.color.bn_accent)));
             bar.setProgressBackgroundTintList(ColorStateList.valueOf(0x40FFFFFF));
             bar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            line.addView(bar, new LinearLayout.LayoutParams(PUi.dp(a, 220), PUi.dp(a, 6)));
+            underBar = bar;
             coverBar = bar;
-            said = "";
         }
         if (!said.isEmpty()) {
             TextView sw = PUi.text(a, said, 15, k.stateColor, 600);
@@ -3177,6 +3205,12 @@ public final class Library {
         LinearLayout.LayoutParams lineLp = PUi.wrap();
         lineLp.topMargin = PUi.dp(a, 4);
         facts.addView(line, lineLp);
+        if (underBar != null) {
+            LinearLayout.LayoutParams ul = new LinearLayout.LayoutParams(PUi.dp(a, 220), PUi.dp(a, 6));
+            ul.topMargin = PUi.dp(a, 8);
+            ul.gravity = along;
+            facts.addView(underBar, ul);
+        }
         if (dual) return;   // the bottom screen's card has the rest
 
         if (!homeTimes && e != null && e.ms > 0 && !k.building && st == READY) {   // GANUPI: only how long it was played, under its name
@@ -3979,7 +4013,7 @@ public final class Library {
 
     /** The build's state into the card and the cover that show it; fresh: the views were just built (a bar shows its value as it is, later values animate their fill) */
     private void updateBuildCard(Build b, boolean fresh) {
-        if (coverPill != null && !b.failed) coverPill.percent(b.percent);
+        // GANUPI: the cover's pill is the hammer alone (no percent): the words and the bar under the name say how far
         if (coverBar != null && !b.failed) coverBar.setProgress(b.percent);   // GANUPI: the loading bar under the building game's name on Home   // the building cover's pill, Compact's words and the large cover's line (the Building filter not chosen)
         for (TextView w : new TextView[] {coverWords, factsBuild}) {
             if (w == null) continue;
