@@ -32,7 +32,7 @@ public final class PrepareCover extends FrameLayout {
     private boolean skipped, closed;
 
     /** driver: the GPU driver's name as the settings show it, null for the system's; playAnyway: the step stops and the game starts; close: the game is left */
-    public PrepareCover(Activity a, String titleId, String name, String driver, Runnable playAnyway, Runnable close) {
+    public PrepareCover(Activity a, String titleId, String name, String driver, Runnable playAnyway, Runnable close) {   // GANUPI: playAnyway is not offered
         super(a);
         setClickable(true);   // nothing under it takes a touch
         setBackgroundColor(PUi.col(a, R.color.bn_bg));
@@ -85,27 +85,40 @@ public final class PrepareCover extends FrameLayout {
         cp.topMargin = PUi.dp(a, 10);
         col.addView(count, cp);
 
-        addView(col, new LayoutParams(-2, -2, Gravity.CENTER));
+        // GANUPI: Cancel under the cover, its key's glyph before it (B on a controller), as a console's loading screen; no Play anyway
+        LinearLayout cancel = new LinearLayout(a);
+        cancel.setOrientation(LinearLayout.HORIZONTAL);
+        cancel.setGravity(Gravity.CENTER_VERTICAL);
+        cancel.setPadding(PUi.dp(a, 14), PUi.dp(a, 8), PUi.dp(a, 18), PUi.dp(a, 8));
+        cancel.setBackground(ThemeParts.pressable(a, ThemeParts.Part.BUTTON, PUi.col(a, R.color.bn_tint), PUi.dp(a, 22), 0, 0));
+        ImageView glyph = new ImageView(a);
+        glyph.setImageDrawable(BottomScreen.keyGlyph(a, "B", 22));
+        cancel.addView(glyph, new LinearLayout.LayoutParams(PUi.dp(a, 22), PUi.dp(a, 22)));
+        TextView cw = PUi.text(a, "Cancel", 15, R.color.bn_text, 600);
+        LinearLayout.LayoutParams cwl = PUi.wrap();
+        cwl.leftMargin = PUi.dp(a, 10);
+        cancel.addView(cw, cwl);
+        cancel.setContentDescription("Cancel: leave the game. Shaders prepared up to the last half minute are kept");
+        cancel.setOnClickListener(v -> cancel());
+        cancel.setFocusable(false);   // the B key cancels; a finger taps it
+        LinearLayout.LayoutParams xl = new LinearLayout.LayoutParams(-2, -2);
+        xl.topMargin = PUi.dp(a, 22);
+        col.addView(cancel, xl);
+        this.close = close;
 
-        // Top right, as Home's header: Play anyway (what is prepared so far is kept, the rest at the next start) and Close
-        LinearLayout actions = new LinearLayout(a);
-        actions.setOrientation(LinearLayout.HORIZONTAL);
-        final View[] play = new View[1];
-        play[0] = Library.headerAction(a, R.drawable.ic_play, "Play anyway", "Play anyway: start the game now and prepare the rest next time", null, v -> {
-            if (skipped) return;
-            skipped = true;
-            play[0].setAlpha(0.4f);
-            count.setText("Starting the game");   // (a large one can take most of a minute)
-            playAnyway.run();
-        });
-        actions.addView(play[0], PUi.wrap());
-        View shut = Library.headerAction(a, R.drawable.ic_close, "Close", "Close: leave the game. Shaders prepared up to the last half minute are kept", null, v -> { if (closed) return; closed = true; close.run(); });
-        LinearLayout.LayoutParams sp = PUi.wrap();
-        sp.leftMargin = PUi.dp(a, 14);
-        actions.addView(shut, sp);
-        LayoutParams ap = new LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
-        ap.topMargin = PUi.dp(a, 16); ap.rightMargin = PUi.dp(a, 20);
-        addView(actions, ap);
+        addView(col, new LayoutParams(-2, -2, Gravity.CENTER));
+    }
+
+    private final Runnable close;
+
+    /** GANUPI: leave the game (Cancel, or B on a controller): once */
+    public void cancel() { if (closed) return; closed = true; close.run(); }
+
+    /** GANUPI: B on a controller cancels (GameActivity sends the pad's keys here while this shows); true when it took the key */
+    public boolean padKey(android.view.KeyEvent e) {
+        if (e.getKeyCode() != android.view.KeyEvent.KEYCODE_BUTTON_B) return false;
+        if (e.getAction() == android.view.KeyEvent.ACTION_UP && !e.isCanceled()) cancel();
+        return true;
     }
 
     /** done of total, from the host (Native.prewarmProgress) */
