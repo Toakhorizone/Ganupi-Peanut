@@ -18,8 +18,8 @@
 #include "fpslocker_plan.h"
 #include <math.h>
 #include <stdio.h>
-#define ASP_ROWS 64
-#define ASP_TEXT 8192
+#define ASP_ROWS 160   // GANUPI: 64 left no room for code caves (Mario Kart 8 Deluxe 4.0.1)
+#define ASP_TEXT 16384
 #define ASP_K169 (16.0 / 9.0)
 struct asp_row {
   char kind;   // 'H' hscale_<f32>, 'W' wscale_<f32> (GANUPI), 'c' code_<word> (GANUPI), 'o' width_orr (GANUPI), 'r' ratio_f32, 'w' width_movz, 'u' width_u32, 'a' area_width_u32, 'h' area_height_u32, 'n' nop, 'f' ratio_fmov, 'l' ratio_movz, 'k' ratio_movk

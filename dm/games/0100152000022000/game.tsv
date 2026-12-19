@@ -94,6 +94,101 @@ aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_897b00f0	m0x3cb8cc	0038221e
 aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_2d154bbd	m0x3cb8d4	0d082b1e
 aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_897b00f0	m0x3cb8d8	2038231e
 aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_2e194bbd	m0x3cb8f4	0e082b1e
+# GANUPI 2026-12-19: the loading screen (cm_LoadScreen_00) and the full-screen panes of menu pages grown to the view. Code in the zero
+# padding after .text (main+0xb55af0..0xb56000), sizes from the grown 2D rect table (main+0x133eb14 / +0xb18, half width / height).
+# 1) The loading page's update (main+0x4a039c) ends in `b main+0x8bbec4`; main+0x4a043c branches to main+0xb55b00 instead, which scales the
+#    loading layout's root pane (page+0x1e0 -> +0x40 ui2d::Layout -> +0x18 root; scale +0x48/+0x4c, flag +0x58 bit 0x10 = matrix dirty) by
+#    max(width / 640, height / 360, 1) on both axes (no stretch; the picture's sides lose what the screen's shape does not show).
+# 2) The pages' shared default update (main+0x4618f0, `b main+0x8bb6d8`; the race start's "Start Grand Prix?" page among them) branches to
+#    main+0xb55c00, which grows each pane of the page's main layout (page+0x28 -> +0x18 root) at depth 1 or 2 that is at least 1280x720
+#    (size +0x50/+0x54) to the view's full size: veils and backgrounds cover the screen.
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_b1d51a14	m0x4a043c	a26e1014
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_4a3f00b0	m0xb55b00	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_40154bbd	m0xb55b04	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_41194bbd	m0xb55b08	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_0b84a852	m0xb55b0c	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_6201271e	m0xb55b10	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_0018221e	m0xb55b14	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_8b76a852	m0xb55b18	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_6201271e	m0xb55b1c	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_2118221e	m0xb55b20	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_0068211e	m0xb55b24	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_01102e1e	m0xb55b28	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_0068211e	m0xb55b2c	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_09f040f9	m0xb55b30	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_290100b4	m0xb55b34	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_292140f9	m0xb55b38	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_e90000b4	m0xb55b3c	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_290d40f9	m0xb55b40	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_a90000b4	m0xb55b44	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_2001092d	m0xb55b48	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_2b614139	m0xb55b4c	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_6b011c32	m0xb55b50	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_2b610139	m0xb55b54	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_db98f517	m0xb55b58	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_c4d01b14	m0x4618f0	7a671114
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_ef031eaa	m0xb55c00	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_4a3f00b0	m0xb55c04	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_40154bbd	m0xb55c08	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_41194bbd	m0xb55c0c	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_0028201e	m0xb55c10	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_2128211e	m0xb55c14	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_0b94a852	m0xb55c18	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_6401271e	m0xb55c1c	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_8b86a852	m0xb55c20	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_6501271e	m0xb55c24	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_091440f9	m0xb55c28	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_03000094	m0xb55c2c	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_fe030faa	m0xb55c30	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_a996f517	m0xb55c34	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_e90500b4	m0xb55c38	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_290d40f9	m0xb55c3c	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_a90500b4	m0xb55c40	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_2c810091	m0xb55c44	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_2d1540f9	m0xb55c48	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_10088052	m0xb55c4c	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_2d0500b4	m0xb55c50	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_bf010ceb	m0xb55c54	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_e0040054	m0xb55c58	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_10060071	m0xb55c5c	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_ab040054	m0xb55c60	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_ae2100d1	m0xb55c64	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_c20d4a2d	m0xb55c68	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_4020241e	m0xb55c6c	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_2b010054	m0xb55c70	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_6020251e	m0xb55c74	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_eb000054	m0xb55c78	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_4268201e	m0xb55c7c	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_6368211e	m0xb55c80	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_c20d0a2d	m0xb55c84	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_cb614139	m0xb55c88	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_6b011c32	m0xb55c8c	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_cb610139	m0xb55c90	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_ca810091	m0xb55c94	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_d11540f9	m0xb55c98	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_09088052	m0xb55c9c	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_710200b4	m0xb55ca0	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_3f020aeb	m0xb55ca4	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_20020054	m0xb55ca8	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_29050071	m0xb55cac	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_eb010054	m0xb55cb0	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_2e2200d1	m0xb55cb4	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_c20d4a2d	m0xb55cb8	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_4020241e	m0xb55cbc	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_2b010054	m0xb55cc0	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_6020251e	m0xb55cc4	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_eb000054	m0xb55cc8	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_4268201e	m0xb55ccc	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_6368211e	m0xb55cd0	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_c20d0a2d	m0xb55cd4	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_cb614139	m0xb55cd8	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_6b011c32	m0xb55cdc	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_cb610139	m0xb55ce0	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_310640f9	m0xb55ce4	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_eeffff17	m0xb55ce8	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_ad0540f9	m0xb55cec	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_d8ffff17	m0xb55cf0	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_c0035fd6	m0xb55cf4	00000000
 # PEANUTS end
 # PEANUTS begin: Peanuts Local (dev.peanuts.local.LdnGames): Play together marked Tested. 4.0.1: a full race between two Android devices, each as host once
 # (2026-11-29). The play hints: the game's short name, its local mode, where the player's name shows
