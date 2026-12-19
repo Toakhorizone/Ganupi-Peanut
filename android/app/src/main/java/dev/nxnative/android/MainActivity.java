@@ -593,6 +593,7 @@ public final class MainActivity extends Activity {
         ExitWatch.resume(this);
         dev.peanuts.play.PlayMode.renew(this);   // the Nextendo game token renewed in the background, so the next Play reads a fresh one
         updateTick();   // a game that ended unexpectedly: "The game stopped unexpectedly", once (and every 2 s while a game runs and Home shows)
+        GanupiHome.resume(this);   // GANUPI: a new install asks to load the Ganupi folder's settings.ini; the saves and builds set up there once
     }
 
     private void onResumeViews() {
@@ -610,6 +611,7 @@ public final class MainActivity extends Activity {
         Ondevice.pause(this);
         ExitWatch.pause();
         updateUi.removeCallbacks(updateRun);
+        GanupiHome.writeLater(this);   // GANUPI: every setting into <game folder>/Ganupi/settings.ini (a game starting, the app left)
         super.onPause();
     }
 
