@@ -36,7 +36,9 @@ import java.util.Set;
 /**
  * {@code <first game folder>/Ganupi/}:
  * <ul>
- * <li>{@code settings.ini}: every settings file of the app (shared_prefs, read from disk so the game process's writes are in it too), written when the launcher
+ * <li>{@code games/<name> [<title ID>]/graphics.ini}: each game's own settings (graphics, frame rate, driver, controls: every "key@title ID"), without the
+ *     title ID on each key; left out of settings.ini and loaded with it.</li>
+ * <li>{@code settings.ini}: every other setting of the app (shared_prefs, read from disk so the game process's writes are in it too), written when the launcher
  *     goes to the background. Never keys or firmware: those are files the player imports, never settings, and they never go here.</li>
  * <li>{@code saves/}: Settings › Library › Saves folder, set here once when none is set (DefaultSaves copies every save across, nothing deleted).</li>
  * <li>{@code builds/}: Settings › Library › Build folder, set here once when none is set; a game's pack in the app's storage moves into it while no game
@@ -50,7 +52,10 @@ public final class GanupiHome {
     private GanupiHome() {}
 
     private static final String TAG = "GanupiHome";
-    public static final String DIR = "Ganupi", FILE = "settings.ini";
+    public static final String DIR = "Ganupi", FILE = "settings.ini", GAMES = "games", GAME_FILE = "graphics.ini";
+    /** A game's own setting: "<key>@<title ID>" (Prefs.gameKey) */
+    private static final java.util.regex.Pattern GAME_KEY = java.util.regex.Pattern.compile("(.+)@([0-9A-Fa-f]{16})"),
+            GAME_FOLDER = java.util.regex.Pattern.compile(".*\\[([0-9A-Fa-f]{16})\\]");
     private static final int FORMAT = 1;
     /** Its own state, never written to settings.ini: whether this install looked for one, the folders set up, where it came from */
     private static final String STATE = "ganupi_home";
@@ -132,23 +137,13 @@ public final class GanupiHome {
         return b.toString();
     }
 
-    /** settings.ini: comments, format and written at the top, then a [section] for each settings file with a line "key = type:value" for each setting */
-    static String toIni(Context c, JSONObject prefs, long when) throws JSONException {
-        String version = "";
-        try { version = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName; } catch (android.content.pm.PackageManager.NameNotFoundException e) { /* none */ }
-        StringBuilder b = new StringBuilder();
-        b.append("; Ganupi Native settings\n")
-                .append("; Written by ").append(c.getPackageName()).append(' ').append(version).append(" on ")
-                .append(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.ROOT).format(new java.util.Date(when))).append('\n')
-                .append("; A new install of Ganupi finds this file and asks: Load settings, or Start fresh. Keys and firmware are never kept here.\n")
-                .append("; Each line is  key = type:value  (s text, b true or false, i number, l long number, f decimal, set a list). \\n is a new line.\n\n")
-                .append("format = ").append(FORMAT).append('\n')
-                .append("written = ").append(when).append('\n');
+    private static void sections(StringBuilder b, JSONObject prefs) throws JSONException {
         List<String> files = new ArrayList<>();
         for (Iterator<String> it = prefs.keys(); it.hasNext(); ) files.add(it.next());
         java.util.Collections.sort(files);
         for (String file : files) {
             JSONObject one = prefs.getJSONObject(file);
+            if (one.length() == 0) continue;
             List<String> keys = new ArrayList<>();
             for (Iterator<String> it = one.keys(); it.hasNext(); ) keys.add(it.next());
             java.util.Collections.sort(keys);
@@ -159,7 +154,101 @@ public final class GanupiHome {
                 b.append(escKey(k)).append(" = ").append(t).append(':').append(esc(v)).append('\n');
             }
         }
+    }
+
+    /** settings.ini: comments, format and written at the top, then a [section] for each settings file with a line "key = type:value" for each setting */
+    static String toIni(Context c, JSONObject prefs, long when) throws JSONException {
+        String version = "";
+        try { version = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName; } catch (android.content.pm.PackageManager.NameNotFoundException e) { /* none */ }
+        StringBuilder b = new StringBuilder();
+        b.append("; Ganupi Native settings\n")
+                .append("; Written by ").append(c.getPackageName()).append(' ').append(version).append(" on ")
+                .append(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.ROOT).format(new java.util.Date(when))).append('\n')
+                .append("; A new install of Ganupi finds this file and asks: Load settings, or Start fresh. Keys and firmware are never kept here.\n")
+                .append("; Each game's own settings are in games/<name> [<title ID>]/graphics.ini, loaded with this file.\n")
+                .append("; Each line is  key = type:value  (s text, b true or false, i number, l long number, f decimal, set a list). \\n is a new line.\n\n")
+                .append("format = ").append(FORMAT).append('\n')
+                .append("written = ").append(when).append('\n');
+        sections(b, prefs);
         return b.toString();
+    }
+
+    /** A game's graphics.ini: its own settings ({file: {key without "@title ID": [type, value]}}). No time in it, so the same settings make the same file */
+    static String toGameIni(String id, String name, JSONObject own) throws JSONException {
+        StringBuilder b = new StringBuilder();
+        b.append("; Ganupi Native: ").append(name == null ? id : name).append(", its own settings (graphics, frame rate, driver, controls)\n")
+                .append("; Loaded with ../../settings.ini when a new install chooses Load settings. A setting not here is the app's default.\n")
+                .append("; Each line is  key = type:value  (s text, b true or false, i number, l long number, f decimal, set a list). \\n is a new line.\n\n")
+                .append("format = ").append(FORMAT).append('\n')
+                .append("title = ").append(id).append('\n');
+        sections(b, own);
+        return b.toString();
+    }
+
+    /** Takes every game's own settings ("key@title ID") out of prefs: {title ID: {file: {key: [type, value]}}}, the keys without their title ID */
+    private static java.util.TreeMap<String, JSONObject> splitGames(JSONObject prefs) throws JSONException {
+        java.util.TreeMap<String, JSONObject> out = new java.util.TreeMap<>();
+        for (Iterator<String> fi = prefs.keys(); fi.hasNext(); ) {
+            String file = fi.next();
+            JSONObject one = prefs.getJSONObject(file);
+            List<String> keys = new ArrayList<>();
+            for (Iterator<String> it = one.keys(); it.hasNext(); ) keys.add(it.next());
+            for (String k : keys) {
+                java.util.regex.Matcher m = GAME_KEY.matcher(k);
+                if (!m.matches()) continue;
+                String id = m.group(2).toUpperCase(java.util.Locale.ROOT);
+                JSONObject g = out.get(id);
+                if (g == null) out.put(id, g = new JSONObject());
+                JSONObject gf = g.optJSONObject(file);
+                if (gf == null) g.put(file, gf = new JSONObject());
+                gf.put(m.group(1), one.get(k));
+                one.remove(k);
+            }
+        }
+        return out;
+    }
+
+    /** Each game's name, from the game list (games › list) */
+    private static java.util.Map<String, String> gameNames(JSONObject prefs) {
+        java.util.Map<String, String> out = new java.util.HashMap<>();
+        try {
+            JSONArray l = new JSONArray(prefs.getJSONObject("games").getJSONArray("list").getString(1));
+            for (int i = 0; i < l.length(); i++) {
+                JSONObject g = l.optJSONObject(i);
+                if (g != null && g.has("title_id")) out.put(g.getString("title_id").toUpperCase(java.util.Locale.ROOT), g.optString("name", null));
+            }
+        } catch (JSONException | RuntimeException e) { /* no list: folders by title ID */ }
+        return out;
+    }
+
+    /** games/<name> [<title ID>]: the folder there for the title ID, whatever its name, else a new one named after the game */
+    private static File gameFolder(File home, String id, String name) {
+        File games = new File(home, GAMES);
+        File[] have = games.listFiles(File::isDirectory);
+        if (have != null) for (File d : have) {
+            java.util.regex.Matcher m = GAME_FOLDER.matcher(d.getName());
+            if (m.matches() && m.group(1).equalsIgnoreCase(id)) return d;
+        }
+        String clean = name == null ? "" : name.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "").trim();
+        if (clean.length() > 60) clean = clean.substring(0, 60).trim();
+        return new File(games, (clean.isEmpty() ? "" : clean + " ") + "[" + id + "]");
+    }
+
+    /** Writes text to dir/name through a .tmp file; nothing when the file holds it already. A file this install did not write (own false: one it chose
+     *  not to load) is kept first as <name>-before-<stamp>.ini */
+    private static void put(File dir, String name, String text, boolean own, String stamp) throws IOException {
+        File to = new File(dir, name);
+        byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+        if (to.isFile() && Arrays.equals(Files.readAllBytes(to.toPath()), bytes)) return;
+        if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("cannot create " + dir);
+        if (to.isFile() && !own)
+            Files.copy(to.toPath(), new File(dir, name.replace(".ini", "") + "-before-" + stamp + ".ini").toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        File tmp = new File(dir, name + ".tmp");
+        try (FileOutputStream out = new FileOutputStream(tmp)) {
+            out.write(bytes);
+            out.getFD().sync();
+        }
+        if (!tmp.renameTo(to)) { Files.copy(tmp.toPath(), to.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING); tmp.delete(); }
     }
 
     /** settings.ini back into {file: {key: [type, value]}}; written[0] gets its time. A file of another format, or none at all, is refused */
@@ -196,34 +285,32 @@ public final class GanupiHome {
                 }
             } catch (NumberFormatException | JSONException e) { /* a line someone changed: left out */ }
         }
-        if (format != FORMAT || all.length() == 0) throw new JSONException("not a settings.ini of this app");
+        if (format != FORMAT || all.length() == 0) throw new JSONException("not a settings file of this app");
         return all;
     }
 
-    /** Writes settings.ini now (the caller's thread: not the UI's). Nothing without All files access or a game folder; the same settings are not written twice.
-     *  A file there that this install did not write (one it chose not to load: Start fresh) is kept first as settings-before-&lt;time&gt;.ini */
+    /** Writes settings.ini and each game's graphics.ini now (the caller's thread: not the UI's). Nothing without All files access or a game folder, nor
+     *  before this install chose to load the files there or not; the same settings are not written twice */
     static synchronized void write(Context c) {
         File home = home(c);
         if (home == null || !Environment.isExternalStorageManager()) return;
+        SharedPreferences st = state(c);
+        if (!st.getBoolean("checked", false)) return;   // the question about the files there comes first: never over them before it
         try {
             JSONObject prefs = collect(c);
             if (!prefs.has("peanuts")) return;   // nothing set up yet: never over a good file with an empty one
             String body = prefs.toString();
             if (body.equals(lastWritten)) return;
             long now = System.currentTimeMillis();
-            String ini = toIni(c, prefs, now);
-            if (!home.isDirectory() && !home.mkdirs()) { Log.w(TAG, "cannot create " + home); return; }
-            File tmp = new File(home, FILE + ".tmp"), to = new File(home, FILE);
-            SharedPreferences st = state(c);
-            if (to.isFile() && !st.getBoolean("own_file", false)) {
-                String stamp = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.ROOT).format(new java.util.Date(now));
-                Files.copy(to.toPath(), new File(home, "settings-before-" + stamp + ".ini").toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            String stamp = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.ROOT).format(new java.util.Date(now));
+            boolean own = st.getBoolean("own_file", false);
+            java.util.Map<String, String> names = gameNames(prefs);
+            java.util.TreeMap<String, JSONObject> games = splitGames(prefs);
+            for (java.util.Map.Entry<String, JSONObject> g : games.entrySet()) {
+                String name = names.get(g.getKey());
+                put(gameFolder(home, g.getKey(), name), GAME_FILE, toGameIni(g.getKey(), name, g.getValue()), own, stamp);
             }
-            try (FileOutputStream out = new FileOutputStream(tmp)) {
-                out.write(ini.getBytes(StandardCharsets.UTF_8));
-                out.getFD().sync();
-            }
-            if (!tmp.renameTo(to)) { Files.copy(tmp.toPath(), to.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING); tmp.delete(); }
+            put(home, FILE, toIni(c, prefs, now), own, stamp);
             st.edit().putBoolean("own_file", true).apply();
             lastWritten = body;
         } catch (IOException | JSONException | RuntimeException e) {
@@ -298,8 +385,28 @@ public final class GanupiHome {
         return best;
     }
 
+    /** settings.ini, with each game folder's graphics.ini beside it put back into it as "key@title ID" */
     private static JSONObject read(File f, long[] written) throws IOException, JSONException {
-        return fromIni(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8), written);
+        JSONObject prefs = fromIni(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8), written);
+        File[] games = new File(f.getParentFile(), GAMES).listFiles(File::isDirectory);
+        if (games != null) for (File d : games) {
+            java.util.regex.Matcher m = GAME_FOLDER.matcher(d.getName());
+            File g = new File(d, GAME_FILE);
+            if (!m.matches() || !g.isFile()) continue;
+            String id = m.group(1).toUpperCase(java.util.Locale.ROOT);
+            try {
+                JSONObject own = fromIni(new String(Files.readAllBytes(g.toPath()), StandardCharsets.UTF_8), null);
+                for (Iterator<String> fi = own.keys(); fi.hasNext(); ) {
+                    String file = fi.next();
+                    JSONObject from = own.getJSONObject(file), to = prefs.optJSONObject(file);
+                    if (to == null) prefs.put(file, to = new JSONObject());
+                    for (Iterator<String> ki = from.keys(); ki.hasNext(); ) { String k = ki.next(); to.put(k + "@" + id, from.get(k)); }
+                }
+            } catch (IOException | JSONException e) {
+                Log.w(TAG, g + " not read: " + e);
+            }
+        }
+        return prefs;
     }
 
     private static boolean looking;
@@ -322,7 +429,7 @@ public final class GanupiHome {
         }
         if (!Environment.isExternalStorageManager() || looking) return;
         boolean fresh = dev.peanuts.PeanutsPrefs.gameDir(a) == null;
-        if (st.getBoolean("checked", false)) { if (!fresh) folders(a); return; }
+        if (st.getBoolean("checked", false)) { if (!fresh) { folders(a); writeLater(a); } return; }   // back from a game: its panel's changes into graphics.ini
         looking = true;
         new Thread(() -> {
             File f = null; JSONObject prefs = null; long[] when = {0};
@@ -343,7 +450,7 @@ public final class GanupiHome {
                 String saved = when[0] > 0 ? " (saved " + java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(new java.util.Date(when[0])) + ")" : "";
                 new dev.peanuts.ui.Sheet(a).setTitle("Ganupi settings found")
                         .setMessage("Settings from an earlier install were found in " + file.getParent() + saved + ".\n\n"
-                                + "Load settings: your games, their saves and builds, the folders and every setting come back, ready to play without a new build.\n\n"
+                                + "Load settings: your games, their saves and builds, the folders, every setting and each game's graphics.ini come back, ready to play without a new build.\n\n"
                                 + (fresh ? "Start fresh: set up the app from the start. " : "Keep these settings: this install stays as it is. ")
                                 + "The file is kept either way.")
                         .setPositiveButton("Load settings", (d, w) -> restore(a, file, got))
