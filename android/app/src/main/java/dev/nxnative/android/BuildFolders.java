@@ -92,7 +92,8 @@ public final class BuildFolders {
     public static File dir(File root, String titleId) {
         String id = titleId.toUpperCase(Locale.ROOT);
         File f = find(root, id);
-        return f != null ? f : new File(root, freshName(root, id));
+        if (f != null) { mark(f, id); return f; }   // a folder found by its name (a build made it since): marked now, so a rename keeps it
+        return new File(root, freshName(root, id));
     }
 
     // ---- the folders made before ----

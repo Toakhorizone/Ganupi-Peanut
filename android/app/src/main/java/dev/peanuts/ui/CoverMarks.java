@@ -50,14 +50,21 @@ final class CoverMarks {
         TextView t = new TextView(c);
         t.setText("New");
         t.setAllCaps(false);
-        t.setTextColor(PUi.col(c, R.color.bn_on_banana));
+        // GANUPI: in the theme's colours: the dark theme's black with white words, the light theme's white with black words
+        boolean light = Themes.light(c, Themes.current(c));
+        android.util.TypedValue tv = new android.util.TypedValue();
+        int ground = c.getTheme().resolveAttribute(android.R.attr.colorBackground, tv, true) && tv.type >= android.util.TypedValue.TYPE_FIRST_COLOR_INT
+                && tv.type <= android.util.TypedValue.TYPE_LAST_COLOR_INT ? tv.data : light ? 0xFFFFFFFF : 0xFF000000;
+        int fill = 0xFF000000 | (light ? 0xFFFFFF : ground & 0xFFFFFF), words = light ? 0xFF000000 : 0xFFFFFFFF;
+        if (light && android.graphics.Color.luminance(ground) > 0.8f) fill = 0xFF000000 | ground;
+        t.setTextColor(words);
         t.setTypeface(PUi.face(800));
         t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, Math.max(10f, markDp * 0.5f));
         t.setGravity(Gravity.CENTER);
         t.setIncludeFontPadding(false);
         int h = PUi.dp(c, markDp);
         t.setPadding(PUi.dp(c, markDp * 0.4f), 0, PUi.dp(c, markDp * 0.4f), 0);
-        t.setBackground(PUi.round(PUi.col(c, R.color.bn_banana), h / 2f, edged ? PUi.col(c, R.color.bn_on_banana) : 0, edged ? PUi.dp(c, 1.5f) : 0));
+        t.setBackground(PUi.round(fill, h / 2f, edged ? words : 0, edged ? PUi.dp(c, 1.5f) : 0));
         t.setElevation(PUi.dp(c, 2));
         t.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO);   // the cover's description says it
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, h, Gravity.TOP | Gravity.START);

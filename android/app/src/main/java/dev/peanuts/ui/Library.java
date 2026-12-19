@@ -190,6 +190,7 @@ public final class Library {
     private Button buildGoOn;   // the build card's Go on anyway, shown while the packer waits in a heat pause it lifts (BuildPipeline.goOnOffered, GitHub #803)
     private ProgressBar buildBar;
     // the building game's cover parts (null when they do not show: the Building filter shows the card instead)
+    private ProgressBar coverBar;   // GANUPI: the running build's loading bar under its name (Home)
     private CoverMarks.BuildPill coverPill;   // the running build's pill: its percent is written in place
     private View coverMark;                   // the building cover's mark, whatever it is (it shakes when the build stops)
     private TextView coverWords;              // Compact's words for it
@@ -1630,7 +1631,7 @@ public final class Library {
             case READY: show.addAll(rd); break;
             case BUILD: show.addAll(bd); break;
             case NO_PROFILE: show.addAll(np); break;
-            default: show.addAll(rd);   // GANUPI: Home: only the games ready to play
+            default: show.addAll(bl); show.addAll(rd);   // GANUPI: Home: the games being built (dimmed, their percent), then the ones ready to play
         }
         int hidden = hiddenGameCount();
         view = HomeViews.of(PeanutsPrefs.homeView(a));
@@ -1666,7 +1667,7 @@ public final class Library {
         tiles.clear(); keyed.clear(); coverOf.clear(); paneBox = null; chosenCell = null; gridInto = null;
         if (lazy != null) { lazy.stop(); lazy = null; }
         lostKey = null; restoreKey = null;   // the removal above is not a focus lost to restore at the next rebuild
-        buildStatus = null; buildBody = null; buildPct = null; buildBar = null; buildGoOn = null; coverPill = null; coverMark = null; coverWords = null; factsBuild = null;
+        buildStatus = null; buildBody = null; buildPct = null; buildBar = null; buildGoOn = null; coverPill = null; coverBar = null; coverMark = null; coverWords = null; factsBuild = null;
         firstCover = null;
         shelf = null; shelfCovers = Collections.emptyList(); facts = null; stage = null; keyBar = null; consoleDock = null;
         stageBox(false);   // shelf() takes the window's height for Row and Carousel again
@@ -1723,7 +1724,7 @@ public final class Library {
             note = PUi.add(box, PUi.small(a, (dirs.size() == 1 ? "No games found in " + dirs.get(0) + ". Put NSP, NSZ, XCI, XCZ, .nup files or dump folders there"
                     : "No games found in your " + dirs.size() + " game folders. Put NSP, NSZ, XCI, XCZ, .nup files or dump folders in one of them") + ", then Rescan (Settings › Library)."), 8);
         }
-        if (note == null && !scanning && rd.isEmpty() && !rows.isEmpty() && find.isEmpty())   // GANUPI: Home with no game ready yet
+        if (note == null && !scanning && rd.isEmpty() && bl.isEmpty() && !rows.isEmpty() && find.isEmpty())   // GANUPI: Home with no game ready yet (nor building)
             note = emptyHome();   // GANUPI: in the middle of the screen, with the logo and Open Library
         SettingsGames.refresh();   // GANUPI: Settings › Library's list follows the scan and the builds
         if (note != null && !hadNote) Motion.fadeIn(note);
@@ -2501,6 +2502,12 @@ public final class Library {
         tiles.put(r.id(), tile);
         cover.addView(tile);
         k.tile = tile;
+        if (k.building) {   // GANUPI: a game being built: its cover darker until it is ready, its percent on the pill, a loading bar under its name
+            float rr = ThemeParts.radius(a, ThemeParts.Part.COVER, PUi.dp(a, 16));
+            View shade = new View(a);
+            shade.setBackground(PUi.round(0x8C000000, rr, 0, 0));
+            cover.addView(shade, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, PUi.dp(a, coverDp)));
+        }
         if (!k.building && st == NO_PROFILE) {   // no profile: the cover greyed under the NO SUPPORT tape (peanuts only on a small one)
             CoverMarks.greyed(tile);
             cover.addView(new CoverMarks.Tape(a, PUi.dp(a, 16)), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, PUi.dp(a, coverDp)));
@@ -2526,7 +2533,7 @@ public final class Library {
 
         Runnable manageOrSheet = r.game != null ? () -> toPage(r, null) : () -> sheet(r.title);
         k.plays = !k.building && st == READY && r.game != null;
-        if (k.building) { k.tap = () -> BuildsPage.open(a, r.id()); k.hold = manageOrSheet; }   // Builds shows it (its steps, its place, why it stopped); hold: its page's Build area says it too
+        if (k.building) { k.tap = () -> BuildsPage.open(a, r.id()); k.hold = manageOrSheet; }   // Builds shows it (its steps, its place, why it stopped); hold: its page's Build area says it too   // Builds shows it (its steps, its place, why it stopped); hold: its page's Build area says it too
         else if (st == READY) { UpdateFound.Found f = k.found; k.tap = k.askFound ? () -> askFound(r, f) : k.kitFix ? () -> askKitFix(r) : k.plays ? () -> play(r) : () -> sheet(r.title); k.hold = manageOrSheet; }
         else if (st == BUILD) { k.tap = r.title != null ? () -> sheet(r.title) : () -> toPage(r, null); k.hold = k.tap; }
         else { k.tap = manageOrSheet; k.hold = manageOrSheet; }   // listed: Banana's Manage (the sentence, Remove from list); scanned: the sheet (Profile.missing's sentence)
@@ -3137,6 +3144,18 @@ public final class Library {
         // GANUPI: Home lists only games that play, so it does not say Ready (nor its check): only what else there is to say (an update, a fix)
         String said = String.valueOf(k.state);
         if (!k.building && st == READY) said = said.equals("Ready") ? "" : said.startsWith("Ready, ") ? said.substring(7) : said;
+        Build bb = build;
+        if (k.ownBuild && !k.stopped && bb != null) {   // GANUPI: a game being built: a loading bar under its name, no words
+            ProgressBar bar = new ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal);
+            bar.setMax(100);
+            bar.setProgress(Math.max(0, bb.percent));
+            bar.setProgressTintList(ColorStateList.valueOf(PUi.col(a, R.color.bn_accent)));
+            bar.setProgressBackgroundTintList(ColorStateList.valueOf(0x40FFFFFF));
+            bar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            line.addView(bar, new LinearLayout.LayoutParams(PUi.dp(a, 220), PUi.dp(a, 6)));
+            coverBar = bar;
+            said = "";
+        }
         if (!said.isEmpty()) {
             TextView sw = PUi.text(a, said, 15, k.stateColor, 600);
             sw.setSingleLine(true);
@@ -3960,7 +3979,8 @@ public final class Library {
 
     /** The build's state into the card and the cover that show it; fresh: the views were just built (a bar shows its value as it is, later values animate their fill) */
     private void updateBuildCard(Build b, boolean fresh) {
-        if (coverPill != null && !b.failed) coverPill.percent(b.percent);   // the building cover's pill, Compact's words and the large cover's line (the Building filter not chosen)
+        if (coverPill != null && !b.failed) coverPill.percent(b.percent);
+        if (coverBar != null && !b.failed) coverBar.setProgress(b.percent);   // GANUPI: the loading bar under the building game's name on Home   // the building cover's pill, Compact's words and the large cover's line (the Building filter not chosen)
         for (TextView w : new TextView[] {coverWords, factsBuild}) {
             if (w == null) continue;
             w.setText(b.failed ? "Build stopped" : PUi.joined("Building", b.percent + " %"));
