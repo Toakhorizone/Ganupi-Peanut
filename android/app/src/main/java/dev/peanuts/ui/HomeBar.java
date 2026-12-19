@@ -104,6 +104,11 @@ public final class HomeBar extends LinearLayout {
             word.setIncludeFontPadding(false);
             word.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
             word.setVisibility(GONE);
+            if (labels(c) && name != null) {   // GANUPI: room for words: the button's name beside its icon, in the text's colour
+                word.setText(name);
+                word.setTextColor(PUi.col(c, R.color.bn_text));
+                word.setVisibility(VISIBLE);
+            }
             LayoutParams wl = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             wl.setMarginStart(PUi.dp(c, 2));
             wl.setMarginEnd(PUi.dp(c, 6));
@@ -120,6 +125,14 @@ public final class HomeBar extends LinearLayout {
             v.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
             addView(v, 0, new LayoutParams(PUi.dp(getContext(), ICON), PUi.dp(getContext(), ICON)));
         }
+    }
+
+    /**
+     * GANUPI: whether the bar has room for its buttons' names beside their icons: a screen at least 700 dp wide (a tablet either way up, a phone on its side
+     * with room to spare; a narrow one keeps the icons alone, their names said when reached or held)
+     */
+    public static boolean labels(Context c) {
+        return c.getResources().getConfiguration().screenWidthDp >= 700;
     }
 
     /** An icon's button; key: a controller key's glyph on the icon's corner (Settings' X), or null */

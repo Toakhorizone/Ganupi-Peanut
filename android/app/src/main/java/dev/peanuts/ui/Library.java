@@ -403,7 +403,8 @@ public final class Library {
             if (!dock) sort.setVisibility(View.VISIBLE);   // GANUPI: Sort in the bar beside Find and Settings, its Z-A mark alone
             if (!dock) view.setVisibility(View.GONE);   // GANUPI: one view on Home   // GANUPI: the columns, while All games shows; Home opens it from the footer   // GANUPI: All games, while there is more than one
             findCaption.setText(findText.isEmpty() ? "Find" : findText);
-            if (!dock) findCaption.setVisibility(findText.isEmpty() ? View.GONE : View.VISIBLE);   // the bar: icons alone; Find's words beside its icon while it filters
+            if (!dock) findCaption.setVisibility(findText.isEmpty() && !HomeBar.labels(a) ? View.GONE : View.VISIBLE);   // the bar: Find's words beside its icon while it filters; GANUPI: with room, every button's name
+            if (!dock) findCaption.setTextColor(PUi.col(a, findText.isEmpty() ? R.color.bn_text : R.color.bn_accent));
             press(find).setContentDescription(findText.isEmpty() ? "Find a game" : "Find: " + findText);
             Drawable d;
             if (dock) d = CoverMarks.icon(a, HomeViews.ICONS[homeView], PUi.col(a, R.color.bn_text));
