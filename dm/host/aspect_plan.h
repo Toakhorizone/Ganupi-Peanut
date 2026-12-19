@@ -7,7 +7,9 @@
 // the pixel count about kept), nop (a BL the shape makes needless), ratio_fmov (an FDIV or LDR that leaves the ratio in a float
 // register becomes FMOV #imm8: the nearest value that instruction holds, within 3.2 % of the shape), ratio_movz and ratio_movk (the two
 // halves of the float 16/9 built in a register become the shape's), width_orr (GANUPI: a width made by ORR Wd,WZR,#imm, a logical immediate as
-// Mario Tennis Aces's docked 1920, becomes MOVZ Wd,#width for the shape). All rows are checked before any is written.
+// Mario Tennis Aces's docked 1920, becomes MOVZ Wd,#width for the shape), code_<word> (GANUPI: the instruction the row expects becomes
+// <word>, 8 hex as in the file, whatever the shape: code that follows the screen's own size where the game assumed 16:9, written only
+// with the other rows, so only when Fill is on). All rows are checked before any is written.
 #ifndef DM_ASPECT_PLAN_H
 #define DM_ASPECT_PLAN_H
 #include "fpslocker_plan.h"
@@ -17,9 +19,10 @@
 #define ASP_TEXT 8192
 #define ASP_K169 (16.0 / 9.0)
 struct asp_row {
-  char kind;   // 'o' width_orr (GANUPI), 'r' ratio_f32, 'w' width_movz, 'u' width_u32, 'a' area_width_u32, 'h' area_height_u32, 'n' nop, 'f' ratio_fmov, 'l' ratio_movz, 'k' ratio_movk
+  char kind;   // 'c' code_<word> (GANUPI), 'o' width_orr (GANUPI), 'r' ratio_f32, 'w' width_movz, 'u' width_u32, 'a' area_width_u32, 'h' area_height_u32, 'n' nop, 'f' ratio_fmov, 'l' ratio_movz, 'k' ratio_movk
   uint64_t off;
   uint32_t expected;
+  uint32_t lit;   // GANUPI: code_<word>'s word
 };
 struct asp_plan {
   struct asp_row row[ASP_ROWS];
@@ -72,6 +75,10 @@ static inline uint64_t asp_orr_value(uint32_t w) {
 }
 // The word a row writes for the shape, from the word it expects; 0 when the expected word is not what the kind takes
 static inline int asp_word(const struct asp_row *r, double shape, uint32_t *out) {
+  if (r->kind == 'c') {   // GANUPI: code_<word>: the row's own word
+    *out = r->lit;
+    return 1;
+  }
   if (r->kind == 'r') {
     float f;
     memcpy(&f, &r->expected, 4);
@@ -172,9 +179,11 @@ static inline int asp_plan_parse(const char *spec, const char *build, struct asp
     r.kind = !strcmp(f[1], "ratio_f32") ? 'r' : !strcmp(f[1], "width_movz") ? 'w' : !strcmp(f[1], "width_u32") ? 'u'
              : !strcmp(f[1], "area_width_u32") ? 'a' : !strcmp(f[1], "area_height_u32") ? 'h' : !strcmp(f[1], "nop") ? 'n' : !strcmp(f[1], "ratio_fmov") ? 'f'
              : !strcmp(f[1], "ratio_movz") ? 'l' : !strcmp(f[1], "ratio_movk") ? 'k' : !strcmp(f[1], "width_orr") ? 'o' : 0;
+    if (!r.kind && !strncmp(f[1], "code_", 5) && fpw_plan_word(f[1] + 5, &r.lit))   // GANUPI: code_<word>
+      r.kind = 'c';
     if (!r.kind || f[2][0] != 'm' || !fpw_plan_hex(f[2] + 1, &r.off) || !fpw_plan_word(f[3], &r.expected))
       return -1;
-    if (strchr("wnflko", r.kind) && (r.off & 3))
+    if (strchr("wnflkoc", r.kind) && (r.off & 3))
       return -1;
     uint32_t probe;
     if (!asp_word(&r, 21.0 / 9.0, &probe))   // the expected word must be one the kind takes, whatever the build

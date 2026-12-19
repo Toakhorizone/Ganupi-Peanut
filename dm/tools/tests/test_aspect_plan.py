@@ -82,6 +82,14 @@ int main(void) {
  memset(image,0,sizeof image);put(0x100,0x32190fe8);
  assert(asp_plan_apply(&p,image,sizeof image,asp_shape("3040:1904"))==1 && get(0x100)==(0x52800008u|(1724u<<5)));
  assert(asp_plan_parse("a6ce40dc3aedb1becacd2f1ff4515307,width_orr,m0x100,08f080d2",bid,&p)==-1);    // a MOVZ is width_movz's
+ // GANUPI: code_<word>: the expected instruction becomes the row's word (8 hex as in the file), checked like every other row
+ assert(asp_plan_parse("a6ce40dc3aedb1becacd2f1ff4515307,code_1f2003d5,m0x100,e80f1932",bid,&p)==1);
+ memset(image,0,sizeof image);put(0x100,0x32190fe8);
+ assert(asp_plan_apply(&p,image,sizeof image,asp_shape("3040:1904"))==1 && get(0x100)==0xd503201fu);
+ memset(image,0,sizeof image);put(0x100,0x32190fe9);
+ assert(asp_plan_apply(&p,image,sizeof image,asp_shape("3040:1904"))==-2 && get(0x100)==0x32190fe9u);   // another word there: nothing written
+ assert(asp_plan_parse("a6ce40dc3aedb1becacd2f1ff4515307,code_1f2003d,m0x100,e80f1932",bid,&p)==-1);    // seven hex
+ assert(asp_plan_parse("a6ce40dc3aedb1becacd2f1ff4515307,code_1f2003d5,m0x102,e80f1932",bid,&p)==-1);   // not word-aligned
  return 0;
 }'''
         with tempfile.TemporaryDirectory() as d:
@@ -99,7 +107,7 @@ int main(void) {
             text=tsv.read_text(encoding='utf-8')
             for r in rows:
                 self.assertEqual(len(r),5,f'{tsv}: {r}')
-                self.assertRegex(r[1],r'^[0-9a-f]{32}$');self.assertIn(r[2],('ratio_f32','width_movz','width_u32','area_width_u32','area_height_u32','nop','ratio_fmov','ratio_movz','ratio_movk','width_orr'))
+                self.assertRegex(r[1],r'^[0-9a-f]{32}$');self.assertTrue(r[2] in ('ratio_f32','width_movz','width_u32','area_width_u32','area_height_u32','nop','ratio_fmov','ratio_movz','ratio_movk','width_orr') or __import__('re').fullmatch(r'code_[0-9a-f]{8}',r[2]),r[2])
                 self.assertRegex(r[3],r'^m0x[0-9a-f]+$');self.assertRegex(r[4],r'^[0-9a-f]{8}$')
                 self.assertIn(f'main={r[1]}',text,f'{tsv}: {r[1]} is not one of the profile\'s main builds')
         self.assertGreater(seen,0)
