@@ -48,12 +48,12 @@ shader_note	Mario Kart 8 Deluxe shaders
 # NOT SEEN ON A DEVICE. Every place the 4.0.0 pack's main has the width,height pairs in data (a scan of the code on 2026-11-21, no community patch behind them):
 # the 3D view may follow the screen, the 2D layer may not, or the game may draw wrongly or not start with Fill. Fit is unchanged. Take out the
 # rows that prove wrong, and list the game in peanuts/aspect-tested.tsv once a device has shown the rest right (the note says what was seen).
-aspect_plan	2c336a9bcf79c3040ce506cdd391b578	area_width_u32	m0xf74514	00050000
-aspect_plan	2c336a9bcf79c3040ce506cdd391b578	area_height_u32	m0xf74518	d0020000
-# GANUPI: 4.0.1, the one 1280,720 pair in its main's data (0x820 before 4.0.0's; a scan of the pack's main on 2026-12-19). Seen on a TB323FU (peanuts/aspect-tested.tsv):
-# the 3D view fills the screen; the menus' 2D layer stays 1280x720 at 1:1 and leaves white bands above and below on a 16:10 screen
-aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	area_width_u32	m0xf73cf4	00050000
-aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	area_height_u32	m0xf73cf8	d0020000
+# GANUPI: a width row only, the height kept at 720: the menus' and the HUD's 2D layer is laid out on the same size, so with 720 rows it covers the picture top to
+# bottom (the sides lose what the shape asks: 5 % each on 16:10). The area rows (the pixel count kept, 1214x760 on 16:10) left 2D white bands above and below.
+aspect_plan	2c336a9bcf79c3040ce506cdd391b578	width_u32	m0xf74514	00050000
+# GANUPI: 4.0.1, the one 1280,720 pair in its main's data (0x820 before 4.0.0's; a scan of the pack's main on 2026-12-19). Seen on a TB323FU, 16:10
+# (peanuts/aspect-tested.tsv): 1150x720, the title, the menus and a race cover the screen
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	width_u32	m0xf73cf4	00050000
 # PEANUTS end
 # PEANUTS begin: Peanuts Local (dev.peanuts.local.LdnGames): Play together marked Tested. 4.0.1: a full race between two Android devices, each as host once
 # (2026-11-29). The play hints: the game's short name, its local mode, where the player's name shows
