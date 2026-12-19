@@ -164,7 +164,7 @@ public final class PeanutsPrefs {
 
     public static File buildGameDir(String root, String titleId) {
         if (root == null || root.isEmpty() || !validTitleId(titleId)) return null;
-        return new File(root, titleId.toUpperCase(Locale.ROOT));
+        return dev.nxnative.android.BuildFolders.dir(new File(root), titleId);   // GANUPI: <build folder>/<game's name>, found by its .title mark
     }
 
     public static List<File> buildGameDirs(Context c, String titleId) {

@@ -74,6 +74,20 @@ final class Game implements GameList.View {
         }
     }
 
+    /** GANUPI: every entry's pack folder under a moved build folder (BuildFolders.renameOld: old path → new path) at its new place */
+    static void relocate(Context c, Map<String, String> moved) {
+        synchronized (Game.class) {
+            List<Game> list = load(c), out = new ArrayList<>();
+            boolean changed = false;
+            for (Game x : list) {
+                String p = BuildFolders.moved(x.packDir, moved), g = BuildFolders.moved(x.gameDir, moved);
+                changed |= !p.equals(x.packDir) || !g.equals(x.gameDir);
+                out.add(new Game(x.titleId, x.name, g, p, x.used));
+            }
+            if (changed) save(c, out);
+        }
+    }
+
     // ---- One entry per game ----
 
     private static final Map<String, String> keys = new HashMap<>();

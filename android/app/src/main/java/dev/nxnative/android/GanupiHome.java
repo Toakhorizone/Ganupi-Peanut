@@ -43,7 +43,8 @@ import java.util.Set;
  * <li>{@code Driver/}: a copy of each GPU driver zip downloaded in the app (a driver is loaded only from the app's own files, which an uninstall removes);
  *     after Load settings, every zip there is installed again, so the games' driver choices find their driver.</li>
  * <li>{@code saves/}: Settings › Library › Saves folder, set here once when none is set (DefaultSaves copies every save across, nothing deleted).</li>
- * <li>{@code builds/}: Settings › Library › Build folder, set here once when none is set; a game's pack in the app's storage moves into it while no game
+ * <li>{@code built/}: Settings › Library › Build folder, set here once when none is set (Ganupi 1.2's builds/ becomes it), with every game's builds in
+ *     built/&lt;game's name&gt;/ (BuildFolders.gather); a game's pack in the app's storage moves into it while no game
  *     runs (copied, checked file by file, then the app's copy removed), so a new install finds it ready.</li>
  * </ul>
  * A new install (no game folder yet) looks for the newest {@code Ganupi/settings.ini} on every storage volume (its root and two folders down) once it has
@@ -54,7 +55,7 @@ public final class GanupiHome {
     private GanupiHome() {}
 
     private static final String TAG = "GanupiHome";
-    public static final String DIR = "Ganupi", FILE = "settings.ini", GAMES = "games", GAME_FILE = "graphics.ini", DRIVERS = "Driver";
+    public static final String DIR = "Ganupi", FILE = "settings.ini", GAMES = "games", GAME_FILE = "graphics.ini", DRIVERS = "Driver", BUILT = "built";
     /** A game's own setting: "<key>@<title ID>" (Prefs.gameKey) */
     private static final java.util.regex.Pattern GAME_KEY = java.util.regex.Pattern.compile("(.+)@([0-9A-Fa-f]{16})"),
             GAME_FOLDER = java.util.regex.Pattern.compile(".*\\[([0-9A-Fa-f]{16})\\]");
@@ -547,16 +548,28 @@ public final class GanupiHome {
         File home = home(a);
         if (home == null || settingUp) return;
         SharedPreferences st = state(a);
+        File built = new File(home, BUILT), oldBuilds = new File(home, "builds");   // Ganupi 1.2's default, now built/
+        List<String> dirs = new ArrayList<>(dev.peanuts.PeanutsPrefs.buildDirs(a));
+        if (!dirs.isEmpty() && new File(dirs.get(0)).getAbsoluteFile().equals(oldBuilds.getAbsoluteFile())) {
+            if (!built.exists()) oldBuilds.renameTo(built);
+            if (built.isDirectory() || built.mkdirs()) { dirs.set(0, built.getAbsolutePath()); dev.peanuts.PeanutsPrefs.buildDirs(a, dirs); }
+        }
         if (!st.getBoolean("builds_set", false)) {
             if (dev.peanuts.PeanutsPrefs.buildDirs(a).isEmpty()) {
-                File b = new File(home, "builds");
+                File b = built;
                 if (b.isDirectory() || b.mkdirs()) dev.peanuts.PeanutsPrefs.buildDirs(a, java.util.Collections.singletonList(b.getAbsolutePath()));
             }
             if (!dev.peanuts.PeanutsPrefs.buildDirs(a).isEmpty()) st.edit().putBoolean("builds_set", true).apply();
         }
         if (st.getBoolean("builds_set", false) && !gameRuns(a)) {
             Context app = a.getApplicationContext();
-            new Thread(() -> movePacks(app), "ganupi-home-packs").start();
+            new Thread(() -> {
+                movePacks(app);
+                if (dev.peanuts.PeanutsPrefs.buildDirs(app).contains(built.getAbsolutePath())) {   // every game's builds into built/<game's name>
+                    int n = BuildFolders.gather(app, built, oldBuilds);
+                    if (n > 0) a.runOnUiThread(() -> Toast.makeText(app, n + (n == 1 ? " built game moved" : " built games moved") + " to " + DIR + "/" + BUILT, Toast.LENGTH_LONG).show());
+                }
+            }, "ganupi-home-packs").start();
         }
         if (!st.getBoolean("saves_set", false)) {
             String before = dev.peanuts.PeanutsPrefs.saveDir(a);

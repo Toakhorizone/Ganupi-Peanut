@@ -118,10 +118,13 @@ public final class GamePage {
     /** GameSettings.openOn (GamePagePort.at): the page opens at this area (null: the tiles) */
     public static void openAt(String key) { pending = key; }
 
-    private static boolean fromSettings;   // GANUPI: the page was opened from Settings › Library: Back goes straight back there
+    private static String backTo;   // GANUPI: the page was opened from Settings: the section it showed ("hub": its sections), where Back goes straight back
 
-    /** GANUPI: Settings › Library's game list opens this page next (Library.primary, more) */
-    static void fromSettings() { fromSettings = true; }
+    /** GANUPI: Settings › Library's game list opens this page next (Library.primary, more); MainActivity.gameSettings says where from (opened) */
+    static void fromSettings() {}
+
+    /** GANUPI: MainActivity.gameSettings, as a game's page opens: the Settings section that showed (null: Home), where Back goes back to */
+    public static void opened(String settingsSection) { backTo = settingsSection; }
 
     /** L1 / R1 (GamePagePort.step): the area before or after; false on the tiles; null when this page does not show */
     public static Boolean step(String titleId, int delta) {
@@ -137,12 +140,13 @@ public final class GamePage {
 
     /** MainActivity.onBackPressed (through SettingsPage.onBack): an area goes back to the tiles; true when it did */
     public static boolean onBack(Activity a) {
-        if (a != owner || pane == null || !pane.isAttachedToWindow() || area == null || facts == null) return false;
+        if (a != owner || pane == null || !pane.isAttachedToWindow() || facts == null || area == null && backTo == null) return false;
         if (GameAreas.AMIIBO.equals(area) && dev.peanuts.amiibo.AmiiboPage.back()) return true;   // an amiibo's page, or a search: back to the pictures
-        if (fromSettings) {   // GANUPI: opened from Settings › Library: straight back to the list, not to the game's tiles
-            fromSettings = false;
+        if (backTo != null) {   // GANUPI: opened from Settings: straight back to the section it came from, not to the game's tiles or Home
+            String to = backTo;
+            backTo = null;
             left();
-            if (BottomScreen.toSettings() || dev.nxnative.android.GamePagePort.showSettings(a)) { SettingsPage.goSoon(a, "Games"); return true; }
+            if (BottomScreen.toSettings() || dev.nxnative.android.GamePagePort.showSettings(a)) { if (!"hub".equals(to)) SettingsPage.goSoon(a, to); return true; }
             return false;
         }
         cameFrom = area;

@@ -1,0 +1,177 @@
+package dev.nxnative.android;
+// GANUPI: new file. A build folder's game folders are named after the game ("Mario Tennis Aces"), not its title ID.
+
+import android.app.ActivityManager;
+import android.content.Context;
+import android.util.Log;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * {@code <build folder>/<game's name>/}: a game's builds (pack/, mod-&lt;hash&gt;/pack, its .nup, mods/). A {@value #MARK} file in it holds its title ID, so a
+ * folder is found by that and not by its name. A folder named by the title ID (before Ganupi named them) is still found, and {@link #gather} moves every
+ * game's builds into the Ganupi folder's built/, each with the game's name. Every place that builds or looks for a build gets the folder from PeanutsPrefs.buildGameDir, which asks {@link #dir}.
+ */
+public final class BuildFolders {
+    private BuildFolders() {}
+
+    private static final String TAG = "BuildFolders";
+    /** The file in a game's folder that names its title ID */
+    public static final String MARK = ".title";
+
+    /** A name every storage takes: no \ / : * ? " < > | or control characters, no dot or space at the end, at most 80 characters; "" when nothing is left */
+    static String clean(String name) {
+        String s = name == null ? "" : name.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", " ").replaceAll("\\s+", " ").trim();
+        if (s.length() > 80) s = s.substring(0, 80);
+        return s.replaceAll("[. ]+$", "");
+    }
+
+    /** The game's name (the game list's, else its profile's), cleaned; "" when unknown */
+    private static String nameOf(String id) {
+        Context c = PathUtil.app;
+        if (c == null) return "";
+        try {
+            String n = DefaultSaves.nameOf(c, id);
+            return n == null || n.equalsIgnoreCase(id) ? "" : clean(n);
+        } catch (RuntimeException e) {
+            return "";
+        }
+    }
+
+    static String markOf(File dir) {
+        try { return new String(Files.readAllBytes(new File(dir, MARK).toPath()), StandardCharsets.UTF_8).trim().toUpperCase(Locale.ROOT); }
+        catch (IOException | RuntimeException e) { return null; }
+    }
+
+    /** Writes the title ID into the folder's mark; quiet when it cannot */
+    static void mark(File dir, String id) {
+        if (!dir.isDirectory() || id.equalsIgnoreCase(markOf(dir))) return;
+        try { Files.write(new File(dir, MARK).toPath(), (id.toUpperCase(Locale.ROOT) + "\n").getBytes(StandardCharsets.UTF_8)); }
+        catch (IOException | RuntimeException e) { Log.w(TAG, "no mark in " + dir + ": " + e); }
+    }
+
+    /** Whose builds a folder without a mark holds: its pack's title ID, null when it has no pack */
+    private static String packOwner(File dir) {
+        try { return Pack.read(new File(dir, "pack")).titleId.toUpperCase(Locale.ROOT); } catch (IOException | RuntimeException e) { return null; }
+    }
+
+    /** The game's folder in root as it is now: the one whose mark is the title ID, else one named by the title ID, else one named after the game that is no
+     *  other game's. null when none */
+    static File find(File root, String id) {
+        String up = id.toUpperCase(Locale.ROOT);
+        File[] l = root.listFiles(File::isDirectory);
+        if (l != null) for (File d : l) if (up.equals(markOf(d))) return d;
+        File byId = new File(root, up);
+        if (byId.isDirectory()) return byId;
+        String name = nameOf(up);
+        if (!name.isEmpty()) {
+            File byName = new File(root, name);
+            if (byName.isDirectory() && markOf(byName) == null) { String o = packOwner(byName); if (o == null || o.equals(up)) return byName; }
+        }
+        return null;
+    }
+
+    /** The name a new folder of the game gets in root: the game's name, with the title ID after it when another game has that name; the title ID when the
+     *  name is unknown */
+    private static String freshName(File root, String id) {
+        String name = nameOf(id);
+        if (name.isEmpty()) return id;
+        return new File(root, name).exists() ? name + " (" + id + ")" : name;
+    }
+
+    /** {@code <root>/<game's name>}: the game's folder there, or the one a new build makes */
+    public static File dir(File root, String titleId) {
+        String id = titleId.toUpperCase(Locale.ROOT);
+        File f = find(root, id);
+        return f != null ? f : new File(root, freshName(root, id));
+    }
+
+    // ---- the folders made before ----
+
+    private static boolean busy(Context c) {
+        ActivityManager am = c.getSystemService(ActivityManager.class);
+        if (am == null) return true;
+        List<ActivityManager.RunningAppProcessInfo> ps = am.getRunningAppProcesses();
+        if (ps != null) for (ActivityManager.RunningAppProcessInfo p : ps) if (p.processName.equals(c.getPackageName() + ":game")) return true;
+        @SuppressWarnings("deprecation") List<ActivityManager.RunningServiceInfo> ss = am.getRunningServices(200);   // the app's own services only
+        if (ss != null) for (ActivityManager.RunningServiceInfo s : ss)
+            if (s.started && s.service.getPackageName().equals(c.getPackageName()) && s.service.getClassName().contains("Build")) return true;
+        return false;
+    }
+
+    /** Whether a folder holds a game's builds: a pack, or a build with mods (mod-&lt;hash&gt;/pack) */
+    private static boolean holdsBuilds(File d) {
+        if (new File(d, "pack/pack.tsv").isFile()) return true;
+        File[] mods = d.listFiles(f -> f.isDirectory() && f.getName().startsWith("mod-"));
+        if (mods != null) for (File m : mods) if (new File(m, "pack/pack.tsv").isFile()) return true;
+        return false;
+    }
+
+    /**
+     * Once at each launcher start, while no game and no build runs (off the UI thread): every game's builds go into built, each game in
+     * {@code built/<game's name>/} with its mark. Looked for in the build folders set in Settings, the game folders, the folder every listed game's pack is in
+     * (&lt;folder&gt;/&lt;title ID&gt;/pack) and the extra ones given (an earlier default build folder): each subfolder named by a title ID or marked with one
+     * that holds a pack. A move is a rename on the same storage, never a copy; a game whose folder in built is there already keeps both, and the one outside
+     * stays where it is. Folders in built named by a title ID get the game's name. The game list's pack folders follow. Returns how many folders moved
+     */
+    public static int gather(Context c, File built, File... extra) {
+        if (busy(c) || (!built.isDirectory() && !built.mkdirs())) return 0;
+        List<Game> games = Game.load(c);
+        Set<File> roots = new LinkedHashSet<>();
+        for (String r : dev.peanuts.PeanutsPrefs.buildDirs(c)) roots.add(new File(r).getAbsoluteFile());
+        for (String r : dev.peanuts.PeanutsPrefs.gameDirs(c)) roots.add(new File(r).getAbsoluteFile());
+        for (Game g : games) {
+            File gd = g.packDir == null ? null : new File(g.packDir).getAbsoluteFile().getParentFile();
+            if (gd != null && gd.getParentFile() != null) roots.add(gd.getParentFile());
+        }
+        for (File e : extra) if (e != null) roots.add(e.getAbsoluteFile());
+        File into = built.getAbsoluteFile();
+        int count = 0;
+        Map<String, String> moved = new LinkedHashMap<>();   // old path → new path
+        for (File root : roots) {
+            File[] l = root.listFiles(File::isDirectory);
+            if (l == null) continue;
+            for (File d : l) {
+                String id = markOf(d);
+                if (id == null && d.getName().matches("[0-9A-Fa-f]{16}")) id = d.getName().toUpperCase(Locale.ROOT);
+                if (id == null || !id.matches("[0-9A-F]{16}")) continue;
+                if (root.equals(into)) {   // in built already: its name, then its mark
+                    String name = freshName(into, id);
+                    File to = new File(into, name);
+                    if (d.getName().equalsIgnoreCase(id) && !name.equals(id) && !to.exists() && d.renameTo(to)) { moved.put(d.getAbsolutePath(), to.getAbsolutePath()); mark(to, id); count++; }
+                    else mark(d, id);
+                    continue;
+                }
+                if (!holdsBuilds(d)) continue;
+                if (find(into, id) != null) { Log.w(TAG, "kept where it is, built has " + id + " already: " + d); continue; }
+                File to = new File(into, freshName(into, id));
+                if (!d.renameTo(to)) { Log.w(TAG, "not moved (another storage?): " + d + " to " + to); continue; }
+                mark(to, id);
+                moved.put(d.getAbsolutePath(), to.getAbsolutePath());
+                count++;
+                Log.i(TAG, "moved " + d + " to " + to);
+            }
+        }
+        if (!moved.isEmpty()) Game.relocate(c, moved);
+        return count;
+    }
+
+    /** A path under one of the moved folders, at its new place; the path itself otherwise */
+    static String moved(String path, Map<String, String> moved) {
+        if (path == null) return null;
+        for (Map.Entry<String, String> m : moved.entrySet()) {
+            if (path.equals(m.getKey())) return m.getValue();
+            if (path.startsWith(m.getKey() + File.separator)) return m.getValue() + path.substring(m.getKey().length());
+        }
+        return path;
+    }
+}

@@ -135,9 +135,13 @@ public final class MainActivity extends Activity {
         if (resumed) onResumeViews();
     }
 
+    private long settingsLeftAt;   // GANUPI: when Settings last went away, and the section it showed (a game's page opened from it: Back goes there)
+    private String settingsLeftSection;
+
     private void page(boolean settings) {
         advancedOpen = false;
         if (settingsPage == settings && settingsGame == null) return;
+        if (settingsPage && !settings) { settingsLeftAt = android.os.SystemClock.uptimeMillis(); settingsLeftSection = dev.peanuts.ui.SettingsPage.current(); }
         boolean backFromGame = !settings && settingsGame != null;
         settingsPage = settings;
         settingsGame = null;
@@ -159,6 +163,8 @@ public final class MainActivity extends Activity {
             libraryCover = g.titleId;
         }
         advancedOpen = false;
+        dev.peanuts.ui.GamePage.opened(settingsPage ? dev.peanuts.ui.SettingsPage.current()   // GANUPI: from Settings (also just left for it), Back goes back there
+                : android.os.SystemClock.uptimeMillis() - settingsLeftAt < 1500 ? settingsLeftSection : null);
         settingsGame = g;
         settingsPage = false;
         Ondevice.pause(this);
