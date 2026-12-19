@@ -2231,33 +2231,83 @@ public final class Library {
     }
 
     private void sortDialog() {
+        // GANUPI: the orders as one card of rows (a name over what it does, a check at the picked one), then the grouping as a row with its switch
         String cur = PeanutsPrefs.librarySort(a);
         Sheet.Body wrap = new Sheet.Body(a);
-        android.widget.RadioGroup g = new android.widget.RadioGroup(a);
+        LinearLayout list = new LinearLayout(a);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setBackground(ThemeParts.surface(a, ThemeParts.Part.CARD, PUi.col(a, R.color.bn_tint), PUi.dp(a, 16), 0, 0));
+        list.setClipToOutline(true);
+        HomeBar.lines(list, 0);
+        list.setShowDividers(LinearLayout.SHOW_DIVIDER_MIDDLE);
+        list.setDividerPadding(PUi.dp(a, 16));
+        ImageView[] checks = new ImageView[LibrarySort.MODES.length];
         for (int i = 0; i < LibrarySort.MODES.length; i++) {
-            android.widget.RadioButton rb = new android.widget.RadioButton(a);
-            rb.setId(View.generateViewId());
-            rb.setText(LibrarySort.HINTS[i] == null ? LibrarySort.LABELS[i] : PUi.joined(LibrarySort.LABELS[i], LibrarySort.HINTS[i]));
-            rb.setMinHeight(PUi.dp(a, 48));
-            rb.setTag(LibrarySort.MODES[i]);
-            g.addView(rb);
-            if (i == LibrarySort.index(cur)) rb.setChecked(true);
+            String hint = LibrarySort.HINTS[i] == null ? "Alphabetical" : LibrarySort.HINTS[i];
+            String mode = LibrarySort.MODES[i];
+            int at = i;
+            LinearLayout row = sortRow(LibrarySort.LABELS[i], hint);
+            ImageView check = new ImageView(a);
+            check.setImageDrawable(Icons.get(a, "check", Icons.Ink.NORMAL));
+            check.setVisibility(i == LibrarySort.index(cur) ? View.VISIBLE : View.INVISIBLE);
+            row.addView(check, new LinearLayout.LayoutParams(PUi.dp(a, 24), PUi.dp(a, 24)));
+            checks[i] = check;
+            row.setContentDescription(LibrarySort.LABELS[i] + ", " + hint);
+            row.setOnClickListener(v -> {
+                Haptics.play(v, Haptics.Word.CLICK);
+                for (int k = 0; k < checks.length; k++) checks[k].setVisibility(k == at ? View.VISIBLE : View.INVISIBLE);
+                PeanutsPrefs.librarySort(a, mode);
+                animateNext = true; render();
+            });
+            list.addView(row, PUi.fill());
         }
-        wrap.group(g);
+        wrap.group(list);
+
+        LinearLayout grouped = sortRow("Group by status", "Ready, Build needed and Not supported yet apart");
+        grouped.setBackground(ThemeParts.pressable(a, ThemeParts.Part.CARD, PUi.col(a, R.color.bn_tint), PUi.dp(a, 16), 0, 0));
         android.widget.Switch apart = new android.widget.Switch(a);
-        apart.setText("Keep Ready, Build needed and Not supported yet apart");
         apart.setChecked(PeanutsPrefs.librarySortGrouped(a));
-        apart.setMinHeight(PUi.dp(a, 48));
-        wrap.group(apart);
-        g.setOnCheckedChangeListener((x, id) -> {
-            View v = g.findViewById(id);
-            if (v == null) return;
+        apart.setFocusable(false);
+        apart.setClickable(false);   // the row is the switch: a tap or A anywhere on it
+        grouped.addView(apart, PUi.wrap());
+        grouped.setOnClickListener(v -> {
             Haptics.play(v, Haptics.Word.CLICK);
-            PeanutsPrefs.librarySort(a, (String) v.getTag());
+            boolean on = !apart.isChecked();
+            apart.setChecked(on);
+            PeanutsPrefs.librarySortGrouped(a, on);
             animateNext = true; render();
         });
-        apart.setOnCheckedChangeListener((x, on) -> { Haptics.play(x, Haptics.Word.CLICK); PeanutsPrefs.librarySortGrouped(a, on); animateNext = true; render(); });
+        LinearLayout box = new LinearLayout(a);
+        box.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams gl = PUi.fill();
+        gl.topMargin = PUi.dp(a, 12);
+        box.addView(grouped, gl);
+        wrap.group(box);
         PUi.sheet(a, "Sort", wrap).setPositiveButton("Done", null).show();
+    }
+
+    /** GANUPI: a row of the Sort sheet: its name over a quieter line of what it does, room at its right for a check or a switch */
+    private LinearLayout sortRow(String name, String hint) {
+        LinearLayout row = PUi.row(a);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(PUi.dp(a, 16), PUi.dp(a, 12), PUi.dp(a, 16), PUi.dp(a, 12));
+        row.setMinimumHeight(PUi.dp(a, 60));
+        row.setBackground(ThemeParts.pressable(a, ThemeParts.Part.ROW, Color.TRANSPARENT, 0, 0, 0));
+        row.setFocusable(true);
+        row.setClickable(true);
+        LinearLayout words = new LinearLayout(a);
+        words.setOrientation(LinearLayout.VERTICAL);
+        TextView t = PUi.text(a, name, 16, R.color.bn_text, 700);
+        t.setSingleLine(true);
+        words.addView(t, PUi.wrap());
+        TextView h = PUi.text(a, hint, 13, R.color.bn_text_2, 500);
+        LinearLayout.LayoutParams hl = PUi.wrap();
+        hl.topMargin = PUi.dp(a, 2);
+        words.addView(h, hl);
+        LinearLayout.LayoutParams wl = PUi.weight();
+        wl.rightMargin = PUi.dp(a, 12);
+        row.addView(words, wl);
+        return row;
     }
 
     private void findDialog() {
@@ -3114,7 +3164,7 @@ public final class Library {
         ImageView g = new ImageView(a);
         g.setImageDrawable(icon);
         h.addView(g, new LinearLayout.LayoutParams(PUi.dp(a, 22), PUi.dp(a, 22)));
-        TextView t = PUi.text(a, words, 15, R.color.bn_text_2, 600);
+        TextView t = PUi.text(a, words, 15, R.color.bn_text, 600);   // as bright as the keys' words at the right
         t.setSingleLine(true);
         LinearLayout.LayoutParams tl = PUi.wrap();
         tl.leftMargin = PUi.dp(a, 8);
@@ -3167,8 +3217,8 @@ public final class Library {
             String[] names = Pads.names(a);
             boolean none = names.length == 0;
             t.setText(none ? "No gamepad connected" : names.length == 1 ? names[0] : names[0] + "  +" + (names.length - 1));
-            t.setTextColor(PUi.col(a, none ? R.color.bn_text_2 : R.color.bn_text));
-            g.setAlpha(none ? 0.5f : 1f);
+            t.setTextColor(PUi.col(a, R.color.bn_text));   // GANUPI: bright either way, as the footer's other words
+            g.setAlpha(1f);
             h.setContentDescription(none ? "No gamepad connected" : "Gamepad connected: " + String.join(", ", names));
         };
         say.run();
