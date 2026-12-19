@@ -503,6 +503,7 @@ public final class DriverActivity extends Activity {
                 try (InputStream in = new FileInputStream(tmp)) { d = DriverPort.install(app, in, a.name.replaceAll("(?i)(\\.adpkg)?\\.zip$", "")); }
                 select(app, d, false);
                 prefs().edit().putString(a.url, d.dir.getName()).apply();
+                dev.nxnative.android.GanupiHome.keepDriver(app, tmp, a.name);   // GANUPI: a copy in <game folder>/Ganupi/Driver, put back after Load settings
                 msg = installedMessage(d);
             } catch (Throwable e) {
                 failed = true;

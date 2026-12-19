@@ -40,6 +40,8 @@ import java.util.Set;
  *     title ID on each key; left out of settings.ini and loaded with it.</li>
  * <li>{@code settings.ini}: every other setting of the app (shared_prefs, read from disk so the game process's writes are in it too), written when the launcher
  *     goes to the background. Never keys or firmware: those are files the player imports, never settings, and they never go here.</li>
+ * <li>{@code Driver/}: a copy of each GPU driver zip downloaded in the app (a driver is loaded only from the app's own files, which an uninstall removes);
+ *     after Load settings, every zip there is installed again, so the games' driver choices find their driver.</li>
  * <li>{@code saves/}: Settings › Library › Saves folder, set here once when none is set (DefaultSaves copies every save across, nothing deleted).</li>
  * <li>{@code builds/}: Settings › Library › Build folder, set here once when none is set; a game's pack in the app's storage moves into it while no game
  *     runs (copied, checked file by file, then the app's copy removed), so a new install finds it ready.</li>
@@ -52,7 +54,7 @@ public final class GanupiHome {
     private GanupiHome() {}
 
     private static final String TAG = "GanupiHome";
-    public static final String DIR = "Ganupi", FILE = "settings.ini", GAMES = "games", GAME_FILE = "graphics.ini";
+    public static final String DIR = "Ganupi", FILE = "settings.ini", GAMES = "games", GAME_FILE = "graphics.ini", DRIVERS = "Driver";
     /** A game's own setting: "<key>@<title ID>" (Prefs.gameKey) */
     private static final java.util.regex.Pattern GAME_KEY = java.util.regex.Pattern.compile("(.+)@([0-9A-Fa-f]{16})"),
             GAME_FOLDER = java.util.regex.Pattern.compile(".*\\[([0-9A-Fa-f]{16})\\]");
@@ -421,6 +423,7 @@ public final class GanupiHome {
         String from = st.getString("restored_from", null);
         if (from != null) {
             st.edit().remove("restored_from").apply();
+            if (Environment.isExternalStorageManager()) reinstallDrivers(a, new File(from));
             if (dev.peanuts.PeanutsPrefs.keysFile(a).isFile()) Toast.makeText(a, "Settings loaded from " + from, Toast.LENGTH_LONG).show();
             else new dev.peanuts.ui.Sheet(a).setTitle("Settings loaded")
                     .setMessage("Your settings, games and builds were loaded from " + from + ".\n\nAdd your prod.keys and the firmware again in Settings › Console: "
@@ -474,6 +477,43 @@ public final class GanupiHome {
         if (i != null) { i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK); a.startActivity(i); }
         a.finishAffinity();
         Runtime.getRuntime().exit(0);   // every setting read again by a new process
+    }
+
+    // ---- GPU drivers ----
+
+    /** Keeps a copy of a downloaded driver zip in Ganupi/Driver/&lt;its file name&gt;. Nothing without All files access or a game folder; a failure only logs */
+    public static void keepDriver(Context c, File zip, String name) {
+        File home = home(c);
+        if (home == null || zip == null || !zip.isFile() || !Environment.isExternalStorageManager()) return;
+        String clean = (name == null ? "" : name).replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "").trim();
+        if (clean.isEmpty()) clean = "driver-" + System.currentTimeMillis();
+        if (!clean.toLowerCase(java.util.Locale.ROOT).endsWith(".zip")) clean += ".zip";
+        try {
+            File dir = new File(home, DRIVERS);
+            if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("cannot create " + dir);
+            File tmp = new File(dir, clean + ".tmp"), to = new File(dir, clean);
+            Files.copy(zip.toPath(), tmp.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            if (!tmp.renameTo(to)) { Files.copy(tmp.toPath(), to.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING); tmp.delete(); }
+        } catch (IOException | RuntimeException e) {
+            Log.w(TAG, "driver " + clean + " not kept: " + e);
+        }
+    }
+
+    /** After Load settings: installs every zip in Ganupi/Driver (off the UI thread), then says how many */
+    private static void reinstallDrivers(Activity a, File home) {
+        File[] zips = new File(home, DRIVERS).listFiles((d, n) -> n.toLowerCase(java.util.Locale.ROOT).endsWith(".zip"));
+        if (zips == null || zips.length == 0) return;
+        Arrays.sort(zips);
+        Context app = a.getApplicationContext();
+        new Thread(() -> {
+            int ok = 0;
+            for (File z : zips) {
+                try { GpuDriver.install(app, z); ok++; }
+                catch (IOException | RuntimeException e) { Log.w(TAG, "driver " + z + " not installed: " + e); }
+            }
+            int n = ok;
+            if (n > 0) a.runOnUiThread(() -> Toast.makeText(app, n + (n == 1 ? " GPU driver" : " GPU drivers") + " installed from " + DIR + "/" + DRIVERS, Toast.LENGTH_LONG).show());
+        }, "ganupi-home-drivers").start();
     }
 
     // ---- saves and builds ----

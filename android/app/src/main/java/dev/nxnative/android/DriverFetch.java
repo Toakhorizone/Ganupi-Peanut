@@ -116,7 +116,10 @@ final class DriverFetch {
                 byte[] b = new byte[1 << 16]; long n = 0; int k;
                 while ((k = in.read(b)) > 0) { if ((n += k) > MAX_ZIP) throw new Failure("the download is larger than 512 MB: not a driver package"); out.write(b, 0, k); }
             } finally { c.disconnect(); }
-            try (InputStream in = new FileInputStream(tmp)) { return GpuDriver.install(a, in, as.name.replaceAll("(?i)(\\.adpkg)?\\.zip$", "")); }
+            GpuDriver.Info d;
+            try (InputStream in = new FileInputStream(tmp)) { d = GpuDriver.install(a, in, as.name.replaceAll("(?i)(\\.adpkg)?\\.zip$", "")); }
+            GanupiHome.keepDriver(a, tmp, as.name);   // GANUPI: a copy in <game folder>/Ganupi/Driver, put back after Load settings
+            return d;
         } finally { tmp.delete(); }
     }
 
