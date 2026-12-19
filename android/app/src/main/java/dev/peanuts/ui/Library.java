@@ -3085,6 +3085,59 @@ public final class Library {
      * GANUPI: the footer's bottom left corner: the controller in use (its name, "+1" with another) or "No controller", the theme's controller icon before it;
      * it follows a pad coming or going (Pads.watch) while the footer shows
      */
+    /** GANUPI: a hairline between the footer's facts, as the clock's between the time and the date */
+    private void footRule(LinearLayout box) {
+        View rule = new View(a);
+        rule.setBackgroundColor((PUi.col(a, R.color.bn_text_2) & 0x00FFFFFF) | 0x66000000);
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(Math.max(1, PUi.dp(a, 1)), PUi.dp(a, 20));
+        rl.leftMargin = PUi.dp(a, 6);
+        rl.rightMargin = PUi.dp(a, 6);
+        box.addView(rule, rl);
+    }
+
+    /** GANUPI: one fact in the footer's left: its icon and its words, quiet */
+    private LinearLayout footFact(Drawable icon, String words) {
+        LinearLayout h = PUi.row(a);
+        h.setGravity(Gravity.CENTER_VERTICAL);
+        h.setPadding(PUi.dp(a, 10), PUi.dp(a, 6), PUi.dp(a, 10), PUi.dp(a, 6));
+        ImageView g = new ImageView(a);
+        g.setImageDrawable(icon);
+        h.addView(g, new LinearLayout.LayoutParams(PUi.dp(a, 22), PUi.dp(a, 22)));
+        TextView t = PUi.text(a, words, 15, R.color.bn_text_2, 600);
+        t.setSingleLine(true);
+        LinearLayout.LayoutParams tl = PUi.wrap();
+        tl.leftMargin = PUi.dp(a, 8);
+        h.addView(t, tl);
+        h.setContentDescription(words);
+        return h;
+    }
+
+    /** GANUPI: the device's battery in the footer (its level, "charging" while plugged in), kept current while the footer shows */
+    private View batteryHint() {
+        LinearLayout h = footFact(Icons.get(a, "battery", Icons.Ink.NORMAL), "");
+        TextView t = (TextView) h.getChildAt(1);
+        android.content.BroadcastReceiver r = new android.content.BroadcastReceiver() {
+            @Override public void onReceive(Context c, android.content.Intent i) {
+                if (i == null) return;
+                int level = i.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1), scale = i.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100);
+                int st = i.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1);
+                boolean charging = st == android.os.BatteryManager.BATTERY_STATUS_CHARGING || st == android.os.BatteryManager.BATTERY_STATUS_FULL;
+                if (level < 0 || scale <= 0) return;
+                String w = Math.round(level * 100f / scale) + " %" + (charging ? "  Charging" : "");
+                t.setText(w);
+                h.setContentDescription("Battery " + w);
+            }
+        };
+        android.content.IntentFilter f = new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED);
+        r.onReceive(a, a.registerReceiver(null, f));   // the sticky state now, before the first change
+        h.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            boolean on;
+            @Override public void onViewAttachedToWindow(View v) { if (!on) { a.registerReceiver(r, f); on = true; } }
+            @Override public void onViewDetachedFromWindow(View v) { if (on) { try { a.unregisterReceiver(r); } catch (RuntimeException ignored) {} on = false; } }
+        });
+        return h;
+    }
+
     private View padHint() {
         LinearLayout h = PUi.row(a);
         h.setGravity(Gravity.CENTER_VERTICAL);
@@ -3194,7 +3247,12 @@ public final class Library {
             LinearLayout sortBox = PUi.row(a);
             sortBox.setGravity(Gravity.CENTER_VERTICAL);
             keyBar.addView(sortBox, sl);
-            sortBox.addView(padHint(), PUi.wrap());   // GANUPI: at the footer's left the gamepad in use, or that none is connected
+            sortBox.addView(padHint(), PUi.wrap());   // GANUPI: at the footer's left the gamepad in use, or that none is connected,
+            footRule(sortBox);                        // then the battery and how many games Home shows, as the clock's line parts the time and the date
+            sortBox.addView(batteryHint(), PUi.wrap());
+            footRule(sortBox);
+            int n = showNow.size();
+            sortBox.addView(footFact(Icons.get(a, "game", Icons.Ink.NORMAL), n == 1 ? "1 game" : n + " games"), PUi.wrap());
             // GANUPI: at its right what the keys do for this game: A and Y (X still opens Settings, its button at the top right says it)
             keyHint("A", k.primaryLabel(), k.tap, true);
             keyHint("Y", k.secondLabel(), k.secondAction(), false);
