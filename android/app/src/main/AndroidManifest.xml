@@ -164,7 +164,7 @@
             android:launchMode="singleTask"
             android:process=":game"
             android:screenOrientation="sensorLandscape"
-            android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen"
+            android:theme="@style/Theme.GanupiGame"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density" />
         <!-- Settings › Controls › On-screen controller, its Colors page, and its layout editor without a game (full screen and turned as a game's window: TouchEditor) -->
         <activity android:name=".TouchPage" android:label="On-screen controller" android:exported="false" android:theme="@style/Theme.Banana" />

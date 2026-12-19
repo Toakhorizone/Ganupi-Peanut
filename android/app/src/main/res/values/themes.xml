@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- The launcher's look (MainActivity): cream and banana, no action bar (the screen draws its own header), edge to edge. values-night has the dark parent -->
+    <!-- GANUPI: the game's window: no starting window (Android drew an empty dark one over Home while the game's process started, a step before the start
+         screen). Home, and the cover lifting out of it (dev.peanuts.ui.LaunchLift), stays in sight until the game's start screen has drawn the same picture -->
+    <style name="Theme.GanupiGame" parent="android:Theme.DeviceDefault.NoActionBar.Fullscreen">
+        <item name="android:windowDisablePreview">true</item>
+    </style>
+
     <style name="Theme.Banana" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:colorPrimary">@color/bn_banana</item>
         <item name="android:colorPrimaryDark">@color/bn_bg</item>

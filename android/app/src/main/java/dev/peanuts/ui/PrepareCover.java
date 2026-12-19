@@ -31,6 +31,9 @@ public final class PrepareCover extends FrameLayout {
 
     private boolean skipped, closed;
 
+    /** GANUPI: the room under the name (the bar, the percent and Cancel), the same on the start screen (StartCover), so neither moves the cover */
+    static final int LOWER_DP = 128;
+
     /** driver: the GPU driver's name as the settings show it, null for the system's; playAnyway: the step stops and the game starts; close: the game is left */
     public PrepareCover(Activity a, String titleId, String name, String driver, Runnable playAnyway, Runnable close) {   // GANUPI: playAnyway is not offered
         super(a);
@@ -80,12 +83,16 @@ public final class PrepareCover extends FrameLayout {
         bar = Strip.of(a, PUi.col(a, R.color.bn_card_stroke), false);
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(PUi.dp(a, 340), -2);
         bp.topMargin = PUi.dp(a, named ? 22 : 16);
-        col.addView(bar, bp);
+        LinearLayout lower = new LinearLayout(a);
+        lower.setOrientation(LinearLayout.VERTICAL);
+        lower.setGravity(Gravity.CENTER_HORIZONTAL);
+        col.addView(lower, new LinearLayout.LayoutParams(-2, PUi.dp(a, LOWER_DP)));
+        lower.addView(bar, bp);
         count = PUi.text(a, "", 14, R.color.bn_text_2, 600);
         count.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-2, -2);
         cp.topMargin = PUi.dp(a, 10);
-        col.addView(count, cp);
+        lower.addView(count, cp);
 
         // GANUPI: Cancel under the cover, its key's glyph before it (B on a controller), as a console's loading screen; no Play anyway
         LinearLayout cancel = new LinearLayout(a);
@@ -105,7 +112,7 @@ public final class PrepareCover extends FrameLayout {
         cancel.setFocusable(false);   // the B key cancels; a finger taps it
         LinearLayout.LayoutParams xl = new LinearLayout.LayoutParams(-2, -2);
         xl.topMargin = PUi.dp(a, 22);
-        col.addView(cancel, xl);
+        lower.addView(cancel, xl);
         this.close = close;
 
         addView(col, new LayoutParams(-2, -2, Gravity.CENTER));
