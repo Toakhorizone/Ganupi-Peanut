@@ -90,6 +90,18 @@ int main(void) {
  assert(asp_plan_apply(&p,image,sizeof image,asp_shape("3040:1904"))==-2 && get(0x100)==0x32190fe9u);   // another word there: nothing written
  assert(asp_plan_parse("a6ce40dc3aedb1becacd2f1ff4515307,code_1f2003d,m0x100,e80f1932",bid,&p)==-1);    // seven hex
  assert(asp_plan_parse("a6ce40dc3aedb1becacd2f1ff4515307,code_1f2003d5,m0x102,e80f1932",bid,&p)==-1);   // not word-aligned
+ // GANUPI: hscale_ / wscale_<f32>: Mario Kart 8 Deluxe 4.0.1's 2D camera rect, -360 in one MOVZ and -305 in a MOVZ and a MOVK
+ assert(asp_plan_parse("a6ce40dc3aedb1becacd2f1ff4515307,hscale_c3b40000,m0x100,8a76b852;"
+  "a6ce40dc3aedb1becacd2f1ff4515307,hscale_c3988000,m0x104,0a73b852;a6ce40dc3aedb1becacd2f1ff4515307,hscale_c3988000,m0x108,0a009072;"
+  "a6ce40dc3aedb1becacd2f1ff4515307,wscale_c4200000,m0x10c,0a84b852",bid,&p)==4);
+ memset(image,0,sizeof image);put(0x100,0x52b8768a);put(0x104,0x52b8730a);put(0x108,0x7290000a);put(0x10c,0x52b8840a);
+ assert(asp_plan_apply(&p,image,sizeof image,asp_shape("3040:1904"))==4);
+ assert(get(0x100)==0x52b8790au && get(0x104)==0x52b8752au && get(0x108)==0x7299a32au && get(0x10c)==0x52b8840au);   // -400, -339.6; a width on a taller screen kept
+ memset(image,0,sizeof image);put(0x100,0x52b8768a);put(0x104,0x52b8730a);put(0x108,0x7290000a);put(0x10c,0x52b8840a);
+ assert(asp_plan_apply(&p,image,sizeof image,asp_shape("21:9"))==4);
+ assert(get(0x100)==0x52b8768au && get(0x108)==0x7290000au && get(0x10c)==0x52b88a4au);   // heights kept on a wider screen, -640 -> -840
+ assert(asp_plan_parse("a6ce40dc3aedb1becacd2f1ff4515307,hscale_c3b50000,m0x100,8a76b852",bid,&p)==-1);   // the word holds another float's half
+ assert(asp_plan_parse("a6ce40dc3aedb1becacd2f1ff4515307,hscale_c3b4000,m0x100,8a76b852",bid,&p)==-1);    // seven hex
  return 0;
 }'''
         with tempfile.TemporaryDirectory() as d:
@@ -107,7 +119,7 @@ int main(void) {
             text=tsv.read_text(encoding='utf-8')
             for r in rows:
                 self.assertEqual(len(r),5,f'{tsv}: {r}')
-                self.assertRegex(r[1],r'^[0-9a-f]{32}$');self.assertTrue(r[2] in ('ratio_f32','width_movz','width_u32','area_width_u32','area_height_u32','nop','ratio_fmov','ratio_movz','ratio_movk','width_orr') or __import__('re').fullmatch(r'code_[0-9a-f]{8}',r[2]),r[2])
+                self.assertRegex(r[1],r'^[0-9a-f]{32}$');self.assertTrue(r[2] in ('ratio_f32','width_movz','width_u32','area_width_u32','area_height_u32','nop','ratio_fmov','ratio_movz','ratio_movk','width_orr') or __import__('re').fullmatch(r'(code|hscale|wscale)_[0-9a-f]{8}',r[2]),r[2])
                 self.assertRegex(r[3],r'^m0x[0-9a-f]+$');self.assertRegex(r[4],r'^[0-9a-f]{8}$')
                 self.assertIn(f'main={r[1]}',text,f'{tsv}: {r[1]} is not one of the profile\'s main builds')
         self.assertGreater(seen,0)

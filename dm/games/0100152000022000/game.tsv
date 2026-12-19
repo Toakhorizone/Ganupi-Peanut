@@ -54,22 +54,46 @@ aspect_plan	2c336a9bcf79c3040ce506cdd391b578	width_u32	m0xf74514	00050000
 # GANUPI: 4.0.1, the one 1280,720 pair in its main's data (0x820 before 4.0.0's; a scan of the pack's main on 2026-12-19). Seen on a TB323FU, 16:10
 # (peanuts/aspect-tested.tsv): 1150x720, the title, the menus and a race cover the screen
 aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	width_u32	m0xf73cf4	00050000
-# GANUPI: 4.0.1's menus and race HUD are laid out in screen rects (left, top, right, bottom) set once at start (main+0x3c9e30, from the
-# 1280,720 pair): with the width row the full-screen rect was 0..1150, so every 1280-wide layout was squeezed to 90 % (tall-looking, and a quick
-# stretched frame on leaving a race) while the selection cursors stay 1:1 and sat beside their items (on the main menu's icon row, up to 65 px).
-# These rows make that rect 1280 wide about the screen's middle (left = width/2 - 640, right = width/2 + 640; on 16:9 that is 0..1280, as
-# shipped): layouts 1:1 like their cursors, 65 px of each side off screen as in a race. Words freed from the function's own reloads
-# (s5-s7 and x12 are free there); the split-screen rects keep the screen's width
-aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_250040bd	m0x3c9e50	0a480ab9
-aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_6c5800b0	m0x3c9e5c	290040b9
-aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_860d47bd	m0x3c9e60	09500ab9
-aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_07102c1e	m0x3c9e64	290440b9
-aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_a508271e	m0x3c9e68	09540ab9
-aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_09540ab9	m0x3c9e94	290440b9
-aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_a738261e	m0x3c9ec8	2108402d
-aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_a628261e	m0x3c9ee4	2108402d
-aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_07480abd	m0x3c9f3c	695800b0
-aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_06500abd	m0x3c9f60	2108402d
+# GANUPI: 4.0.1's 2D layers (menus, HUD, dialogs) each get a camera once, from a rect table (main+0x133ea90+0x7c, filled by MOVZ / MOVK at main+0x3ceb78:
+# (-640,-360,640,360), (-320,-360,320,360), (-640,-360,640,360), (-640,-305,640,305)). The hscale rows grow its heights by (16/9) / shape on a taller screen
+# (360 -> about 401 on 16:10), the wscale rows its widths by shape / (16/9) on a wider one; the code rows have each of the six camera blocks (2D Sub0..Sub3,
+# Main, Front, from main+0x3cad24) take half its width and height from the table's first entry (adrp x9 + ldr s13 / s14, x9 free after each block) instead of
+# the screen's 16:9 size. The layouts are then whole on the screen and 1:1 with their selection cursors. Seen on a TB323FU, 16:10: the main menu, Single Player,
+# the cc, character, kart and cup screens, the pause menu and a race cover the screen with the cursor on every icon checked.
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	hscale_c3b40000	m0x3cebf8	8a76b852
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	hscale_c3988000	m0x3cec0c	0a73b852
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	hscale_c3988000	m0x3cec10	0a009072
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	hscale_43b40000	m0x3cec1c	8b76a852
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	hscale_43988000	m0x3cec24	0873a852
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	hscale_43988000	m0x3cec34	08009072
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	wscale_c4200000	m0x3cebf4	0884b852
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	wscale_c3a00000	m0x3cebfc	0c74b852
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	wscale_44200000	m0x3cec28	0984a852
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	wscale_43a00000	m0x3cec38	0d74a852
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_a97b0090	m0x3cad30	0038221e
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_2d154bbd	m0x3cad38	0d082b1e
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_a97b0090	m0x3cad3c	2038231e
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_2e194bbd	m0x3cad58	0e082b1e
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_a97b0090	m0x3caf88	0038221e
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_2d154bbd	m0x3caf90	0d082b1e
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_a97b0090	m0x3caf94	2038231e
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_2e194bbd	m0x3cafb0	0e082b1e
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_897b00f0	m0x3cb1e0	0038221e
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_2d154bbd	m0x3cb1e8	0d082b1e
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_897b00f0	m0x3cb1ec	2038231e
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_2e194bbd	m0x3cb208	0e082b1e
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_897b00f0	m0x3cb434	0038221e
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_2d154bbd	m0x3cb43c	0d082b1e
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_897b00f0	m0x3cb440	2038231e
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_2e194bbd	m0x3cb45c	0e082b1e
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_897b00f0	m0x3cb688	0038221e
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_2d154bbd	m0x3cb690	0d082b1e
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_897b00f0	m0x3cb694	2038231e
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_2e194bbd	m0x3cb6b0	0e082b1e
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_897b00f0	m0x3cb8cc	0038221e
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_2d154bbd	m0x3cb8d4	0d082b1e
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_897b00f0	m0x3cb8d8	2038231e
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_2e194bbd	m0x3cb8f4	0e082b1e
 # PEANUTS end
 # PEANUTS begin: Peanuts Local (dev.peanuts.local.LdnGames): Play together marked Tested. 4.0.1: a full race between two Android devices, each as host once
 # (2026-11-29). The play hints: the game's short name, its local mode, where the player's name shows
