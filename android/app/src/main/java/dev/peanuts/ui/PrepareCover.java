@@ -67,17 +67,19 @@ public final class PrepareCover extends FrameLayout {
         }
         col.addView(art, new LinearLayout.LayoutParams(-2, -2));
 
-        if (false) {   // GANUPI: the game's logo and the loading only, no name
-            TextView title = PUi.text(a, name, 22, R.color.bn_text, 700);
+        boolean named = name != null && !name.trim().isEmpty();
+        if (named) {   // GANUPI: the game's name under its cover, room above and below it
+            TextView title = PUi.text(a, name.trim(), 20, R.color.bn_text, 700);
             title.setGravity(Gravity.CENTER);
             title.setMaxLines(2);
-            LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(PUi.dp(a, 420), -2);
-            tp.topMargin = PUi.dp(a, 18);
+            title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(PUi.dp(a, 520), -2);
+            tp.topMargin = PUi.dp(a, 24);
             col.addView(title, tp);
         }
         bar = Strip.of(a, PUi.col(a, R.color.bn_card_stroke), false);
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(PUi.dp(a, 340), -2);
-        bp.topMargin = PUi.dp(a, 16);
+        bp.topMargin = PUi.dp(a, named ? 22 : 16);
         col.addView(bar, bp);
         count = PUi.text(a, "", 14, R.color.bn_text_2, 600);
         count.setGravity(Gravity.CENTER);
