@@ -16,3 +16,8 @@ HANDOFF*.md
 ONDEVICE*.md
 STUTTER-TEST*.md
 *.internal.md
+# GANUPI: signing keys stay out of this repository (the Ganupi key lives in a private repository; see android/app/build.gradle, GANUPI_SIGN_STORE)
+*.keystore
+*.jks
+*.p12
+/signing/

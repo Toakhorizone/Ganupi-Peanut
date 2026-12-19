@@ -41,6 +41,13 @@ if (nxVersionCode == null) {
 def signStore = System.getenv('NX_SIGN_STORE'), signAlias = System.getenv('NX_SIGN_ALIAS'), signPass = System.getenv('NX_SIGN_PASS')
 if (nxRelease && !(signStore && signAlias && signPass && new File(signStore).isFile()))
     throw new GradleException('nxRelease needs the release key: NX_SIGN_STORE (an existing keystore), NX_SIGN_ALIAS and NX_SIGN_PASS')
+// GANUPI: every published Ganupi Native APK is signed with one key (a debug keystore, kept in a private repository, never in this one): an APK signed with
+// another key cannot update the installed app (Android refuses it, and the in-app updater with it). GANUPI_SIGN_STORE names that keystore on any machine,
+// for the debug and the non-release build types; GANUPI_SIGN_ALIAS and GANUPI_SIGN_PASS default to a debug keystore's (androiddebugkey, android).
+// Unset, the build signs with the machine's own ~/.android/debug.keystore, as before.
+def ganupiStore = System.getenv('GANUPI_SIGN_STORE') ?: '', ganupiAlias = System.getenv('GANUPI_SIGN_ALIAS') ?: 'androiddebugkey', ganupiPass = System.getenv('GANUPI_SIGN_PASS') ?: 'android'
+if (ganupiStore && !new File(ganupiStore).isFile())
+    throw new GradleException("GANUPI_SIGN_STORE names $ganupiStore, which is not a file: give the Ganupi keystore's path, or unset it to sign with this machine's debug key")
 // PEANUTS begin: Android 12 support (upstream v0.3.41's -PnxMinSdk switch, groundwork there): the APK's minSdk is 31 (Android 12/12L) by default here, where
 // upstream keeps 33. -PnxMinSdk=32 or 33 raises it again; only 31..33 are accepted. The launcher runs on 31/32 (every API 33 call has a SDK_INT guard, lint's
 // NewApi check finds none unguarded: dm/tools/tests/test_android_api31.py); games still need Android 13 or a Vulkan 1.3 driver (Readiness's android.sdk row)
@@ -533,13 +540,14 @@ android {
     }
     signingConfigs {
         if (nxRelease) live { storeFile file(signStore); storePassword signPass; keyAlias signAlias; keyPassword signPass }
+        if (ganupiStore) ganupi { storeFile file(ganupiStore); storePassword ganupiPass; keyAlias ganupiAlias; keyPassword ganupiPass }
     }
     buildTypes {
-        debug { jniDebuggable true }
+        debug { jniDebuggable true; if (ganupiStore) signingConfig signingConfigs.ganupi }
         release {
             minifyEnabled false
             debuggable !nxRelease       // bring-up builds: run-as and the app's files stay reachable over adb; the release is not debuggable
-            signingConfig nxRelease ? signingConfigs.live : signingConfigs.debug
+            signingConfig nxRelease ? signingConfigs.live : ganupiStore ? signingConfigs.ganupi : signingConfigs.debug
         }
     }
     externalNativeBuild {
