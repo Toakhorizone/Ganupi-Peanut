@@ -50,7 +50,8 @@ shader_note	Mario Kart 8 Deluxe shaders
 # rows that prove wrong, and list the game in peanuts/aspect-tested.tsv once a device has shown the rest right (the note says what was seen).
 aspect_plan	2c336a9bcf79c3040ce506cdd391b578	area_width_u32	m0xf74514	00050000
 aspect_plan	2c336a9bcf79c3040ce506cdd391b578	area_height_u32	m0xf74518	d0020000
-# GANUPI: 4.0.1, the one 1280,720 pair in its main's data (0x820 before 4.0.0's; a scan of the pack's main on 2026-12-19)
+# GANUPI: 4.0.1, the one 1280,720 pair in its main's data (0x820 before 4.0.0's; a scan of the pack's main on 2026-12-19). Seen on a TB323FU (peanuts/aspect-tested.tsv):
+# the 3D view fills the screen; the menus' 2D layer stays 1280x720 at 1:1 and leaves white bands above and below on a 16:10 screen
 aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	area_width_u32	m0xf73cf4	00050000
 aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	area_height_u32	m0xf73cf8	d0020000
 # PEANUTS end
