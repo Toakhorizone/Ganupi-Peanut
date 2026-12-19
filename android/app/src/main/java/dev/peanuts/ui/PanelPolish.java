@@ -269,6 +269,14 @@ public final class PanelPolish {
             t.setLetterSpacing(0.08f);
             t.setTextColor(HEAD);
             t.setPadding(0, Math.round(20 * dp), 0, Math.round(2 * dp));
+            // GANUPI: a short cyan bar before each section's name, so the groups of rows read apart at a glance
+            GradientDrawable bar = new GradientDrawable();
+            bar.setColor(0xFF36C5F0);
+            bar.setCornerRadius(2 * dp);
+            bar.setSize(Math.round(3 * dp), Math.round(13 * dp));
+            t.setCompoundDrawablesRelativeWithIntrinsicBounds(bar, null, null, null);
+            t.setCompoundDrawablePadding(Math.round(8 * dp));
+            t.setGravity(android.view.Gravity.CENTER_VERTICAL | android.view.Gravity.START);
         } else if (!bold && t.getCurrentTextColor() == Color.LTGRAY && size <= 13 * sp) {
             float scale = size / (12 * sp);
             t.setTag(DONE);
