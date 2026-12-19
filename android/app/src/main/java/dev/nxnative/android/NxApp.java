@@ -11,6 +11,7 @@ public final class NxApp extends Application {
         PickedNup.install(this);
         dev.peanuts.ui.AppScreens.install(this);   // PEANUTS: the app's pages in other processes keep the second display's page (dev.peanuts.ui.AppScreens)
         dev.peanuts.build.Kits.attach(this);   // PEANUTS: build kits: every process reads a fix release's game index (Kits.index), the packer's version check too
-        dev.peanuts.ui.SystemBars.install(this);   // landscape: the launcher's pages without Android's status and navigation bars, as a game
+        dev.peanuts.ui.SystemBars.install(this);
+        GanupiHome.install(this);   // GANUPI: the launcher's pages, each as it goes to the background, write the Ganupi folder's settings.ini   // landscape: the launcher's pages without Android's status and navigation bars, as a game
     }
 }

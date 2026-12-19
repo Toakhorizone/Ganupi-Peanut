@@ -611,7 +611,6 @@ public final class MainActivity extends Activity {
         Ondevice.pause(this);
         ExitWatch.pause();
         updateUi.removeCallbacks(updateRun);
-        GanupiHome.writeLater(this);   // GANUPI: every setting into <game folder>/Ganupi/settings.ini (a game starting, the app left)
         super.onPause();
     }
 

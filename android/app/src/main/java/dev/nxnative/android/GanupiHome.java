@@ -320,6 +320,21 @@ public final class GanupiHome {
         }
     }
 
+    /** In the launcher's process: every page of the app (Home, the Drivers page, Settings' own pages) writes settings.ini and graphics.ini as it goes to
+     *  the background, so a choice made on any of them is in the files. Not in the game's process, whose changes the launcher writes when it comes back */
+    public static void install(android.app.Application app) {
+        if (!app.getPackageName().equals(android.app.Application.getProcessName())) return;
+        app.registerActivityLifecycleCallbacks(new android.app.Application.ActivityLifecycleCallbacks() {
+            @Override public void onActivityPaused(Activity a) { writeLater(a); }
+            @Override public void onActivityCreated(Activity a, android.os.Bundle b) {}
+            @Override public void onActivityStarted(Activity a) {}
+            @Override public void onActivityResumed(Activity a) {}
+            @Override public void onActivityStopped(Activity a) {}
+            @Override public void onActivitySaveInstanceState(Activity a, android.os.Bundle b) {}
+            @Override public void onActivityDestroyed(Activity a) {}
+        });
+    }
+
     /** write() off the UI thread */
     public static void writeLater(Context c) {
         Context app = c.getApplicationContext();
