@@ -408,6 +408,7 @@ DM_VK_GMEM_REACH	developer	Diagnostics			text			both
 DM_VK_GPL	developer	Graphics			text			both						
 DM_VK_GPL_GIVEUP	developer	Graphics			text			both						
 DM_VK_GPL_OPT	developer	Performance			text			both						
+DM_VK_GPL_OPT_THREADS	developer	Performance			text			both						
 DM_VK_GPL_PROBE	developer	Diagnostics			text			both						
 DM_VK_GPUPROF	developer	Diagnostics			text			both						
 DM_VK_GPUPROF_LIST	developer	Diagnostics			text			both						
