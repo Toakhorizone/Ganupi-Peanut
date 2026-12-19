@@ -48,7 +48,7 @@ public final class PeanutsTab extends LinearLayout {
     }
 
     static final long REFRESH_MS = 1000;
-    private static final int PEANUT_BG = 0xFF3A2D17, CREAM = 0xFFFFF1D2, LABEL = 0xFF9AA0A6;
+    private static final int LABEL = 0xFF9AA0A6;
     private static final String NONE = "-";
 
     private final List<Runnable> live = new ArrayList<>();
@@ -179,10 +179,16 @@ public final class PeanutsTab extends LinearLayout {
         LinearLayout nuts = new LinearLayout(a);
         nuts.setOrientation(HORIZONTAL);
         nuts.setGravity(Gravity.CENTER_VERTICAL);
-        nuts.setBackground(Look.round(PEANUT_BG, Look.dp(a, 999)));
-        nuts.setPadding(Look.dp(a, 2), Look.dp(a, 2), Look.dp(a, 12), Look.dp(a, 2));
-        nuts.addView(new dev.peanuts.ui.CrackedPeanut(a), new LinearLayout.LayoutParams(Look.dp(a, 34), Look.dp(a, 34)));
-        TextView count = text(a, 14, CREAM, true);
+        // GANUPI: the app's gamepad in its cyan on a deep blue pill (the rail's colours), in place of the cracked peanut on brown
+        nuts.setBackground(Look.round(Look.PEANUT, Look.dp(a, 999)));
+        nuts.setPadding(Look.dp(a, 10), Look.dp(a, 6), Look.dp(a, 12), Look.dp(a, 6));
+        android.widget.ImageView pad = new android.widget.ImageView(a);
+        android.graphics.drawable.Drawable pd = Look.icon(a, "controller", Look.Ink.SELECTED);
+        if (pd != null) { pd.setTint(Look.YELLOW); pad.setImageDrawable(pd); }
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(Look.dp(a, 22), Look.dp(a, 22));
+        plp.setMarginEnd(Look.dp(a, 6));
+        nuts.addView(pad, plp);
+        TextView count = text(a, 14, Look.TEXT, true);
         nuts.addView(count);
         top.addView(nuts);
         card.addView(top);
@@ -215,6 +221,7 @@ public final class PeanutsTab extends LinearLayout {
     private static TextView[] tile(Context c, LinearLayout row, String name) {
         LinearLayout t = new LinearLayout(c);
         t.setOrientation(VERTICAL);
+        t.setPaddingRelative(0, 0, Look.dp(c, 8), 0);   // GANUPI: a gap to the next tile ("Charging" ran into "45 %")
         t.addView(label(c, name));
         TextView v = text(c, 17, Look.TEXT, true), s = text(c, 11, Look.QUIET, false);
         v.setMaxLines(1);   // four tiles side by side on a phone held upright: the value shrinks to one line ("Charging")
