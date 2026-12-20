@@ -11,7 +11,7 @@ import android.view.View;
 import dev.nxnative.android.R;
 
 /**
- * GANUPI: the app's gamepad that rumbles, in place of the cracking peanut: the logo's glowing gamepad (ganupi_pad) shaking a little, with two vibration lines on
+ * GANUPI: the app's gamepad that rumbles, in place of the cracking peanut: the logo (ganupi_pad, the cyan G with its D-pad) shaking a little, with two vibration lines on
  * each side while it does. How hard it shakes (0 to 1) is the caller's; the shake itself runs on the clock, so a view that redraws every frame while its
  * amplitude is above 0 shows it moving.
  */
@@ -22,7 +22,7 @@ final class Rumble {
     private final float dp;
 
     Rumble(Context c) {
-        pad = c.getDrawable(R.drawable.ganupi_pad).mutate();   // the app's glowing gamepad (the logo without its words): it shows on Light and on Dark
+        pad = c.getDrawable(R.drawable.ganupi_pad).mutate();   // the app's logo, the G on its navy square: it shows on Light and on Dark
         dp = c.getResources().getDisplayMetrics().density;
         lines.setStyle(Paint.Style.STROKE);
         lines.setStrokeCap(Paint.Cap.ROUND);

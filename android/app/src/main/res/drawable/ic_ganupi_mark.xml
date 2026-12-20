@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Ganupi Native: the app's mark in a header (Ui.badge, PUi.badge, Themes.badge): the logo on a white disc -->
+<!-- Ganupi Native: the app's mark in a header (Ui.badge, PUi.badge, Themes.badge): the logo itself, the cyan G with its D-pad on a navy rounded square -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
-    <item><inset android:drawable="@drawable/ic_ganupi_logo" android:inset="12%" /></item>
+    <item android:drawable="@drawable/ic_ganupi_logo" />
 </layer-list>

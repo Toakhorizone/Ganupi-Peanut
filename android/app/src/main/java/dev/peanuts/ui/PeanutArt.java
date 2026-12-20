@@ -10,7 +10,7 @@ import android.graphics.RectF;
 import dev.nxnative.android.R;
 
 /**
- * GANUPI: the app's logo (res/drawable-nodpi/ic_ganupi_logo.png: the controller) in place of Peanuts' peanut, 108 units across as before, so every
+ * GANUPI: the app's logo (res/drawable-nodpi/ic_ganupi_logo.png: the cyan G with its D-pad on navy) in place of Peanuts' peanut, 108 units across as before, so every
  * caller (PrepareCover while shaders are prepared, CrackedPeanut, Crack when the background's logo is tapped, SetupPeanut, StartCover) keeps its
  * timing. The "crack" splits the logo into its left and right halves, which swing apart about the foot (54, 90) and fall away. Coordinates are the
  * drawable's 108 units; the caller scales.

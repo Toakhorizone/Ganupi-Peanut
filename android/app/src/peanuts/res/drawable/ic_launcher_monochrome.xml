@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Ganupi Native: the themed launcher icon, the logo in one colour at the size of ic_launcher_foreground.xml, with the variant's badge -->
+<!-- Ganupi Native: the themed launcher icon, the G and D-pad in one colour at the size of ic_launcher_foreground.xml, with the variant's badge -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item><inset android:drawable="@drawable/ic_ganupi_logo_mono" android:inset="25%" /></item>
+    <item><inset android:drawable="@drawable/ic_ganupi_logo_mono" android:inset="14%" /></item>
     <item android:drawable="@drawable/ic_launcher_badge_mono" />
 </layer-list>

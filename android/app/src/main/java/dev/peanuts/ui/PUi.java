@@ -528,7 +528,7 @@ public final class PUi {
     /** The banana with a face in a leaf-green circle (Home's header) */
     public static ImageView badge(Context c, int sizeDp) {
         ImageView v = new ImageView(c);
-        v.setImageDrawable(c.getDrawable(R.drawable.ic_ganupi_mark));   // GANUPI: the red logo on a white disc
+        v.setImageDrawable(c.getDrawable(R.drawable.ic_ganupi_mark));   // GANUPI: the logo, the cyan G with its D-pad on navy
         GradientDrawable g = new GradientDrawable();   // kept (transparent) so Themes.markIn still finds the badge in Home's header
         g.setShape(GradientDrawable.OVAL);
         g.setColor(0x00000000);
