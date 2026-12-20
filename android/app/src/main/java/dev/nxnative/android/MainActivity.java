@@ -387,6 +387,13 @@ public final class MainActivity extends Activity {
                 .setNegativeButton("Cancel", null).show());
         padPanel.value(padPanelLabel(Prefs.panelPad(this)));
         ctl.addView(padPanel.view);
+        // GANUPI: the face buttons in game text (PsButtons): the symbols of a PlayStation pad in place of A B X Y, from the next start
+        Ui.Setting icons = new Ui.Setting(this, "🔣", "Button icons in games", null).chevron(this);
+        icons.view.setOnClickListener(v -> new dev.peanuts.ui.Sheet(this).setTitle("Button icons in games")
+                .setSingleChoiceItems(Prefs.BUTTON_ICON_NAMES, Prefs.buttonIcons(this), (d, w) -> { Prefs.buttonIcons(this, w); icons.value(buttonIconsLabel(w)); d.dismiss(); })
+                .setNegativeButton("Cancel", null).show());
+        icons.value(buttonIconsLabel(Prefs.buttonIcons(this)));
+        ctl.addView(icons.view);
         resRow = new Ui.Setting(this, "🖼️", "Resolution", v -> gameRes()).chevron(this);
         perf.addView(resRow.view);
         if (!Profile.anyResolution()) resRow.view.setVisibility(View.GONE);   // no game of this APK has a window_fn or graphics_scale lever: the default would do nothing
@@ -1811,6 +1818,9 @@ public final class MainActivity extends Activity {
 
     void error(String msg) { new dev.peanuts.ui.Sheet(this).setMessage(msg).setPositiveButton("OK", null).show(); }
 
+    private static String buttonIconsLabel(int v) {
+        return Prefs.BUTTON_ICON_NAMES[v] + ". In the text of games that draw their buttons with the console's font; from the next start";
+    }
     private static String padPanelLabel(int v) {
         return PadPanel.OPEN_NAMES[v] + ". By touch: swipe in from the left edge, or the right edge for the quick menu, or Back";   // PEANUTS: the in-game menus (InGamePanel)
     }

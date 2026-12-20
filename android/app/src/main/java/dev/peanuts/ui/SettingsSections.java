@@ -84,7 +84,7 @@ public final class SettingsSections {
             new Section("controls", "Controls", "controller", DEFAULTS,
                     new Group("Controllers", r("Controllers", "controller")),
                     new Group("Touch", r("On-screen controller", "touch-controls")),
-                    new Group("In game", r("Controller: in-game panel", "controller"), r("Quick menu button", "menu"))),
+                    new Group("In game", r("Controller: in-game panel", "controller"), r("Button icons in games", "controller"), r("Quick menu button", "menu"))),
             // Screens: a device without a second screen builds no row of Second screen (LibrarySettings), so the group is not there (ScreensCard names its rows)
             new Section("screens", "Screens", "companion", "What each screen shows, where the companion goes, and when the screen stays on.",
                     new Group("Second screen", r("Bottom screen", "companion"), r("Games without a companion", "screens-cover"), r("Swap screens", "swap-off"),

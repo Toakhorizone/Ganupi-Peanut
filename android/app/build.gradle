@@ -601,7 +601,7 @@ def nxFont = tasks.register('nxExtFont') {
     inputs.file(tool)
     inputs.file(letters)
     outputs.dir(nxFontOut)
-    outputs.upToDateWhen { nxFontOut.get().file('nintendo_ext.ttf').asFile.isFile() }   // one not made (no fontTools then) is tried again at the next build
+    outputs.upToDateWhen { nxFontOut.get().file('nintendo_ext.ttf').asFile.isFile() && nxFontOut.get().file('ps_buttons.ttf').asFile.isFile() }   // GANUPI: ps_buttons.ttf beside it (PsButtons)   // one not made (no fontTools then) is tried again at the next build
     doLast {
         def out = nxFontOut.get().file('nintendo_ext.ttf').asFile
         out.parentFile.mkdirs()

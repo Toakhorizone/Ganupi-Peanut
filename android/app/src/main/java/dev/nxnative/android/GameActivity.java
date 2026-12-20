@@ -1103,6 +1103,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
             } catch (java.io.FileNotFoundException e) {   // an APK built without fontTools: the host's [YELLOW] line says so
             } catch (IOException e) { unknownNotes.add("[nxlaunch] the button-icon font is not placed (" + e.getMessage() + "): button icons in game text draw as '?'"); }
             env.addAll(dev.peanuts.build.GameEnv.own(this, true));   // the Miis, the users' pictures, the firmware's fonts and MiiModel (OwnEnv); a line of the player's comes later and wins
+            psButtons(env);   // GANUPI: Settings › Controls › Button icons in games
             String gpuNote = settingsEnv(id, pack, env);   // PEANUTS: pass the pack build for FPSLocker selection
             cheatsMerged = false;   // PEANUTS: decided anew at each start (this screen's object may start a game again)
             File modHome = dev.peanuts.build.NspDirect.gameHome(game);   // PEANUTS: mods beside direct/, .nup, or inside folder dump
@@ -1284,6 +1285,28 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
      * Without a live control file only the next start changes.
      */
     void picture(boolean stretch, int sizePct) { picture(stretch, false, sizePct); }
+
+    /**
+     * GANUPI: Settings › Controls › Button icons in games, PlayStation: the extension font this start serves (the firmware's DM_SHARED_FONT_EXT, else the
+     * stand-in in <files>/fonts) with ✕ ○ □ △ on A B X Y (PsButtons), written on the phone to <files>/fonts/ps/ and served instead. A font it cannot change
+     * keeps the icons as they are
+     */
+    private void psButtons(List<String> env) {
+        int mode = Prefs.buttonIcons(this);
+        if (mode == 0) return;
+        File src = new File(new File(getFilesDir(), "fonts"), GameFonts.EXT);
+        for (String l : env) if (l.startsWith("DM_SHARED_FONT_EXT=")) src = new File(l.substring("DM_SHARED_FONT_EXT=".length()));
+        try (java.io.InputStream in = getAssets().open(PsButtons.ASSET)) {
+            if (!src.isFile()) return;
+            byte[] out = PsButtons.apply(java.nio.file.Files.readAllBytes(src.toPath()), Streams.readAll(in), mode == 2);
+            if (out == null) { unknownNotes.add("[nxlaunch] button icons: " + src.getName() + " cannot be changed, A B X Y kept"); return; }
+            File dir = new File(new File(getFilesDir(), "fonts"), "ps");
+            String name = (src.getParentFile() != null && src.getParentFile().getName().equals("fonts") && src.getPath().contains("firmware") ? "firmware_" : "")
+                    + (mode == 2 ? "cross_a_" : "circle_a_") + GameFonts.EXT;
+            GameFonts.place(dir, name, out);
+            env.add("DM_SHARED_FONT_EXT=" + new File(dir, name).getPath());
+        } catch (IOException e) { unknownNotes.add("[nxlaunch] button icons: " + e.getMessage() + ", A B X Y kept"); }
+    }
 
     /** GANUPI: with Zoom to fill (DM_VK_ZOOM): Fit, Stretch or Zoom, live as the others */
     void picture(boolean stretch, boolean zoom, int sizePct) {

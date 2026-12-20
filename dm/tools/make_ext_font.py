@@ -127,6 +127,38 @@ def build(out, letter_font):
     fb.setupPost(); fb.save(out)
     print('%s: %d glyphs, %d code points' % (out, len(order), len(cmap)))
 
+# GANUPI: the PlayStation face-button symbols (ps_buttons.ttf, written beside the extension font): a plate like the A button's with the symbol knocked out, drawn
+# here (no Sony art), at U+2715 cross, U+25CB circle, U+25A1 square, U+25B3 triangle. The app (dev.nxnative.android.PsButtons) puts them in place of A/B/X/Y in the
+# extension font a game is served (the firmware's when it is there, else the stand-in above) when Settings › Controls › Button icons in games is PlayStation
+PS_CODES = {'cross': 0x2715, 'circle': 0x25CB, 'square': 0x25A1, 'triangle': 0x25B3}
+
+def build_ps(out):
+    glyphs, adv, cmap = {}, {}, {}
+    def glyph(name, draw):
+        pen = TTGlyphPen(None); contour(pen, circle(500, CY, R)); draw(pen, 500); glyphs[name] = pen.glyph(); adv[name] = 1000; cmap[PS_CODES[name]] = name
+    def cross_d(pen, cx):   # an X of two bars, one ring
+        contour(pen, rot(cross(cx, CY, 270, 110), cx, CY, 45), hole=True)
+    def circle_d(pen, cx):
+        contour(pen, circle(cx, CY, 245, 16), hole=True); contour(pen, circle(cx, CY, 160, 16))
+    def square_d(pen, cx):
+        contour(pen, rect(cx - 215, CY - 215, cx + 215, CY + 215), hole=True); contour(pen, rect(cx - 135, CY - 135, cx + 135, CY + 135))
+    def triangle_d(pen, cx):
+        def tri(r): return [(round(cx + r * math.cos(math.radians(a))), round(CY - 30 + r * math.sin(math.radians(a))), 1) for a in (90, 210, 330)]
+        contour(pen, tri(290), hole=True); contour(pen, tri(150))
+    glyph('cross', cross_d); glyph('circle', circle_d); glyph('square', square_d); glyph('triangle', triangle_d)
+    pen = TTGlyphPen(None); glyphs['.notdef'] = pen.glyph(); adv['.notdef'] = 500
+    order = ['.notdef'] + sorted(n for n in glyphs if n != '.notdef')
+    fb = FontBuilder(EM, isTTF=True)
+    fb.setupGlyphOrder(order); fb.setupCharacterMap(cmap); fb.setupGlyf(glyphs)
+    glyf = fb.font['glyf']
+    for n in order: glyf[n].recalcBounds(glyf)
+    fb.setupHorizontalMetrics({n: (adv[n], getattr(glyf[n], 'xMin', 0)) for n in order})
+    fb.setupHorizontalHeader(ascent=ASC, descent=DESC)
+    fb.setupNameTable({'familyName': 'Ganupi PlayStation Buttons', 'styleName': 'Regular'})
+    fb.setupOS2(sTypoAscender=ASC, sTypoDescender=DESC, sTypoLineGap=0, usWinAscent=ASC, usWinDescent=-DESC)
+    fb.setupPost(); fb.save(out)
+    print('%s: %d glyphs' % (out, len(order)))
+
 # The letters' font when none is given: macOS's Arial Rounded Bold, else the repository's Noto Sans (dm/third_party/fonts, SIL OFL), which the Android APK's build
 # (android/app/build.gradle nxExtFont) always passes, so that no system font's glyphs end up in a shipped file
 LETTER_FONTS = ['/System/Library/Fonts/Supplemental/Arial Rounded Bold.ttf',
@@ -141,3 +173,4 @@ def letter_font():
 if __name__ == '__main__':
     if len(sys.argv) < 2: sys.exit(__doc__ or 'usage: make_ext_font.py out.ttf [letter-font.ttf]')
     build(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else letter_font())
+    import os; build_ps(os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])), 'ps_buttons.ttf'))   # GANUPI
