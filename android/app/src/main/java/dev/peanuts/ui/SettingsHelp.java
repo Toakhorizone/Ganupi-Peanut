@@ -55,7 +55,7 @@ public final class SettingsHelp {
         put(m, "Resolution", "The size games with a choice of their own draw at.", "Phone 1080p");
         put(m, "Resolution scale", "Draws the game's picture at a multiple of the size the game asks for. Above 1x is sharper and needs more of the GPU, below 1x is lighter. From the next start.", "1x");
         put(m, "Picture preset", "Sets Console mode, Resolution scale and Output resolution together for every game (the Upscaler stays your own choice), from the sharpest picture to the lightest on the battery. A game's own settings come first. From the next start.", "Custom");
-        put(m, "Display", "Fit keeps a game's shape with bars at its sides, Stretch fills the screen, and Fill lets a game whose Fill was tested on a device draw for this screen's shape. A game's own Display comes first. From the next start.", "Fit (keep aspect)");
+        put(m, "Display", "Fit keeps a game's shape with bars at its sides, Stretch fills the screen, and Fill lets every game that can fill draw for this screen's shape; a game that cannot is shown as Fit. A game's own Display comes first. From the next start.", "Fit (keep aspect)");
         put(m, "Output resolution", "The size the upscaler draws the picture at. The screen's own hardware scales it on to the whole screen, so a smaller size is lighter on the GPU and the battery. From the next start.", "Screen");
         put(m, "Upscaler", "How the game's picture is scaled up to the screen. FSR and SGSR also sharpen it, the plain filters only scale.", "SGSR 1");
         put(m, "FSR sharpness", "How strongly FSR sharpens the picture. Higher is crisper and can show hard edges.", "Default");

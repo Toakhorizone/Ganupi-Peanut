@@ -762,8 +762,10 @@ final class Prefs {
         String own = of(c).getString(gameKey("aspect", titleId), null);
         if (SHIPPED.equals(own)) return null;   // GANUPI: Fit or Stretch picked for this game while Settings' Display is Fill
         if (own != null) return own;
-        Profile p = Profile.of(titleId);   // GANUPI: Settings' Fill, for a game whose Fill rows were run on a device (peanuts/aspect-tested.tsv)
-        return p != null && !p.aspectUntested && fillAll(c) ? ScreenShape.CHOICE : null;
+        // GANUPI: Settings' Fill, for every game that can fill (owner 2026-12-21: "fill aktif otomatis jika suport, jika tidak maka fit"), tested on a
+        // device or not; GameActivity checks the pack's own build and keeps a game whose rows are for another build as shipped (Fit)
+        Profile p = Profile.of(titleId);
+        return p != null && p.fillable(null) && fillAll(c) ? ScreenShape.CHOICE : null;
     }
     static void aspect(Context c, String titleId, String label) { put(c, gameKey("aspect", titleId), label); }
 }

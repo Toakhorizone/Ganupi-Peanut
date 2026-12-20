@@ -510,10 +510,24 @@ public final class GamePage {
 
     /** The cover: the library's copy of the game's icon (files/icons), else the one in its files; the version and publisher once read */
     private static void cover(Activity a, Facts f, ImageView cover, TextView version, TextView publisher, View facts) {
+        // GANUPI: the page drawn again (a setting changed on it, owner 2026-12-21: "glitch, tidak smooth"): the cover, version and publisher it showed come
+        // back at once, so the panel does not blink empty while the file is read again
+        boolean same = f.titleId.equalsIgnoreCase(shownFor);
+        if (same && shownCover != null && !shownCover.isRecycled()) cover.setImageBitmap(shownCover);
+        if (same && (shownVersion != null || shownPublisher != null)) {
+            if (shownVersion != null) { version.setText(shownVersion); version.setVisibility(View.VISIBLE); }
+            if (shownPublisher != null) { publisher.setText(shownPublisher); publisher.setVisibility(View.VISIBLE); }
+            facts.setVisibility(View.VISIBLE);
+        }
+        if (!same) { shownFor = f.titleId; shownCover = null; shownVersion = null; shownPublisher = null; }
         File kept = new File(dev.peanuts.PeanutsPrefs.iconsDir(a), f.titleId.toUpperCase(java.util.Locale.ROOT) + ".png");
-        new Thread(() -> {
+        if (!same || shownCover == null) new Thread(() -> {
             Bitmap b = kept.isFile() ? BitmapFactory.decodeFile(kept.getPath()) : null;
-            if (b != null) a.runOnUiThread(() -> { if (cover.getDrawable() == null) cover.setImageBitmap(b); cover.post(() -> CoverBackdrop.under(cover, f.titleId, b)); });   // GANUPI: and behind the page, as on Home
+            if (b != null) a.runOnUiThread(() -> {
+                if (cover.getDrawable() == null) cover.setImageBitmap(b);
+                if (f.titleId.equalsIgnoreCase(shownFor) && shownCover == null) shownCover = b;
+                cover.post(() -> CoverBackdrop.under(cover, f.titleId, b));   // GANUPI: and behind the page, as on Home
+            });
         }, "peanuts-game-cover").start();
         if (f.meta == null) return;
         boolean chosen = GamePictures.ownCover(a, f.titleId);   // the player's cover (Game options › Pictures) wins over the game's own, whichever is read first
@@ -523,8 +537,13 @@ public final class GamePage {
             if (v != null && !v.isEmpty()) { version.setText(v); version.setVisibility(View.VISIBLE); any = true; }
             if (p != null && !p.isEmpty()) { publisher.setText(p); publisher.setVisibility(View.VISIBLE); any = true; }
             facts.setVisibility(any ? View.VISIBLE : View.GONE);
+            if (f.titleId.equalsIgnoreCase(shownFor)) { if (v != null && !v.isEmpty()) shownVersion = v; if (p != null && !p.isEmpty()) shownPublisher = p; }
         }));
     }
+
+    private static String shownFor;                       // GANUPI: the game whose cover and facts the page showed last (cover(): drawn again at once)
+    private static Bitmap shownCover;
+    private static String shownVersion, shownPublisher;
 
     @SuppressWarnings("deprecation")   // MainActivity's own Back (onBackPressed): an area to the tiles, the tiles to Home
     private static void backKey(Activity a) { a.onBackPressed(); }
@@ -857,10 +876,28 @@ public final class GamePage {
             }
             row.setVisibility(row.getChildCount() > 0 ? View.VISIBLE : View.GONE);
         };
-        if (f.built && f.packDir != null) dev.nxnative.android.BuildSize.of(f.titleId, f.packDir, b -> { cells[0] = stat(a, "BUILD", dev.nxnative.android.BuildSize.words(b)); lay.run(); });
-        dev.nxnative.android.BuildSize.game(f.gameDir, b -> { cells[1] = stat(a, "GAME", dev.nxnative.android.BuildSize.words(b)); lay.run(); });
+        // GANUPI: the sizes counted for this game before come back at once (the page drawn again after a setting changed): the panel keeps its height
+        String[] known = f.titleId.equalsIgnoreCase(sizesFor) ? sizesShown : null;
+        if (known == null) { sizesFor = f.titleId; sizesShown = new String[2]; known = sizesShown; }
+        final String[] keep = known;
+        if (keep[0] != null && f.built && f.packDir != null) cells[0] = stat(a, "BUILD", keep[0]);
+        if (keep[1] != null) cells[1] = stat(a, "GAME", keep[1]);
+        if (cells[0] != null || cells[1] != null) lay.run();
+        if (f.built && f.packDir != null) dev.nxnative.android.BuildSize.of(f.titleId, f.packDir, b -> {
+            String w = dev.nxnative.android.BuildSize.words(b);
+            if (w.equals(keep[0]) && cells[0] != null) return;
+            keep[0] = w; cells[0] = stat(a, "BUILD", w); lay.run();
+        });
+        dev.nxnative.android.BuildSize.game(f.gameDir, b -> {
+            String w = dev.nxnative.android.BuildSize.words(b);
+            if (w.equals(keep[1]) && cells[1] != null) return;
+            keep[1] = w; cells[1] = stat(a, "GAME", w); lay.run();
+        });
         return row;
     }
+
+    private static String sizesFor;           // GANUPI: the game whose sizes the page showed last (sizes(): shown again at once)
+    private static String[] sizesShown;       // its BUILD and GAME words, null until counted
 
     private static View stat(Activity a, String label, String value) {
         LinearLayout c = new LinearLayout(a);

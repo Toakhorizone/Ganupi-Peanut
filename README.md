@@ -44,7 +44,7 @@ Games tuned and tested in Ganupi Native, on a Lenovo tablet (TB323FU, 3040x1904)
 | Mario Golf: Super Rush | 4.0.0 | **New in Ganupi**: its profile, shaders and boot NRO, so it builds in the app; locked **60 fps** on Hole 1 (GPU 6-8 ms), shaders prepared once on the first start |
 | Mario Kart 8 Deluxe | 4.0.1 | **Fill**: title, menus, loading screen, HUD and races full screen at 60 fps; menus no longer cut at the sides; pause veil, quit dialog, menu fades, "Start Grand Prix?" blur, opening logo and the flash into the title reach the edges |
 | Mario Tennis Aces | 3.1.0 | **60 fps** on its 30 fps screens, crowd sprites no longer flicker or vanish (Crowd fill-in fix), **Fill** for title, menus, character select and matches |
-| Super Mario Bros. Wonder | 1.2.1 | Locked **60 fps** over 5.5 min of play (CPU 3.4 ms, GPU 6.2 ms a frame); **PlayStation button icons** in its text (Settings › Controls › Button icons in games) |
+| Super Mario Bros. Wonder | 1.2.1 | **Fill**; locked **60 fps** over 5.5 min of play (CPU 3.4 ms, GPU 6.2 ms a frame); **PlayStation button icons** in its text (Settings › Controls › Button icons in games) |
 | The Legend of Zelda: Breath of the Wild | 1.9.0 | **Smooth frame pacing** on Turnip; **Fill** |
 
 Every game in [Supported games](#supported-games) also benefits from the device-wide changes below.

@@ -407,7 +407,7 @@ public final class MainActivity extends Activity {
         perf.addView(rsRow.view);   // PEANUTS: Resolution scale's default for every game
         perf.addView(orRow.view);   // GANUPI: Output resolution's default for every game
         Ui.Setting disp = new Ui.Setting(this, "📺", "Display", null).chevron(this);   // GANUPI: Display for every game, as a game's own row (Fit, Stretch, Fill)
-        String[] dispNames = {Prefs.DISPLAY_NAMES[0], Prefs.DISPLAY_NAMES[1], "Fill the screen (games whose Fill was tested on a device; from the next start)"}, dispShort = {Prefs.DISPLAY_NAMES[0], Prefs.DISPLAY_NAMES[1], "Fill the screen"};
+        String[] dispNames = {Prefs.DISPLAY_NAMES[0], Prefs.DISPLAY_NAMES[1], "Fill the screen (every game that can fill, the others Fit; from the next start)"}, dispShort = {Prefs.DISPLAY_NAMES[0], Prefs.DISPLAY_NAMES[1], "Fill the screen"};
         disp.view.setOnClickListener(v -> new dev.peanuts.ui.Sheet(this).setTitle("Display")
                 .setSingleChoiceItems(dispNames, Prefs.displayDefault(this), (d, w) -> { Prefs.displayDefault(this, w); disp.value(dispShort[w]); d.dismiss(); })
                 .setNegativeButton("Cancel", null).show());

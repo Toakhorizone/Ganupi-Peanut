@@ -99,7 +99,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         activeInstance = this;
-        GfxProfile.sync(this, titleId());   // GANUPI: a Global game's graphics choices (its in-game panel's last time too) go to Settings before they are read
+        GfxProfile.owned(this, titleId());   // GANUPI: a Global game with choices of its own (its in-game panel's last time) is This game from now on
         dev.peanuts.ui.GameControls.host(controlsHost = peanutsControls());   // PEANUTS: the stats page's console mode and frame rate cap pop-ups
         peanutsCtl = dev.peanuts.ctl.GameLink.register(this);   // PEANUTS: the same controls for the adb control's game command, from the launcher's process
         fitOrientation();

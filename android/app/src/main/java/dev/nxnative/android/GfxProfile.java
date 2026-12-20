@@ -1,8 +1,8 @@
 package dev.nxnative.android;
 // GANUPI: new file. Settings profile: a game's Graphics settings are its own (This game), or they are Settings › Graphics, for every game (Global). Switching to
 // Global copies the game's own graphics choices into Settings and clears them from the game, so the game and every other game follow Settings; while a game is
-// Global, a graphics choice made on its page (or in its in-game panel) goes to Settings the same way (sync: the launcher's preference listener, and the game's
-// start). Switching back to This game keeps the game on Settings' values until one of its rows is changed.
+// Global, a graphics choice made on its page (or in its in-game panel) makes it This game with that choice (owned: the launcher's preference listener, and the
+// game's start), and Settings stays as it is. This game keeps the game on Settings' values until one of its rows is changed.
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -12,12 +12,12 @@ final class GfxProfile {
 
     /** boolean, per game ("gfx_global@<title ID>"): true = Global */
     static final String KEY = "gfx_global";
-    static final String[] NAMES = {"This game: its own graphics settings", "Global: Settings › Graphics, for every game"};
+    static final String[] NAMES = {"Custom: this game's own graphics settings", "Global: Settings › Graphics, for every game"};
     /** GANUPI: the row says which settings the game is using now, and what the other choice would do (owner 2026-12-20: "This game" alone was unclear) */
-    static final String[] SHORT = {"This game", "Global"};
+    static final String[] SHORT = {"Custom", "Global"};   // GANUPI: Custom, not "This game" (owner 2026-12-21)
     static final String[] NOTES = {
             "A change below is for this game alone; a row marked (default) follows Settings › Graphics until it is changed here. Choose Global to use Settings for every row.",
-            "The rows below are Settings › Graphics, the same for every game: a change here changes every game set to Global and Settings too."};
+            "The rows below are Settings › Graphics, the same for every game. A change here makes this game Custom, with its own settings; Settings stays as it is."};
 
     /** A game's graphics setting and the Settings key that holds its value for every game (the same name, but Display's Fill) */
     static final String[][] KEYS = {
@@ -78,6 +78,21 @@ final class GfxProfile {
             any = true;
         }
         if (any) e.commit();
+    }
+
+    /**
+     * GANUPI (owner 2026-12-21: "jika saya mengganti settingan di gamepage tiap game, profile graphicnya langsung ganti otomatis ke custom"): a graphics
+     * choice made for a Global game, on its page or in its in-game panel, makes the game This game, with that choice its own; Settings › Graphics and the
+     * other games stay as they are. Rows the player did not change keep following Settings ((default)). Nothing for a game that is This game already
+     */
+    static void owned(Context c, String id) {
+        if (id == null || !global(c, id)) return;
+        SharedPreferences p = Prefs.of(c);
+        for (String[] k : KEYS) {
+            if (!p.contains(Prefs.gameKey(k[0], id))) continue;
+            p.edit().putBoolean(Prefs.gameKey(KEY, id), false).commit();
+            return;
+        }
     }
 
     /** The game's own key a preference key is ("res_scale@<title ID>"): its title ID when it is a graphics setting, else null */

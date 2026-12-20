@@ -43,6 +43,8 @@ final class HomeShelf extends ViewGroup implements FocusGlide.Part {
     private int sel;
     private float pos;   // the strip's place in games: sel when it rests, fractional while it moves
     private ValueAnimator settle;
+    private ValueAnimator pop;   // GANUPI: the chosen game's cover swells a little and settles back (owner 2026-12-21: "animasi game yang dipilih")
+    private float popBy;         // how much larger the chosen cover is now, 0 at rest
     private Drawable frame;   // the app's focus frame (PadFocus puts it on the focused view as its foreground): drawn round the chosen cover, not the strip
     private final android.graphics.Rect fr = new android.graphics.Rect();
     private final int slop, minFling;
@@ -132,7 +134,25 @@ final class HomeShelf extends ViewGroup implements FocusGlide.Part {
             }
         }
         describe();
+        if (changed && byUser) pop();
         if (changed) listener.chosen(i, byUser);
+    }
+
+    /** GANUPI: the chosen cover swells by up to 6 % as the strip arrives and eases back; nothing with reduced motion */
+    private void pop() {
+        if (pop != null) pop.cancel();
+        popBy = 0;
+        if (!Motion.on()) return;
+        pop = ValueAnimator.ofFloat(0f, 1f);
+        pop.setStartDelay(carousel ? 90 : 60);
+        pop.setDuration(460);
+        pop.addUpdateListener(x -> {
+            float t = (float) x.getAnimatedValue();
+            popBy = 0.06f * (float) Math.sin(Math.PI * Math.min(1f, t * 1.15f)) * (1f - 0.35f * t);   // up quickly, a soft landing
+            if (t >= 1f) popBy = 0;
+            place();
+        });
+        pop.start();
     }
 
     // ---- Layout: every cover is laid out large once; where it shows and how large is its translation and scale ----
@@ -158,6 +178,7 @@ final class HomeShelf extends ViewGroup implements FocusGlide.Part {
         for (int i = 0; i < covers.size(); i++) {
             View v = covers.get(i);
             float d = i - pos, s = HomeViews.size(d, big, small), k = s / big;
+            if (i == sel && popBy != 0) { k *= 1f + popBy; s *= 1f + popBy; }   // GANUPI: the chosen game's pop
             float x0;
             if (carousel) {
                 v.setPivotX(big / 2f); v.setPivotY(big / 2f);
@@ -222,10 +243,10 @@ final class HomeShelf extends ViewGroup implements FocusGlide.Part {
     @Override public boolean onKeyDown(int code, KeyEvent e) {
         switch (code) {
             case KeyEvent.KEYCODE_DPAD_LEFT:
-                if (sel > 0) { Motion.held(e.getRepeatCount() > 0); choose(sel - 1, true, true); }
+                stepKey(-1, e);
                 return true;   // the strip has ends: no wrap, and the focus stays
             case KeyEvent.KEYCODE_DPAD_RIGHT:
-                if (sel < covers.size() - 1) { Motion.held(e.getRepeatCount() > 0); choose(sel + 1, true, true); }
+                stepKey(1, e);
                 return true;
             case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_BUTTON_A:
                 if (e.getRepeatCount() == 0 && !covers.isEmpty()) { pressCover(); listener.tap(sel); }
@@ -233,6 +254,26 @@ final class HomeShelf extends ViewGroup implements FocusGlide.Part {
             default:
                 return super.onKeyDown(code, e);
         }
+    }
+
+    private boolean edgeArmed = true;   // the end of the strip buzzes once, then not again until the strip moved
+
+    /**
+     * GANUPI: Left or Right on the strip: the next game, with a TICK each game (also held: Haptics' gap keeps it from buzzing), the EDGE once at an end.
+     * Haptics.focusKey leaves the strip's Left and Right to this: it went by the focus, which has somewhere to go to the right and nowhere to the left,
+     * so only Right buzzed (owner 2026-12-21)
+     */
+    private void stepKey(int d, KeyEvent e) {
+        int to = sel + d;
+        boolean held = e.getRepeatCount() > 0;
+        if (to < 0 || to > covers.size() - 1) {
+            if (edgeArmed && !covers.isEmpty()) { edgeArmed = false; Haptics.play(this, Haptics.Word.EDGE); }
+            return;
+        }
+        edgeArmed = true;
+        Motion.held(held);
+        Haptics.play(this, Haptics.Word.TICK);
+        choose(to, true, true);
     }
 
     @Override public boolean onKeyUp(int code, KeyEvent e) {
@@ -346,6 +387,7 @@ final class HomeShelf extends ViewGroup implements FocusGlide.Part {
             settle.start();
         } else { pos = target; place(); detent(); }
         describe();
+        if (changed) pop();
         if (changed) listener.chosen(target, true);
     }
 

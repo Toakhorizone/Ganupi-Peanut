@@ -362,7 +362,7 @@ public final class GanupiHome {
         });
     }
 
-    // GANUPI: every change of the launcher's settings: a Global game's graphics choice goes to Settings (GfxProfile.sync), then settings.ini and each game's
+    // GANUPI: every change of the launcher's settings: a Global game's graphics choice makes it This game (GfxProfile.owned), then settings.ini and each game's
     // graphics.ini are written 0.5 s after the last change (one write for a sheet that sets several keys). Held here: the preferences keep listeners weakly
     private static final android.os.Handler MAIN = new android.os.Handler(android.os.Looper.getMainLooper());
     private static Context appContext;
@@ -371,7 +371,7 @@ public final class GanupiHome {
         Context c = appContext;
         if (c == null) return;
         String id = GfxProfile.gameOf(key);
-        if (id != null && p.contains(key)) GfxProfile.sync(c, id);
+        if (id != null && p.contains(key)) GfxProfile.owned(c, id);   // GANUPI: a choice on a Global game's page makes it This game (Settings stays as it is)
         MAIN.removeCallbacks(WRITE);
         MAIN.postDelayed(WRITE, 500);
     };

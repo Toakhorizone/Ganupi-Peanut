@@ -146,6 +146,7 @@ final class Haptics {
             case KeyEvent.KEYCODE_DPAD_DOWN: dir = View.FOCUS_DOWN; break;
             default: return;
         }
+        if (v instanceof HomeShelf && (dir == View.FOCUS_LEFT || dir == View.FOCUS_RIGHT)) return;   // GANUPI: Home's strip plays its own, game by game (HomeShelf.stepKey)
         if (e.getAction() != KeyEvent.ACTION_DOWN) { Motion.held(false); return; }
         boolean repeat = e.getRepeatCount() > 0;
         Motion.held(repeat);

@@ -181,7 +181,7 @@ final class GameSettings {
         advanced.info = "For testing and troubleshooting.";
 
         // ---- Picture ----
-        picture.add(GfxProfile.row(a, g, again));   // GANUPI: Settings profile (This game or Global: Settings › Graphics for every game)
+        picture.add(GfxProfile.row(a, g, again));   // GANUPI: Settings profile (Custom or Global: Settings › Graphics for every game)
         List<ResPresets.Preset> rps = ResPresets.presets(prof);
         boolean simple = Prefs.simpleRes(a, id);   // a game with Resolution presets and the tester rows off (Settings › Help): Resolution's choices alone, no Advanced, Upscaler or Dynamic resolution
         if (!rps.isEmpty()) {   // a profile with res_preset rows: one Resolution (window and 3D scene together, ResPresets); Advanced shows the two settings apart
