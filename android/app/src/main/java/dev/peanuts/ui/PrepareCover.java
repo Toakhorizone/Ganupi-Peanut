@@ -32,7 +32,7 @@ public final class PrepareCover extends FrameLayout {
     private boolean skipped, closed;
 
     /** GANUPI: the room under the name (the bar, the percent and Cancel), the same on the start screen (StartCover), so neither moves the cover */
-    static final int LOWER_DP = 128;
+    static final int LOWER_DP = 150;   // GANUPI: 128 + the line that says it is the first start only
 
     /** driver: the GPU driver's name as the settings show it, null for the system's; playAnyway: the step stops and the game starts; close: the game is left */
     public PrepareCover(Activity a, String titleId, String name, String driver, Runnable playAnyway, Runnable close) {   // GANUPI: playAnyway is not offered
@@ -93,6 +93,13 @@ public final class PrepareCover extends FrameLayout {
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-2, -2);
         cp.topMargin = PUi.dp(a, 10);
         lower.addView(count, cp);
+        // GANUPI: what this screen is, and that it comes once (owner 2026-12-20): the shaders are kept, so a later start goes straight to the game
+        TextView once = PUi.text(a, "Only the first time: they are kept for the next start", 13, R.color.bn_text_2, 400);
+        once.setGravity(Gravity.CENTER);
+        once.setAlpha(0.8f);
+        LinearLayout.LayoutParams op = new LinearLayout.LayoutParams(-2, -2);
+        op.topMargin = PUi.dp(a, 4);
+        lower.addView(once, op);
 
         // GANUPI: Cancel under the cover, its key's glyph before it (B on a controller), as a console's loading screen; no Play anyway
         LinearLayout cancel = new LinearLayout(a);
@@ -111,7 +118,7 @@ public final class PrepareCover extends FrameLayout {
         cancel.setOnClickListener(v -> cancel());
         cancel.setFocusable(false);   // the B key cancels; a finger taps it
         LinearLayout.LayoutParams xl = new LinearLayout.LayoutParams(-2, -2);
-        xl.topMargin = PUi.dp(a, 22);
+        xl.topMargin = PUi.dp(a, 18);
         lower.addView(cancel, xl);
         this.close = close;
 
@@ -136,7 +143,7 @@ public final class PrepareCover extends FrameLayout {
         if (done > total) done = total;
         bar.setMax(total);
         bar.setProgress(done);
-        count.setText((int) (100L * done / total) + "%");   // GANUPI: the percent only
+        count.setText("Preparing shaders · " + (int) (100L * done / total) + "%");   // GANUPI: what it prepares, then the percent
     }
 
     @Override protected void onDetachedFromWindow() { back.setRunning(false); super.onDetachedFromWindow(); }

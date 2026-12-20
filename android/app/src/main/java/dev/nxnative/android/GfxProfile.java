@@ -13,8 +13,11 @@ final class GfxProfile {
     /** boolean, per game ("gfx_global@<title ID>"): true = Global */
     static final String KEY = "gfx_global";
     static final String[] NAMES = {"This game: its own graphics settings", "Global: Settings › Graphics, for every game"};
+    /** GANUPI: the row says which settings the game is using now, and what the other choice would do (owner 2026-12-20: "This game" alone was unclear) */
     static final String[] SHORT = {"This game", "Global"};
-    static final String NOTE = "This game keeps its own graphics settings. Global copies them to Settings › Graphics, for every game, and a change made here goes there too.";
+    static final String[] NOTES = {
+            "A change below is for this game alone; a row marked (default) follows Settings › Graphics until it is changed here. Choose Global to use Settings for every row.",
+            "The rows below are Settings › Graphics, the same for every game: a change here changes every game set to Global and Settings too."};
 
     /** A game's graphics setting and the Settings key that holds its value for every game (the same name, but Display's Fill) */
     static final String[][] KEYS = {
@@ -22,13 +25,30 @@ final class GfxProfile {
             {"crt_mode", "crt_mode"}, {"fps_cap", "fps_cap"}, {"drs2", "drs2"}, {"gpu_driver", "gpu_driver"}, {"lsfg", "lsfg"},
             {"stretch", "stretch"}, {"aspect", Prefs.ASPECT_ALL}};
 
-    static boolean global(Context c, String id) { return id != null && Prefs.of(c).getBoolean(Prefs.gameKey(KEY, id), false); }
+    /** GANUPI: Global is the default (owner 2026-12-20); a game that had graphics settings of its own before then keeps them (This game: keepOwn) */
+    static boolean global(Context c, String id) {
+        if (id == null) return false;
+        keepOwn(c);
+        return Prefs.of(c).getBoolean(Prefs.gameKey(KEY, id), true);
+    }
 
     static void set(Context c, String id, boolean global) {
-        if (global) {
-            Prefs.of(c).edit().putBoolean(Prefs.gameKey(KEY, id), true).commit();
-            sync(c, id);
-        } else Prefs.of(c).edit().remove(Prefs.gameKey(KEY, id)).commit();
+        Prefs.of(c).edit().putBoolean(Prefs.gameKey(KEY, id), global).commit();   // saved either way: a game's choice stays its own whatever the default
+        if (global) sync(c, id);
+    }
+
+    private static final String KEPT = "gfx_global_kept";
+
+    /** Once: each game with a graphics setting of its own and no profile chosen is set to This game, so Global as the default moves nothing to Settings */
+    static void keepOwn(Context c) {
+        SharedPreferences p = Prefs.of(c);
+        if (p.getBoolean(KEPT, false)) return;
+        SharedPreferences.Editor e = p.edit().putBoolean(KEPT, true);
+        for (String k : p.getAll().keySet()) {
+            String id = gameOf(k);
+            if (id != null && !p.contains(Prefs.gameKey(KEY, id))) e.putBoolean(Prefs.gameKey(KEY, id), false);
+        }
+        e.commit();
     }
 
     /** A Global game's own graphics choices moved to Settings (copied, then cleared from the game); nothing for a game of its own */
@@ -70,6 +90,25 @@ final class GfxProfile {
         return null;
     }
 
+    /** Words drawn after a row's title, in the accent colour: the title's text (which finds the row's help and icon) stays as it is; a reader hears them too */
+    static void aside(Context c, android.widget.TextView title, String words) {
+        android.graphics.Paint pt = new android.graphics.Paint(title.getPaint());
+        pt.setColor(c.getColor(R.color.bn_accent));
+        android.graphics.Paint.FontMetricsInt fm = pt.getFontMetricsInt();
+        int w = (int) Math.ceil(pt.measureText(words)), h = fm.descent - fm.ascent;
+        android.graphics.drawable.Drawable d = new android.graphics.drawable.Drawable() {
+            @Override public void draw(android.graphics.Canvas cv) { cv.drawText(words, getBounds().left, getBounds().top - fm.ascent, pt); }
+            @Override public void setAlpha(int alpha) { pt.setAlpha(alpha); }
+            @Override public void setColorFilter(android.graphics.ColorFilter cf) { pt.setColorFilter(cf); }
+            @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+        };
+        d.setBounds(0, 0, w, h);
+        title.setLayoutParams(new android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT));   // the words right after the title
+        title.setCompoundDrawablePadding(Ui.dp(c, 6));
+        title.setCompoundDrawablesRelative(null, null, d, null);
+        title.setContentDescription(title.getText() + " " + words);
+    }
+
     /** The game's row at the top of Graphics */
     static Ui.Setting row(MainActivity a, Game g, Runnable done) {
         String id = g.titleId;
@@ -78,12 +117,10 @@ final class GfxProfile {
                 .setSingleChoiceItems(NAMES, global(a, id) ? 1 : 0, (x, w) -> {
                     x.dismiss();
                     if ((w == 1) == global(a, id)) return;
-                    if (w == 0) { set(a, id, false); done.run(); return; }
-                    new dev.peanuts.ui.Sheet(a).setTitle("Use Global for " + g.name + "?")
-                            .setMessage("This game's own graphics settings are copied to Settings › Graphics and become every game's. From then on, a graphics change made on this page goes to Settings too.")
-                            .setPositiveButton("Copy to Settings", (y, z) -> { set(a, id, true); done.run(); })
-                            .setNegativeButton("Cancel", null).show();
-                }).setNegativeButton("Cancel", null).show()).value(SHORT[on ? 1 : 0]).chevron(a);
-        return s.note(NOTE);
+                    set(a, id, w == 1);   // GANUPI: at once, no question first (owner 2026-12-20); the row's note says what Global does
+                    done.run();
+                }).setNegativeButton("Cancel", null).show()).chevron(a);
+        aside(a, s.title, "(" + SHORT[on ? 1 : 0] + ")");   // GANUPI: the profile in use beside the title (owner 2026-12-20), the title's text stays the row's name
+        return s.note(NOTES[on ? 1 : 0]);
     }
 }
