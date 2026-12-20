@@ -114,6 +114,10 @@ aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_2e194bbd	m0x3cb8f4	0e082b1e
 # 5) The dialog page (cm_Page_Dialog, cm_Window_00: "Are you sure you want to quit?" in the race pause and after a race) has its own
 #    update (main+0x49df08) whose tail `b main+0x8bb6d8` at main+0x49df3c now goes to main+0xb55c00 too: its dark veil (P_BG_00, 1280x720,
 #    3 below the root) is scaled to the view's height like the others.
+# 6) The opening logo ("MARIO KART 8 DELUXE" on the checkered flag) is a layout held by a parts holder (vtable main+0x1267c30, the
+#    page's sub-parts), not a page's main layout. Its per-frame method on the parts base (holder+0x30, main+0x433864, layout at +0x10)
+#    branches to main+0xb55f00 first: when the layout's root has a child whose first child is N_FlagAll_00, the root (whose scale no
+#    animation keys) is zoomed by view height / 720 on both axes, so the flag, the flash and the logo cover the screen.
 aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_b1d51a14	m0x4a043c	a26e1014
 aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_4a3f00b0	m0xb55b00	00000000
 aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_40154bbd	m0xb55b04	00000000
@@ -139,6 +143,46 @@ aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_6b011c32	m0xb55b50	00000000
 aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_2b610139	m0xb55b54	00000000
 aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_2c000014	m0xb55b58	00000000
 aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_31df1a14	m0x49df3c	e7751014
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_a7891c14	m0x433864	f44fbea9
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_090840f9	m0xb55f00	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_890400b4	m0xb55f04	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_2a0d40f9	m0xb55f08	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_4a0400b4	m0xb55f0c	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_4b810091	m0xb55f10	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_4c1540f9	m0xb55f14	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_0d088052	m0xb55f18	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_cc0300b4	m0xb55f1c	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_9f010beb	m0xb55f20	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_80030054	m0xb55f24	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_ad050071	m0xb55f28	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_4b030054	m0xb55f2c	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_8e2100d1	m0xb55f30	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_cf1540f9	m0xb55f34	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_d0810091	m0xb55f38	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_4f0100b4	m0xb55f3c	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_ff0110eb	m0xb55f40	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_00010054	m0xb55f44	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_f05940f9	m0xb55f48	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_d1e98bd2	m0xb55f4c	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_d188adf2	m0xb55f50	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_31ecccf2	m0xb55f54	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_3188edf2	m0xb55f58	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_1f0211eb	m0xb55f5c	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_60000054	m0xb55f60	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_8c0540f9	m0xb55f64	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_edffff17	m0xb55f68	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_4b3f00b0	m0xb55f6c	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_61194bbd	m0xb55f70	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_2128211e	m0xb55f74	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_8b86a852	m0xb55f78	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_6201271e	m0xb55f7c	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_2118221e	m0xb55f80	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_4105092d	m0xb55f84	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_4b614139	m0xb55f88	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_6b011c32	m0xb55f8c	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_4b610139	m0xb55f90	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_f44fbea9	m0xb55f94	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_3476e317	m0xb55f98	00000000
 aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_c4d01b14	m0x4618f0	7a671114
 aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_110080d2	m0xb55c00	00000000
 aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_02000014	m0xb55c04	00000000

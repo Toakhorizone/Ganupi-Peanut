@@ -18,7 +18,7 @@
 #include "fpslocker_plan.h"
 #include <math.h>
 #include <stdio.h>
-#define ASP_ROWS 256   // GANUPI: 64 left no room for code caves (Mario Kart 8 Deluxe 4.0.1)
+#define ASP_ROWS 512   // GANUPI: 64 left no room for code caves (Mario Kart 8 Deluxe 4.0.1: 273 rows)
 #define ASP_TEXT 32768
 #define ASP_K169 (16.0 / 9.0)
 struct asp_row {
