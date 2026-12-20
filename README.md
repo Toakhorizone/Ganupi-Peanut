@@ -1,38 +1,158 @@
-<h1 align="center">Peanuts Native</h1>
+<p align="center"><img src="android/app/src/main/res/drawable-nodpi/ic_ganupi_logo.png" width="128" alt="Ganupi Native logo"></p>
+
+<h1 align="center">Ganupi Native</h1>
 
 <p align="center">
-  Nintendo Switch games running natively on Android dual-screen handhelds, with a live companion on the second screen.
+  Nintendo Switch games running natively on Android phones and tablets, with a console-style home and per-game tuning.
 </p>
 
 <p align="center">
-  <img alt="status" src="https://img.shields.io/badge/release-0.2.2.1-brightgreen"> <!-- PEANUTS -->
+  <a href="https://github.com/Toakhorizone/Ganupi-Peanut/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/Toakhorizone/Ganupi-Peanut?label=release&color=22c3e6"></a>
   <img alt="license" src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue">
   <img alt="platform" src="https://img.shields.io/badge/platform-Android%2013%2B-green">
 </p>
 
-<div align="center">
-  <a href="https://discord.gg/r6vBWKAqCK"><img src="https://img.shields.io/badge/Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord"></a>&nbsp;<a href="https://ko-fi.com/igawa6"><img src="https://img.shields.io/badge/Support_me_on_Ko--fi-F16061?style=for-the-badge&logo=ko-fi&logoColor=white" alt="Ko-fi"></a>
-</div>
-
 > [!NOTE]
-> Peanuts Native is in development. The current release is on the [releases page](https://github.com/igawa6/peanuts-native/releases). It is not affiliated with Nintendo.
+> Ganupi Native is a fork of [Peanuts Native](https://github.com/igawa6/peanuts-native) by igawa6. Download the APK from the
+> [releases page](https://github.com/Toakhorizone/Ganupi-Peanut/releases/latest). It is not affiliated with Nintendo.
 
-## Contents <!-- PEANUTS -->
+## Contents
 
-[Supported games](#supported-games) | [Features](#features) | [What you need](#what-you-need) | [Getting started](#getting-started) | [Settings](#settings-worth-knowing) | [Companions](#companions) | [FAQ](#faq) | [Contributing](#contributing) | [Credits](#credits-and-license) <!-- PEANUTS -->
+[What it is](#what-it-is) | [Optimized games](#optimized-games) | [Look and features](#look-and-features) | [Supported games](#supported-games) | [What you need](#what-you-need) | [Getting started](#getting-started) | [FAQ](#faq) | [Credits](#credits-and-license)
 
 ## What it is
 
-Peanuts Native turns a dump of a Switch 1 game you own into an Android app on your phone. It is not an emulator. The
-game's own ARM64 code is rewritten to run directly on the phone's CPU, its graphics are replayed on Vulkan, and its
-shaders are translated on the device. Everything happens on the phone: you pick the game file, tap Build, and play.
+Ganupi Native turns a dump of a Switch game you own into an Android app on your device. It is not an emulator: the
+game's own ARM64 code is rewritten to run directly on the CPU, its graphics are replayed on Vulkan, and its shaders are
+translated on the device. You pick the game file, tap **Build**, and play.
 
-On a dual-screen handheld such as the AYN Thor, the game plays on the top screen and the bottom screen shows a
-companion for that game: a map, your party, items or quests, read live from the running game and touchable. Companions
-use the same package format as [Eden Duo](https://github.com/igawa6/eden-duo), so every Eden Duo companion works here
-too.
+Ganupi Native keeps everything Peanuts Native does and adds:
+
+- a **console-style launcher** made for big screens and gamepads, with its own look and logo;
+- **Display › Fill** for more games: the picture fills a taller or wider screen with nothing stretched, menus and HUD kept whole;
+- **tuning for Snapdragon 8 Elite class devices** and tablets, for steadier frame rates;
+- the **Ganupi folder**, so settings, saves and builds survive a reinstall.
+
+## Optimized games
+
+Games tuned and tested in Ganupi Native, on a Lenovo tablet (TB323FU, 3040x1904):
+
+| Game | Version | What Ganupi adds |
+|---|---|---|
+| Mario Kart 8 Deluxe | 4.0.1 | **Fill**: title, menus, loading screen, HUD and races full screen at 60 fps; menus no longer cut at the sides; pause veil, quit dialog, menu fades, "Start Grand Prix?" blur, opening logo and the flash into the title reach the edges |
+| Mario Tennis Aces | 3.1.0 | **60 fps** on its 30 fps screens, crowd sprites no longer flicker or vanish (Crowd fill-in fix), **Fill** for title, menus, character select and matches |
+| The Legend of Zelda: Breath of the Wild | 1.9.0 | **Smooth frame pacing** on Turnip; **Fill** |
+
+Every game in [Supported games](#supported-games) also benefits from the device-wide changes below.
+
+## Look and features
+
+**Console-style home**
+- Carousel of your games over the selected game's cover, with play time, Continue, and the game's name and build progress.
+- Footer with the gamepad in use, the battery and the game count; button names shown beside their icons where there is room.
+- Light and Dark themes in a flat Fluent look, cyan accents and the Ganupi logo (a G with a D-pad).
+- Game page in console style: the game centred with its play time and a large Play, its settings as tiles.
+
+**In game**
+- Quick menu with named rail items, cyan pills and section bars; Session card, performance overlay and graph.
+- **Display**: Fit, Stretch and Fill, switchable while playing.
+- Console-style loading and shader preparation: the game's cover and name, Cancel with B.
+
+**Builds**
+- **Settings › Build** is its own section: Games or Queue, a game's build followed live, and the free space of the chosen folder.
+- Build says **Rebuild** when the destination already holds the game's build.
+- Builds kept in `Ganupi/built/<game's name>`.
+
+**Ganupi folder**
+- Settings, saves and builds outlive a reinstall; each game's own settings in its `graphics.ini`; downloaded GPU drivers in `Ganupi/Driver`.
+
+**Performance on ARM**
+- More pipeline threads on Snapdragon 8 Elite class CPUs, so new scenes stutter less on first visit.
+- Game file and shader library read ahead into RAM when the device has room.
+- GPU clock floor that follows the frame's load on Adreno 8xx; small and fast cores picked by kind.
+
+**About**
+- One page with licenses and credits, and the people who made the app.
+
+<details>
+<summary><b>Features from Peanuts Native, and who made them</b></summary>
+
+<!-- PEANUTS begin: the features, written by peanuts/scripts/credits.py from peanuts/contributors.tsv. Edit that file, not this part -->
+
+| Feature | What it is | Made by | Pull requests |
+|---|---|---|---|
+| .pchtxt patches | Applied as they are, no PC and no IPS, and Ryujinx zips install as they are packed. | [davdxpx](https://github.com/davdxpx) | #1092 |
+| A mod's own shaders | Models and effects a mod brings draw completely, its shaders are translated once. | [davdxpx](https://github.com/davdxpx) | #1147 |
+| amiibo | A stand of the host's own with no keys, the amiibo area of a game's page with import, and the card, tab and show while a game looks for one. | [davdxpx](https://github.com/davdxpx) | #711 to #713, #1329 |
+| App updates | A page with the whole notes, a download that goes on where it stopped, every failure in words, and a Changelog in Settings. Hotfix versions and a Beta channel: the update page marks a beta, and the switch works at once. | [davdxpx](https://github.com/davdxpx) | #1344, #1345, #1481, #1502 |
+| Build from the game page | Base, update and DLC as cards, the Builds page that follows every build, a percent that follows the time, Only while charging and Overnight. | [davdxpx](https://github.com/davdxpx) | #1037, #1039, #1131 |
+| Build kit versions | Every game's build kit says what each of its versions brought and who made it. | [davdxpx](https://github.com/davdxpx) | #1347 |
+| Build kits | Each game's tables as a signed kit with no code in it, fetched only once the player allows it, for an app of 35 MB instead of 86. From 0.2.0 each app line reads its own kits release, each kit names the oldest app that reads it, and an unsigned kit brings no code. | [davdxpx](https://github.com/davdxpx) | #1104, #1140, #1228, #1261, #1845, #2097, #2063 |
+| Build queue | Games build one after the other while you are away, wait for heat, battery and play, and a game that crashes, hangs or fills the storage never holds the next one. | [davdxpx](https://github.com/davdxpx) | #448, #555, #813 |
+| Building from .nsz and .xcz | Compressed files in the app and in the desktop builder, rebuilt below the reader. | [davdxpx](https://github.com/davdxpx) | #186 |
+| Cheats after a game update | A cheat file keeps working on a newer version of the game: each place is found again by the code around it and checked before a cheat writes there. | [davdxpx](https://github.com/davdxpx) | #677 |
+| Cheats for every game | Code cheats on Android, live status and reload, import of zip, txt and folders in every common layout, the Mods & Cheats page, the in-game tab and number fields. | [davdxpx](https://github.com/davdxpx) | #436 to #441 |
+| Code mods with hooks | exlaunch modules start, their hooks work and the Mods card says so (Pokémon Compass), and Cobalt for Fire Emblem Engage gets an SD card and its plugins. | [davdxpx](https://github.com/davdxpx) | #1101, #1133, #1497 |
+| Companion versions | A page for each version with its notes as text, and a companion screen without system bars or a frozen Back. | [davdxpx](https://github.com/davdxpx) | #104, #191 |
+| Companions on every device | From the in-game menu, beside the game with a controller, on a TV, and Settings, Screens that fits the device. | [davdxpx](https://github.com/davdxpx) | #1134, #1146, #1200 |
+| Controllers | Each controller drawn as it really looks and live, every controller in one place with Test every button, and a Players window: the handheld is player 1, and a friend joins with L and R. | [davdxpx](https://github.com/davdxpx) | #2015, #2043, #2044 |
+| Crash-safe saves | A save is written in place with a recovery journal, and only changed files are copied. | [vhoxha08](https://github.com/vhoxha08) | #732, #733 |
+| CTGP Deluxe in Mario Kart 8 Deluxe | Converts the original download on the device: all 64 tracks, 16 extra cups beside the game's own, title screen, speedometer, second music, song titles, records and trophies of their own. Add again and a picked atmosphere folder never make a second copy. | [davdxpx](https://github.com/davdxpx) | #1135, #1256, #1489, #1493 |
+| DLC mods and the order of mods | A mod for a DLC changes that DLC, and you choose which mod wins. | [davdxpx](https://github.com/davdxpx) | #1091, #1253 |
+| EGL and OpenGL ES | Forwarded on Android and shared with NVN, for STORM CONNECTIONS. | [tapionallanaire](https://github.com/tapionallanaire) | #843, #844, #847, #850, #853 |
+| Faster shader split and rewrite | Yaz0 in C (Mario Kart 8 Deluxe's split from 8:09 to 16 s on the phone), the walk of a .nup by its nodes, and the code rewrite on the fast cores. | [davdxpx](https://github.com/davdxpx) | #150 |
+| First-run setup | One question at a time, and the peanut cracks open as you go. After an update Set up works and built games stay, and a phone whose folder picker shows nothing has a way past. | [davdxpx](https://github.com/davdxpx) | #698, #1464, #1504 |
+| From the big app to the small one | Built games keep playing without a kit and without internet, and the first build asks in plain words. | [davdxpx](https://github.com/davdxpx) | #1346 |
+| Frontends | The Frontend folder for Cocoon and others, and covers and banners from ES-DE and Cocoon. | [davdxpx](https://github.com/davdxpx) | #681, #1137 |
+| Game page | The game at the left and its areas at the right, the same on phones, explained on the second screen, opened with a quick Y, with the shader update as one quiet line. | [davdxpx](https://github.com/davdxpx) | #445 to #447, #704, #840 |
+| Get mods | The mods tried in Peanuts Native, from their makers' own sites, in a game's Mods tab. | [davdxpx](https://github.com/davdxpx) | #2099 |
+| GPU driver page | Picking and adding a driver, and Mali phones pointed to a PanVK build that can run games. | [davdxpx](https://github.com/davdxpx) | #106, #296 |
+| Guest Vulkan | The presentation path for games that bring their own Vulkan renderer. | [tapionallanaire](https://github.com/tapionallanaire) | #996 |
+| Home | Five views, the phone dock, filter tabs only where there are games, Continue and New, the jump by letter, the tablet split, the pad's own buttons, and long libraries that stay quick. | [davdxpx](https://github.com/davdxpx) | #897, #1115 |
+| Import pack | A pack made on a computer or another phone, before the first build. | [davdxpx](https://github.com/davdxpx) | #260, #404 |
+| In-game menus | The game menu for the session, the quick menu with its tabs, two menus, one menu or the bottom screen, and a quick menu button of your own. | [davdxpx](https://github.com/davdxpx) | #678 to #680 |
+| Incremental builds | Each stage of a phone build keeps what an earlier build made, by its exact inputs, checks a sample byte for byte and makes again only what changed, with a full check later while the phone charges. An Import again of Animal Crossing: New Horizons went from 7 min 31 s to 1 min 2 s on an AYN Thor. | [davdxpx](https://github.com/davdxpx) | #150 |
+| Issue forms and the game catalog | Seven forms and the Supported games table from one source, kept up to date by themselves. | [davdxpx](https://github.com/davdxpx) | #175 |
+| Load NSP and XCI directly | Uncompressed files build and play in place, without a second copy. | [tapionallanaire](https://github.com/tapionallanaire) | #1183 |
+| Menu sounds | A soft tone for each step, choice and Play, with one switch shared with the in-game menus. | [davdxpx](https://github.com/davdxpx) | #1019 |
+| Mod kits | A ported mod's conversion as a signed kit with versions, What's new, Update and Go back, CTGP Deluxe first. | [davdxpx](https://github.com/davdxpx) | #1343 |
+| On-screen controller | Every button, stick and the D-pad on its own: drag it, size it from 0.5x to 4x, hide it or reset it, with touches that feel right between buttons and on the D-pad. A settings page with a live preview, a layout for each game, colours and a flat, bold look, sticks that sit under your thumb or turn the camera with a swipe, controls that hide while a controller is in use, Home, Capture and buttons that press several at once, a game's own settings, and layouts shared as .pnc files or brought over from RetroArch. | [davdxpx](https://github.com/davdxpx) | #2302, #2303, #2309, #2419 to #2423, #2426, #2427 |
+| Online play in the host | Mario Kart 8 Deluxe signs in, matches and finishes races on Nextendo Network, Animal Crossing: New Horizons signs in and hosts, each host's certificate pinned, and network waits that never hold the game's core. The Nextendo provider is switched off for now, since Nextendo has shut down its servers, and its code stays. | [elliott-groves](https://github.com/elliott-groves) | #2267 |
+| Peanuts Local | Local wireless play on the same Wi-Fi: the co-op module, the host's side, player IDs, rooms to host and join, the Players tab with Remove, and the guide. Big packets go over the room's own link, and every player runs on the host's clock, so phones with different screens stay in step. Just press Play, then make or join a room in the game, for every game Home shows. | [davdxpx](https://github.com/davdxpx) | #1221 to #1226, #1483, #1505, #1663, #2173 |
+| Peanuts Online | Online play on Nextendo Network with each user's own account. The game page and the quick menu's Online card say whether and as whom a game plays online, and your Nextendo friends, play history and what friends see are in the app. Mario Kart 8 Deluxe is the first game. The Nextendo provider is switched off for now, since Nextendo has shut down its servers, and its code stays. | [davdxpx](https://github.com/davdxpx) | #2267, #2269 to #2276 |
+| Play beside other apps' sound | Music or a video goes on while a game runs. | [beep124214eaw](https://github.com/beep124214eaw) | #819 |
+| Pop-ups | Short messages that slide in over the game and go on their own, with a second line, ones that stay until you act, and the app's look. Every dialog has the same clean spacing and edges. | [davdxpx](https://github.com/davdxpx) | #1139, #1868, #2432, #2433 |
+| Save cheats as a ZIP | The cheats you added leave the app again, byte for byte, in the folders a Switch with Atmosphère reads. | [davdxpx](https://github.com/davdxpx) | #1330 |
+| Saves folder | One folder for every game's save, which sync apps and save editors can reach. | [aaron4567891-prog](https://github.com/aaron4567891-prog) | #1770 |
+| Saves for each user | The Saves tab and Settings work on the save of the user you pick, and a save can be copied to another user. | [davdxpx](https://github.com/davdxpx) | #432, #442 |
+| Settings | Ten sections, one search, the bottom screen that explains each row, About with Peanuts cracked, and an icon of its own for every row and folder. On a phone every section is on one screen with what it is set to. | [davdxpx](https://github.com/davdxpx) | #312, #315, #405, #827, #1118, #2359 |
+| Several game folders | Games, updates and DLC from the phone and the SD card in one library. | [davdxpx](https://github.com/davdxpx) | #696, #1024 |
+| Shader updates | After an app update, a game with a shader delta prepares only the shaders that changed: Tomodachi Life kept 14,271 of its 14,469 on an AYN Thor. | [davdxpx](https://github.com/davdxpx) | #1812, #2072 |
+| Share build log | One zip with everything a build left. | [davdxpx](https://github.com/davdxpx) | #139 |
+| Smooth Experience | Games start with their cover instead of logs and notices, and tester messages only in Developer view. | [davdxpx](https://github.com/davdxpx) | #852 |
+| Sort on Home | By last played, name, recently added and play time. | [intermission88](https://github.com/intermission88) | #557 |
+| Stats on the bottom screen | Play time, the stats page, its console mode and frame rate cap, its new look, frame generation's pill and a pause button. It follows the app's theme. | [intermission88](https://github.com/intermission88) | #282, #289, #523, #955 to #957, #1410, #1789, #1853, #2457 |
+| Swap screens | The game on the other display and the companion on the built-in one, also after Recents. | [davdxpx](https://github.com/davdxpx) | #136 |
+| The builder for PC, Mac and Linux | With packs on every thread on Windows, and Oodle and Unreal shaders on macOS and Apple Silicon. | [intermission88](https://github.com/intermission88) | #13, #70, #72, #328, #481, #889 |
+| The cover lifts into the game | It grows out of Home into the start screen. | [davdxpx](https://github.com/davdxpx) | #1099 |
+| The CRT filter | Scanlines, CRT and Curved CRT, live from the in-game menu. | [danielcamilo1](https://github.com/danielcamilo1) | #397 |
+| The launcher on the second screen | The focused game, its build or the logo on the bottom screen, with motion, a start page and the pad's buttons. | [davdxpx](https://github.com/davdxpx) | #94 |
+| The overlay | A live frame-time graph, 1% low and chip temperature. | [intermission88](https://github.com/intermission88) |  |
+| The overlay's pill | And an overlay that hides while the stats page shows, the in-game menu's look, its settings on one row each, and the table in the same look. | [intermission88](https://github.com/intermission88) | #516, #538, #1201, #1419, #1658 |
+| Themes and pictures | Ten themes beside Classic over both screens, and a cover and banner of your own for every game. Themes can redesign almost every part of the app, with a Glass switch and the Lens look, and the bottom screen's start frame and stats follow the theme. | [davdxpx](https://github.com/davdxpx) | #1095, #1107, #1938, #2324, #2457 |
+| TV and monitors | A TV is never taken for the second screen, Play on the TV is a choice, and the AYN Odin 2's hidden screen is not used. | [davdxpx](https://github.com/davdxpx) | #407, #1217, #1342 |
+| Update found | A newer update or DLC beside a built game says so on its cover, and one tap builds it in. | [davdxpx](https://github.com/davdxpx) | #150 |
+| Users and Miis | Users with pictures, Miis drawn from your own firmware, an editor, import from other emulators, and the question Who's playing? at the start. Built for one screen and a controller, and a Mii editor with no dead ends. | [davdxpx](https://github.com/davdxpx) | #321, #400, #1809, #1903 |
+| Xenoblade Chronicles | Definitive Edition, 2 and 3 on Android. Xenoblade Chronicles 2 and Definitive Edition at 60 fps. | [tapionallanaire](https://github.com/tapionallanaire) | #639 to #642, #645, #1538, #1539 |
+
+<!-- PEANUTS end: the features -->
+
+</details>
 
 ## Supported games
+
+Ganupi Native builds the same games as Peanuts Native; the list below is Peanuts Native's. Games in
+[Optimized games](#optimized-games) have extra work in Ganupi.
 
 <!-- PEANUTS begin: the Supported games table, written by peanuts/scripts/games_catalog.py from peanuts/games.tsv, peanuts/release-titles.txt and the profiles. Edit peanuts/games.tsv, not this table -->
 
@@ -240,154 +360,32 @@ Peanuts Native 0.2.2.1 includes 197 games. The Companion column shows whether a 
 
 <!-- PEANUTS end: the Supported games table -->
 
-0.2.2.1 was checked on an AYN Thor (Adreno 740): a build from scratch of DAVE THE DIVER, the game 0.2.2 stopped at "Making shaders for this phone", made its shaders and finished. 0.2.2 was checked there before: the update from 0.2.1 kept every build kit and the games' history, and Super Mario Odyssey and Mario Kart 8 Deluxe were played at 60 fps along their whole test route.
-
-## Features <!-- PEANUTS -->
-
-What Peanuts Native has beyond running a game, and who made it. Everyone's work is under [Credits](#credits-and-license). <!-- PEANUTS: the features table -->
-
-<details> <!-- PEANUTS: folded -->
-<summary><b>All features and who made them</b></summary>
-
-<!-- PEANUTS begin: the features, written by peanuts/scripts/credits.py from peanuts/contributors.tsv. Edit that file, not this part -->
-
-| Feature | What it is | Made by | Pull requests |
-|---|---|---|---|
-| .pchtxt patches | Applied as they are, no PC and no IPS, and Ryujinx zips install as they are packed. | [davdxpx](https://github.com/davdxpx) | #1092 |
-| A mod's own shaders | Models and effects a mod brings draw completely, its shaders are translated once. | [davdxpx](https://github.com/davdxpx) | #1147 |
-| amiibo | A stand of the host's own with no keys, the amiibo area of a game's page with import, and the card, tab and show while a game looks for one. | [davdxpx](https://github.com/davdxpx) | #711 to #713, #1329 |
-| App updates | A page with the whole notes, a download that goes on where it stopped, every failure in words, and a Changelog in Settings. Hotfix versions and a Beta channel: the update page marks a beta, and the switch works at once. | [davdxpx](https://github.com/davdxpx) | #1344, #1345, #1481, #1502 |
-| Build from the game page | Base, update and DLC as cards, the Builds page that follows every build, a percent that follows the time, Only while charging and Overnight. | [davdxpx](https://github.com/davdxpx) | #1037, #1039, #1131 |
-| Build kit versions | Every game's build kit says what each of its versions brought and who made it. | [davdxpx](https://github.com/davdxpx) | #1347 |
-| Build kits | Each game's tables as a signed kit with no code in it, fetched only once the player allows it, for an app of 35 MB instead of 86. From 0.2.0 each app line reads its own kits release, each kit names the oldest app that reads it, and an unsigned kit brings no code. | [davdxpx](https://github.com/davdxpx) | #1104, #1140, #1228, #1261, #1845, #2097, #2063 |
-| Build queue | Games build one after the other while you are away, wait for heat, battery and play, and a game that crashes, hangs or fills the storage never holds the next one. | [davdxpx](https://github.com/davdxpx) | #448, #555, #813 |
-| Building from .nsz and .xcz | Compressed files in the app and in the desktop builder, rebuilt below the reader. | [davdxpx](https://github.com/davdxpx) | #186 |
-| Cheats after a game update | A cheat file keeps working on a newer version of the game: each place is found again by the code around it and checked before a cheat writes there. | [davdxpx](https://github.com/davdxpx) | #677 |
-| Cheats for every game | Code cheats on Android, live status and reload, import of zip, txt and folders in every common layout, the Mods & Cheats page, the in-game tab and number fields. | [davdxpx](https://github.com/davdxpx) | #436 to #441 |
-| Code mods with hooks | exlaunch modules start, their hooks work and the Mods card says so (Pokémon Compass), and Cobalt for Fire Emblem Engage gets an SD card and its plugins. | [davdxpx](https://github.com/davdxpx) | #1101, #1133, #1497 |
-| Companion versions | A page for each version with its notes as text, and a companion screen without system bars or a frozen Back. | [davdxpx](https://github.com/davdxpx) | #104, #191 |
-| Companions on every device | From the in-game menu, beside the game with a controller, on a TV, and Settings, Screens that fits the device. | [davdxpx](https://github.com/davdxpx) | #1134, #1146, #1200 |
-| Controllers | Each controller drawn as it really looks and live, every controller in one place with Test every button, and a Players window: the handheld is player 1, and a friend joins with L and R. | [davdxpx](https://github.com/davdxpx) | #2015, #2043, #2044 |
-| Crash-safe saves | A save is written in place with a recovery journal, and only changed files are copied. | [vhoxha08](https://github.com/vhoxha08) | #732, #733 |
-| CTGP Deluxe in Mario Kart 8 Deluxe | Converts the original download on the device: all 64 tracks, 16 extra cups beside the game's own, title screen, speedometer, second music, song titles, records and trophies of their own. Add again and a picked atmosphere folder never make a second copy. | [davdxpx](https://github.com/davdxpx) | #1135, #1256, #1489, #1493 |
-| DLC mods and the order of mods | A mod for a DLC changes that DLC, and you choose which mod wins. | [davdxpx](https://github.com/davdxpx) | #1091, #1253 |
-| EGL and OpenGL ES | Forwarded on Android and shared with NVN, for STORM CONNECTIONS. | [tapionallanaire](https://github.com/tapionallanaire) | #843, #844, #847, #850, #853 |
-| Faster shader split and rewrite | Yaz0 in C (Mario Kart 8 Deluxe's split from 8:09 to 16 s on the phone), the walk of a .nup by its nodes, and the code rewrite on the fast cores. | [davdxpx](https://github.com/davdxpx) | #150 |
-| First-run setup | One question at a time, and the peanut cracks open as you go. After an update Set up works and built games stay, and a phone whose folder picker shows nothing has a way past. | [davdxpx](https://github.com/davdxpx) | #698, #1464, #1504 |
-| From the big app to the small one | Built games keep playing without a kit and without internet, and the first build asks in plain words. | [davdxpx](https://github.com/davdxpx) | #1346 |
-| Frontends | The Frontend folder for Cocoon and others, and covers and banners from ES-DE and Cocoon. | [davdxpx](https://github.com/davdxpx) | #681, #1137 |
-| Game page | The game at the left and its areas at the right, the same on phones, explained on the second screen, opened with a quick Y, with the shader update as one quiet line. | [davdxpx](https://github.com/davdxpx) | #445 to #447, #704, #840 |
-| Get mods | The mods tried in Peanuts Native, from their makers' own sites, in a game's Mods tab. | [davdxpx](https://github.com/davdxpx) | #2099 |
-| GPU driver page | Picking and adding a driver, and Mali phones pointed to a PanVK build that can run games. | [davdxpx](https://github.com/davdxpx) | #106, #296 |
-| Guest Vulkan | The presentation path for games that bring their own Vulkan renderer. | [tapionallanaire](https://github.com/tapionallanaire) | #996 |
-| Home | Five views, the phone dock, filter tabs only where there are games, Continue and New, the jump by letter, the tablet split, the pad's own buttons, and long libraries that stay quick. | [davdxpx](https://github.com/davdxpx) | #897, #1115 |
-| Import pack | A pack made on a computer or another phone, before the first build. | [davdxpx](https://github.com/davdxpx) | #260, #404 |
-| In-game menus | The game menu for the session, the quick menu with its tabs, two menus, one menu or the bottom screen, and a quick menu button of your own. | [davdxpx](https://github.com/davdxpx) | #678 to #680 |
-| Incremental builds | Each stage of a phone build keeps what an earlier build made, by its exact inputs, checks a sample byte for byte and makes again only what changed, with a full check later while the phone charges. An Import again of Animal Crossing: New Horizons went from 7 min 31 s to 1 min 2 s on an AYN Thor. | [davdxpx](https://github.com/davdxpx) | #150 |
-| Issue forms and the game catalog | Seven forms and the Supported games table from one source, kept up to date by themselves. | [davdxpx](https://github.com/davdxpx) | #175 |
-| Load NSP and XCI directly | Uncompressed files build and play in place, without a second copy. | [tapionallanaire](https://github.com/tapionallanaire) | #1183 |
-| Menu sounds | A soft tone for each step, choice and Play, with one switch shared with the in-game menus. | [davdxpx](https://github.com/davdxpx) | #1019 |
-| Mod kits | A ported mod's conversion as a signed kit with versions, What's new, Update and Go back, CTGP Deluxe first. | [davdxpx](https://github.com/davdxpx) | #1343 |
-| On-screen controller | Every button, stick and the D-pad on its own: drag it, size it from 0.5x to 4x, hide it or reset it, with touches that feel right between buttons and on the D-pad. A settings page with a live preview, a layout for each game, colours and a flat, bold look, sticks that sit under your thumb or turn the camera with a swipe, controls that hide while a controller is in use, Home, Capture and buttons that press several at once, a game's own settings, and layouts shared as .pnc files or brought over from RetroArch. | [davdxpx](https://github.com/davdxpx) | #2302, #2303, #2309, #2419 to #2423, #2426, #2427 |
-| Online play in the host | Mario Kart 8 Deluxe signs in, matches and finishes races on Nextendo Network, Animal Crossing: New Horizons signs in and hosts, each host's certificate pinned, and network waits that never hold the game's core. The Nextendo provider is switched off for now, since Nextendo has shut down its servers, and its code stays. | [elliott-groves](https://github.com/elliott-groves) | #2267 |
-| Peanuts Local | Local wireless play on the same Wi-Fi: the co-op module, the host's side, player IDs, rooms to host and join, the Players tab with Remove, and the guide. Big packets go over the room's own link, and every player runs on the host's clock, so phones with different screens stay in step. Just press Play, then make or join a room in the game, for every game Home shows. | [davdxpx](https://github.com/davdxpx) | #1221 to #1226, #1483, #1505, #1663, #2173 |
-| Peanuts Online | Online play on Nextendo Network with each user's own account. The game page and the quick menu's Online card say whether and as whom a game plays online, and your Nextendo friends, play history and what friends see are in the app. Mario Kart 8 Deluxe is the first game. The Nextendo provider is switched off for now, since Nextendo has shut down its servers, and its code stays. | [davdxpx](https://github.com/davdxpx) | #2267, #2269 to #2276 |
-| Play beside other apps' sound | Music or a video goes on while a game runs. | [beep124214eaw](https://github.com/beep124214eaw) | #819 |
-| Pop-ups | Short messages that slide in over the game and go on their own, with a second line, ones that stay until you act, and the app's look. Every dialog has the same clean spacing and edges. | [davdxpx](https://github.com/davdxpx) | #1139, #1868, #2432, #2433 |
-| Save cheats as a ZIP | The cheats you added leave the app again, byte for byte, in the folders a Switch with Atmosphère reads. | [davdxpx](https://github.com/davdxpx) | #1330 |
-| Saves folder | One folder for every game's save, which sync apps and save editors can reach. | [aaron4567891-prog](https://github.com/aaron4567891-prog) | #1770 |
-| Saves for each user | The Saves tab and Settings work on the save of the user you pick, and a save can be copied to another user. | [davdxpx](https://github.com/davdxpx) | #432, #442 |
-| Settings | Ten sections, one search, the bottom screen that explains each row, About with Peanuts cracked, and an icon of its own for every row and folder. On a phone every section is on one screen with what it is set to. | [davdxpx](https://github.com/davdxpx) | #312, #315, #405, #827, #1118, #2359 |
-| Several game folders | Games, updates and DLC from the phone and the SD card in one library. | [davdxpx](https://github.com/davdxpx) | #696, #1024 |
-| Shader updates | After an app update, a game with a shader delta prepares only the shaders that changed: Tomodachi Life kept 14,271 of its 14,469 on an AYN Thor. | [davdxpx](https://github.com/davdxpx) | #1812, #2072 |
-| Share build log | One zip with everything a build left. | [davdxpx](https://github.com/davdxpx) | #139 |
-| Smooth Experience | Games start with their cover instead of logs and notices, and tester messages only in Developer view. | [davdxpx](https://github.com/davdxpx) | #852 |
-| Sort on Home | By last played, name, recently added and play time. | [intermission88](https://github.com/intermission88) | #557 |
-| Stats on the bottom screen | Play time, the stats page, its console mode and frame rate cap, its new look, frame generation's pill and a pause button. It follows the app's theme. | [intermission88](https://github.com/intermission88) | #282, #289, #523, #955 to #957, #1410, #1789, #1853, #2457 |
-| Swap screens | The game on the other display and the companion on the built-in one, also after Recents. | [davdxpx](https://github.com/davdxpx) | #136 |
-| The builder for PC, Mac and Linux | With packs on every thread on Windows, and Oodle and Unreal shaders on macOS and Apple Silicon. | [intermission88](https://github.com/intermission88) | #13, #70, #72, #328, #481, #889 |
-| The cover lifts into the game | It grows out of Home into the start screen. | [davdxpx](https://github.com/davdxpx) | #1099 |
-| The CRT filter | Scanlines, CRT and Curved CRT, live from the in-game menu. | [danielcamilo1](https://github.com/danielcamilo1) | #397 |
-| The launcher on the second screen | The focused game, its build or the logo on the bottom screen, with motion, a start page and the pad's buttons. | [davdxpx](https://github.com/davdxpx) | #94 |
-| The overlay | A live frame-time graph, 1% low and chip temperature. | [intermission88](https://github.com/intermission88) |  |
-| The overlay's pill | And an overlay that hides while the stats page shows, the in-game menu's look, its settings on one row each, and the table in the same look. | [intermission88](https://github.com/intermission88) | #516, #538, #1201, #1419, #1658 |
-| Themes and pictures | Ten themes beside Classic over both screens, and a cover and banner of your own for every game. Themes can redesign almost every part of the app, with a Glass switch and the Lens look, and the bottom screen's start frame and stats follow the theme. | [davdxpx](https://github.com/davdxpx) | #1095, #1107, #1938, #2324, #2457 |
-| TV and monitors | A TV is never taken for the second screen, Play on the TV is a choice, and the AYN Odin 2's hidden screen is not used. | [davdxpx](https://github.com/davdxpx) | #407, #1217, #1342 |
-| Update found | A newer update or DLC beside a built game says so on its cover, and one tap builds it in. | [davdxpx](https://github.com/davdxpx) | #150 |
-| Users and Miis | Users with pictures, Miis drawn from your own firmware, an editor, import from other emulators, and the question Who's playing? at the start. Built for one screen and a controller, and a Mii editor with no dead ends. | [davdxpx](https://github.com/davdxpx) | #321, #400, #1809, #1903 |
-| Xenoblade Chronicles | Definitive Edition, 2 and 3 on Android. Xenoblade Chronicles 2 and Definitive Edition at 60 fps. | [tapionallanaire](https://github.com/tapionallanaire) | #639 to #642, #645, #1538, #1539 |
-
-<!-- PEANUTS end: the features -->
-
-</details> <!-- PEANUTS: folded -->
-
 ## What you need
 
-- An Android phone or handheld. A dual-screen Android handheld is recommended: the companion runs on its second
-  screen. Peanuts Native is developed and tested on the AYN Thor. On a single-screen phone the game runs too, without
-  the companion.
-- Android 13 or later, a Snapdragon GPU with Vulkan 1.3, and 12 GB of RAM recommended (less is fine
-  when the game runs fine on your phone). A Turnip Vulkan driver is
-  recommended; the app can download one.
-- Android 12 (experimental): the app installs and opens, and the library, settings, imports and saves work, but games
-  need Android 13. Starting a game says so. <!-- PEANUTS: Android 12 support (app only) -->
-- Free storage for the game and its build. Plan for the size of the game plus a few GB.
-- Your own `prod.keys`, your own firmware dump (a folder or a `.zip`) and your own game dump (NSP, XCI, either compressed
-  as NSZ or XCZ, or a dump folder), with its update. <!-- PEANUTS: .nsz and .xcz (issue #149) -->
+- An Android phone or tablet with Android 13 or later, a Snapdragon GPU with Vulkan 1.3, and 12 GB of RAM recommended.
+  A Turnip Vulkan driver is recommended; the app can download one.
+- Free storage for the game and its build: the size of the game plus a few GB.
+- Your own `prod.keys`, your own firmware dump (a folder or a `.zip`) and your own game dump (NSP, XCI, NSZ, XCZ or a
+  dump folder), with its update.
+- On Lenovo tablets the power mode caps the CPU: turn on performance mode in Game Center for heavy games.
 
 ## Your keys and games
 
-Peanuts Native only runs games you dumped from your own console, with keys from that console. It contains no Nintendo
+Ganupi Native only runs games you dumped from your own console, with keys from that console. It contains no Nintendo
 code, firmware or keys, never downloads any, and does not link to places that offer them. Nobody from this project
 will ever ask you for money, keys or game files.
 
 ## Getting started
 
-1. Install the APK and allow All files access when asked.
-2. On the first screen, add your **Keys** (`prod.keys`), pick your **Game folder**, and add your **Firmware**. Both
-   keys and firmware are needed before the first build. A build folder is optional (Settings, Library, **Build
-   folder**): pick one, on the phone or the microSD card, to keep every build there, organized by title ID.
-3. Open a game from the library and tap **Build**. The app imports the game, rewrites its code, translates its
-   shaders and installs its companion. Most games take 5 to 40 minutes on the Thor.
-4. Tap the game to play. The companion starts on the bottom screen.
+1. Install the APK from the [releases page](https://github.com/Toakhorizone/Ganupi-Peanut/releases/latest) and allow
+   All files access when asked.
+2. Add your **Keys** (`prod.keys`), pick your **Game folder**, and add your **Firmware**. Both keys and firmware are
+   needed before the first build. Firmware and games may be in different places (internal storage or microSD).
+3. Open **Settings › Build**, pick a game and tap **Build**. The app imports the game, rewrites its code and
+   translates its shaders; progress shows on Home and in Settings.
+4. Pick the game on Home and press **A** to play. **Game settings › Display** has Fit, Stretch and Fill.
 
-Hold a game's cover to open its own page: picture and speed settings, mods, the companion, saves and storage.
-After an app update, rebuilding every game is strongly recommended: hold the cover, open **Storage**, tap
-**Build again**, then **Rebuild**.
-
-## Settings worth knowing
-
-- **Console mode**: Docked or Handheld, for all games in Settings and per game on its page. It can also be changed
-  while the game runs, from the in-game panel.
-- **Resolution scale** (first version): 0.5x to 2x of the size the game draws at. Not every effect follows it.
-- **Mods & Cheats**: hold the cover, then **Mods & Cheats**. Add cheats or mods from a file, zip or folder; each one
-  has its own switch, also in the in-game panel's **Mods** tab. A mod that changes the game's code gets its own build,
-  and **Play** waits for it, so a modded save never opens without its mod. <!-- PEANUTS: issue #514 -->
-- **Saves**: back up, restore, import and **Delete save data** on the game's **Saves** tab.
-- **Saves folder**: Settings › Library › Add folder › **Saves** puts every game's save in one folder you pick, each in a
-  folder named after its title ID (`0100…`), so a sync app such as Syncthing can reach them. Your saves are copied there first
-  (nothing is deleted), and a game with a different save in each place asks which one to keep. **Turn off** copies them back
-  the same way. A game with its own save folder (its **Folders**) keeps that one. Needs All files access. Beside each save the app
-  keeps working files that a sync app should leave out: `*.lock`, `*.work`, `*.new`, `*.re`, `*.restore`, `*.restore-set`, `*.old`,
-  `*.pend1`, `*.pend2` and `.*.copying` (in Syncthing, the folder's Ignore Patterns). <!-- PEANUTS -->
-
-A game can also be built on a computer and copied to the device. On Windows and Linux,
-[Peanuts Native Builder](https://github.com/davdxpx/peanuts-native-builder), the official Peanuts Native Builder, does it
-in one window: drop the game on it, and it builds the game and copies it to the device over USB. Get it from its
-[latest release](https://github.com/davdxpx/peanuts-native-builder/releases/latest). On macOS a script does the
-same: see [BUILDER.md](peanuts-docs/development/BUILDER.md). <!-- PEANUTS: builder paragraph trimmed -->
-
-## Companions
-
-Open Settings, then Screens, then Dual-screen companions, to see every companion and every release of it. You can install, update, remove or
-roll back to an earlier release, and each download is checked against its published checksum before it is used.
-Without the internet, **Install from file** there takes a companion's `.dsmod.zip` from the device, with the same checks. A
-game without a companion shows its live stats on the bottom screen, or its cover, or leaves the screen to Android
-(Settings, Screens, **Games without a companion**). Companion screens give haptic feedback when you
-tap them.
-
-The companions themselves are published in
-[eden-duo-companions](https://github.com/igawa6/eden-duo-companions), with screenshots and what each one shows.
+After an app update, rebuilding your games is recommended: Settings › Build, the game, **Rebuild**.
 
 ## FAQ
 
@@ -395,25 +393,20 @@ The companions themselves are published in
 firmware or keys.
 
 **My game update is different from the table. Will it work?** The game's page tells you. Some games support more than
-one update; others need the exact one listed. For an unsupported update the app asks before building, and the result
-may not start.
+one update; others need the exact one listed.
 
-**Can I share my built game or its shaders?** No. Both are made from your own game's files. Share nothing derived
-from a game, and point other players to their own dump instead.
+**Does updating from Peanuts Native keep my games?** Ganupi Native is a separate app with its own package; build your
+games again in it.
 
-**Does the companion slow the game down?** Very little. The games above hold their frame rate with the companion
-running.
+**Can I share my built game or its shaders?** No. Both are made from your own game's files.
 
-More questions and troubleshooting: [Questions and answers](peanuts-docs/players/faq/README.md).
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for adding a game, fixing a bug and testing on a device. Run
-`sh peanuts/scripts/install-hooks.sh` once after cloning.
+More questions: [Questions and answers](peanuts-docs/players/faq/README.md).
 
 ## Credits and license
 
-Peanuts Native is based on [Banana Native](https://git.eden-emu.dev/moceure/BananaNative) by moceure, built on
+Ganupi Native is made by [Toak Horizone](https://github.com/Toakhorizone), a fork of
+[Peanuts Native](https://github.com/igawa6/peanuts-native) by igawa6, which is based on
+[Banana Native](https://git.eden-emu.dev/moceure/BananaNative) by moceure, built on
 [nxnative](https://github.com/seedds/nxnative) by seedds (MIT). The companion runtime and package format come from
 [Eden Duo](https://github.com/igawa6/eden-duo).
 
@@ -421,11 +414,11 @@ Some fixes are adapted from [nx2android](https://github.com/shirai91/nx2android)
 library of [Mistel](https://github.com/davdxpx/mistel) by davdxpx and the Mistel contributors (MIT). Miis are drawn with
 [vee](https://github.com/j0lol/vee) and [bcdec](https://github.com/iOrange/bcdec) (both MIT). Animal Crossing: New
 Horizons' 60 fps choice uses [ACNH 60 FPS + SpeedFix](https://github.com/tmouh/acnh-60fps) v1.4.5 by tmouh
-(CC BY-NC 4.0). Frame generation is ported from Eden and lsfg-vk. <!-- PEANUTS: credits trimmed 2026-12-01 -->
+(CC BY-NC 4.0). Frame generation is ported from Eden and lsfg-vk.
 
-### Contributors <!-- PEANUTS -->
+### Peanuts Native contributors
 
-Everyone who brought code, games and tools to Peanuts Native, with what they made. The pull requests are named for the larger contributions. Thank you all. <!-- PEANUTS: the credits by person -->
+Everyone who brought code, games and tools to Peanuts Native, with what they made. Thank you all.
 
 <!-- PEANUTS begin: the contributors, written by peanuts/scripts/credits.py from peanuts/contributors.tsv. Edit that file, not this part -->
 
@@ -1328,7 +1321,7 @@ Everyone who brought code, games and tools to Peanuts Native, with what they mad
 
 <!-- PEANUTS end: the contributors -->
 
-### License <!-- PEANUTS -->
+### License
 
 The project is licensed GPL-3.0-or-later. Bundled components keep their own licenses: see `android/NOTICE.md` and
 `dm/third_party/README.md`.
