@@ -77,9 +77,10 @@ public final class SettingsSections {
                     new Group("Clock", r("Time of day", "clock"))),
             new Section("graphics", "Graphics", "driver", DEFAULTS,
                     new Group("Driver", r("GPU driver", "driver")),
-                    new Group("Picture", r("Console mode", "docked"), r("Resolution", "resolution"), r("Resolution scale", "scale"), r("Upscaler", "upscale"), r("Output resolution", "upscale"),
-                            r("FSR sharpness", "contrast"), r("CRT filter", "crt"), r("CRT filter on the bottom screen", "crt"), r("Dynamic resolution", "dynamic")),
-                    new Group("Speed", r("Frame rate cap", "gauge"), r("Frame generation", "frame-gen"), r("Use fast cores", "cores"), r("Overlay", "list"))),
+                    // GANUPI: in a game's Graphics order (GameAreas): Picture preset and Display as there; Dynamic resolution under Speed
+                    new Group("Picture", r("Resolution", "resolution"), r("Picture preset", "upscale"), r("Console mode", "docked"), r("Resolution scale", "scale"), r("Upscaler", "upscale"),
+                            r("Output resolution", "upscale"), r("FSR sharpness", "contrast"), r("Display", "display"), r("CRT filter", "crt"), r("CRT filter on the bottom screen", "crt")),
+                    new Group("Speed", r("Frame rate cap", "gauge"), r("Dynamic resolution", "dynamic"), r("Frame generation", "frame-gen"), r("Use fast cores", "cores"), r("Overlay", "list"))),
             new Section("controls", "Controls", "controller", DEFAULTS,
                     new Group("Controllers", r("Controllers", "controller")),
                     new Group("Touch", r("On-screen controller", "touch-controls")),

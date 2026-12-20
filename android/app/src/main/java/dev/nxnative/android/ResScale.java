@@ -64,15 +64,19 @@ final class ResScale {
         return s.note(NOTE);
     }
 
+    /** GANUPI: Settings' value, as its row shows it */
+    static String globalValue(Context c) { return SHORT[index(global(c))]; }
+
     /** Settings › Performance and picture */
     static Ui.Setting defaultRow(MainActivity a) {
         Ui.Setting[] s = new Ui.Setting[1];
         s[0] = new Ui.Setting(a, "🔍", "Resolution scale", v -> new dev.peanuts.ui.Sheet(a).setTitle("Resolution scale")
                 .setSingleChoiceItems(NAMES, index(global(a)), (d, w) -> {
                     global(a, QUARTERS[w]);
-                    s[0].value(NAMES[index(global(a))]);
+                    s[0].value(SHORT[index(global(a))]);   // GANUPI: the value as a game's row shows it
                     d.dismiss();
+                    a.refreshPicture();   // GANUPI: the Picture preset row says whether this is still a preset
                 }).setNegativeButton("Cancel", null).show()).chevron(a);
-        return s[0].value(NAMES[index(global(a))]).note(NOTE);
+        return s[0].value(SHORT[index(global(a))]).note(NOTE);
     }
 }

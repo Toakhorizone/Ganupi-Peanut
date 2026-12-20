@@ -729,7 +729,7 @@ final class SidePanel extends FrameLayout {
         fit.setOnCheckedChangeListener((g, id) -> {
             if (canFill) {
                 if (id == ID_FIT + 2) Prefs.aspect(act, game(), ScreenShape.CHOICE);
-                else if (GameSettings.filling(act, game())) Prefs.aspect(act, game(), null);
+                else if (GameSettings.filling(act, game())) Prefs.noFill(act, game());   // GANUPI: also over Settings' Fill
                 fillNote.run();
             }
             send.run();

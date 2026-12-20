@@ -181,6 +181,7 @@ final class GameSettings {
         advanced.info = "For testing and troubleshooting.";
 
         // ---- Picture ----
+        picture.add(GfxProfile.row(a, g, again));   // GANUPI: Settings profile (This game or Global: Settings › Graphics for every game)
         List<ResPresets.Preset> rps = ResPresets.presets(prof);
         boolean simple = Prefs.simpleRes(a, id);   // a game with Resolution presets and the tester rows off (Settings › Help): Resolution's choices alone, no Advanced, Upscaler or Dynamic resolution
         if (!rps.isEmpty()) {   // a profile with res_preset rows: one Resolution (window and 3D scene together, ResPresets); Advanced shows the two settings apart
@@ -759,7 +760,7 @@ final class GameSettings {
         Prefs.stretch(a, id, w == 1);
         Prefs.zoom(a, id, false);   // GANUPI: Zoom to fill is removed (owner 2026-12-19: menus and buttons were cut off); an old choice is cleared here
         if (w == 2) Prefs.aspect(a, id, ScreenShape.CHOICE);   // Fill
-        else if (wasFilling) Prefs.aspect(a, id, null);   // Fit or Stretch after Fill: the game as shipped again
+        else if (wasFilling) Prefs.noFill(a, id);   // Fit or Stretch after Fill: the game as shipped again (GANUPI: also over Settings' Fill)
     }
     // PEANUTS end
     private static void display(MainActivity a, Game g, Runnable done) {

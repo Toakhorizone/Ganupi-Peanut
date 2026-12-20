@@ -44,10 +44,10 @@ public final class SettingsSearchJvmTest {
         eq("[]", find(""));
         eq("[]", find("  "));
         // the title first: a title that starts with the words, then one that has them, then a row whose text has them
-        eq("[Upscaler, Output resolution, Tester settings]", find("upscaler"));   // GANUPI: Output resolution says what the upscaler draws at
+        eq("[Upscaler, Picture preset, Output resolution, Tester settings]", find("upscaler"));   // GANUPI: Picture preset says the Upscaler stays your own   // GANUPI: Output resolution says what the upscaler draws at
         eq("[Frame rate cap, Dynamic resolution, Overlay]", find("frame rate"));
         eq("[Keys]", find("prod.keys"));   // what it does
-        eq("[Console language, Console mode, Keys, Firmware, Time of day, Users, Miis]", find("console"));   // a title first, then the section Console, then what the rows do
+        eq("[Console language, Console mode, Keys, Firmware, Time of day, Picture preset, Users, Miis]", find("console"));   // GANUPI: Picture preset sets Console mode. A title first, then the section Console, then what the rows do
         eq("[Console language]", find("language"));
         eq("[GPU driver, Graphics driver notice, Readiness check, Graphics self-test, ADB control (debug)]", find("driver"));   // PEANUTS: Smooth Experience's part (a title)
         eq("[Free up space, Load NSP / XCI directly, Storage]", find("space"));

@@ -466,8 +466,8 @@ public final class Library {
             android.view.WindowInsets in = b.getRootWindowInsets();
             android.graphics.Insets i = in == null ? android.graphics.Insets.NONE : in.getInsets(android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout());
             FrameLayout.LayoutParams l = (FrameLayout.LayoutParams) b.getLayoutParams();
-            l.topMargin = i.top + PUi.dp(c, 12);
-            l.rightMargin = i.right + PUi.dp(c, 16);
+            l.topMargin = i.top + PUi.dp(c, CORNER);   // GANUPI: as far from the top as from the right edge (owner 2026-12-20)
+            l.rightMargin = i.right + PUi.dp(c, CORNER);
             b.setLayoutParams(l);
         };
         place.run();
@@ -476,10 +476,12 @@ public final class Library {
     }
 
     private static final String CLOCK_TAG = "ganupi.homeclock";
+    /** GANUPI: Home's corners: the bar of buttons this far from the top and from the right edge, the clock's digits as far from the top as from the left */
+    private static final int CORNER = 16;
 
     /**
-     * GANUPI: the time and the date in the screen's top left corner, as a console's home: level with the bar of buttons at the top right (the same 12 dp
-     * under the status bar, as tall as the bar, its middle on the bar's), 16 dp in from the left edge as the bar from the right; the system's 12 or 24 hour clock
+     * GANUPI: the time and the date in the screen's top left corner, as a console's home: level with the bar of buttons at the top right (the same 16 dp
+     * under the status bar, as tall as the bar, its middle on the bar's), its digits as far in from the left edge as under the top; the system's 12 or 24 hour clock
      */
     private static void clock(FrameLayout frame, View bar) {
         View old = frame.findViewWithTag(CLOCK_TAG);
@@ -522,7 +524,7 @@ public final class Library {
             int h = bar.getHeight();
             android.graphics.Rect d = new android.graphics.Rect();
             time.getPaint().getTextBounds("0", 0, 1, d);
-            int top = i.top + PUi.dp(c, 12), left = i.left + PUi.dp(c, 12) + Math.max(0, (h - d.height()) / 2);
+            int top = i.top + PUi.dp(c, CORNER), left = i.left + PUi.dp(c, CORNER) + Math.max(0, (h - d.height()) / 2) - d.left;   // d.left: the digit's own side bearing
             if (l.topMargin != top || l.leftMargin != left || (h > 0 && l.height != h)) {
                 l.topMargin = top; l.leftMargin = left; if (h > 0) l.height = h;
                 box.setLayoutParams(l);

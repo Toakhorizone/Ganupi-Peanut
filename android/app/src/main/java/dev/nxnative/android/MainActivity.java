@@ -392,11 +392,21 @@ public final class MainActivity extends Activity {
         if (!Profile.anyResolution()) resRow.view.setVisibility(View.GONE);   // no game of this APK has a window_fn or graphics_scale lever: the default would do nothing
         capRow = new Ui.Setting(this, "⏱️", "Frame rate cap", v -> fpsCap()).chevron(this);
         perf.addView(capRow.view);
-        perf.addView(ScreenMode.defaultRow(this).view);   // PEANUTS: Console mode's default for every game
-        perf.addView(ResScale.defaultRow(this).view);   // PEANUTS: Resolution scale's default for every game
-        perf.addView(OutputRes.defaultRow(this).view);   // GANUPI: Output resolution's default for every game
+        smRow = ScreenMode.defaultRow(this); rsRow = ResScale.defaultRow(this); orRow = OutputRes.defaultRow(this);
+        presetRow = PicturePreset.defaultRow(this, this::refreshPicture);   // GANUPI: the same presets as a game's Picture, for every game
+        perf.addView(presetRow.view);
+        perf.addView(smRow.view);   // PEANUTS: Console mode's default for every game
+        perf.addView(rsRow.view);   // PEANUTS: Resolution scale's default for every game
+        perf.addView(orRow.view);   // GANUPI: Output resolution's default for every game
+        Ui.Setting disp = new Ui.Setting(this, "📺", "Display", null).chevron(this);   // GANUPI: Display for every game, as a game's own row (Fit, Stretch, Fill)
+        String[] dispNames = {Prefs.DISPLAY_NAMES[0], Prefs.DISPLAY_NAMES[1], "Fill the screen (games whose Fill was tested on a device; from the next start)"}, dispShort = {Prefs.DISPLAY_NAMES[0], Prefs.DISPLAY_NAMES[1], "Fill the screen"};
+        disp.view.setOnClickListener(v -> new dev.peanuts.ui.Sheet(this).setTitle("Display")
+                .setSingleChoiceItems(dispNames, Prefs.displayDefault(this), (d, w) -> { Prefs.displayDefault(this, w); disp.value(dispShort[w]); d.dismiss(); })
+                .setNegativeButton("Cancel", null).show());
+        disp.value(dispShort[Prefs.displayDefault(this)]);
+        perf.addView(disp.view);
         perf.addView(new Ui.Setting(this, "🚀", "Use fast cores", null).toggle(this, Prefs.pinThreads(this), (b, on) -> Prefs.pinThreadsDefault(this, on))
-                .value(dev.nxnative.android.CpuClusters.primeAndMid() ? "On by default on this Snapdragon 8 Elite class CPU: a prime core each for the GPU replay and the game" : dev.nxnative.android.CpuClusters.bigAndLittle() ? "On by default: keeps the game off this CPU's small cores" : "Keeps the busiest threads off the small cores").view);
+                .value(dev.nxnative.android.CpuClusters.primeAndMid() ? "Off by default. On this Snapdragon 8 Elite class CPU: a prime core each for the GPU replay and the game" : dev.nxnative.android.CpuClusters.bigAndLittle() ? "Off by default. Keeps the game off this CPU's small cores" : "Off by default. Keeps the busiest threads off the small cores").view);   // GANUPI: off by default (owner 2026-12-20)
         // PEANUTS: the Xbox button label swap row is removed (owner 2026-11-26; Prefs.dropXboxSwap)
         upsRow = new Ui.Setting(this, "🔍", "Upscaler", v -> pick("Upscaler", GameUpscaler.shownNames(), GameUpscaler.shownIndex(GameUpscaler.mode(this)), w -> GameUpscaler.modeDefault(this, GameUpscaler.SHOWN[w]))).chevron(this);
         perf.addView(upsRow.view);
@@ -504,8 +514,17 @@ public final class MainActivity extends Activity {
     private LinearLayout settingsCard(LinearLayout content) { return Ui.add(content, Ui.listCard(this), 8); }
 
     /** The settings rows' current values (after a dialog, on resume) */
+    // GANUPI: Settings › Graphics › Picture: the preset and the three rows it sets, read again (a choice in one changes the others; a game set to Global copies its own here)
+    private Ui.Setting presetRow, smRow, rsRow, orRow;
+    void refreshPicture() {
+        if (presetRow == null) return;
+        presetRow.value(PicturePreset.defaultValue(this));
+        smRow.value(ScreenMode.globalLabel(this)); rsRow.value(ResScale.globalValue(this)); orRow.value(OutputRes.globalValue(this));
+    }
+
     private void refreshSettings() {
         if (overlayRow == null) return;
+        refreshPicture();
         updateRow.value("Ganupi Native " + Updater.version(this) + (Updater.available(this) ? "" : " · release app only"));   // PEANUTS: rebrand
         boolean ov = Prefs.overlay(this);
         if (overlayRow.toggle.isChecked() != ov) overlayRow.toggle.setChecked(ov);
@@ -514,7 +533,7 @@ public final class MainActivity extends Activity {
         overlayRow.value(ov ? "On · " + n + " of " + Overlay.ITEMS.length + " items" : "Off");
         resRow.value(resLabel());
         capRow.value(capLabel(Prefs.fpsCap(this)));
-        upsRow.value(GameUpscaler.MODES[GameUpscaler.mode(this)]);
+        upsRow.value(GameSettings.shortName(GameUpscaler.MODES[GameUpscaler.mode(this)]));   // GANUPI: as a game's row shows it
         sharpRow.value(GameUpscaler.sharpName(GameUpscaler.sharp(this)));
         sharpRow.view.setVisibility(GameUpscaler.mode(this) == GameUpscaler.MODE_FSR ? View.VISIBLE : View.GONE);
         drsRow.value(Prefs.DRS_NAMES[Prefs.drs(this)]);

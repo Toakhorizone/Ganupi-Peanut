@@ -435,7 +435,7 @@ class CtlTest(unittest.TestCase):
         self.assertIn('static void setDisplay(android.content.Context a, String id, int w) { storeDisplay(a, id, w, filling(a, id)); }', gs)
         self.assertIn('static void setDisplay(android.content.Context a, Game g, int w) { storeDisplay(a, g.titleId, w, filling(a, g)); }', gs)
         helper = gs[gs.index('private static void storeDisplay('):]; helper = helper[:helper.index('\n    }')]
-        for part in ('Prefs.stretch(a, id, w == 1)', 'Prefs.aspect(a, id, ScreenShape.CHOICE)', 'wasFilling', 'Prefs.aspect(a, id, null)'):
+        for part in ('Prefs.stretch(a, id, w == 1)', 'Prefs.aspect(a, id, ScreenShape.CHOICE)', 'wasFilling', 'Prefs.noFill(a, id)'):   # GANUPI: noFill: Fit or Stretch also stays off Settings' Fill
             self.assertIn(part, helper)
 
     # ---- game, the running game's live controls (GameLive) ----

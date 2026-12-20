@@ -54,6 +54,9 @@ final class OutputRes {
         return s.note(NOTE);
     }
 
+    /** GANUPI: Settings' value, as its row shows it */
+    static String globalValue(android.content.Context c) { return NAMES[index(global(c))]; }
+
     /** Settings › Performance and picture */
     static Ui.Setting defaultRow(MainActivity a) {
         Ui.Setting[] s = new Ui.Setting[1];
@@ -62,6 +65,7 @@ final class OutputRes {
                     global(a, LINES[w]);
                     s[0].value(NAMES[index(global(a))]);
                     d.dismiss();
+                    a.refreshPicture();   // GANUPI: the Picture preset row says whether this is still a preset
                 }).setNegativeButton("Cancel", null).show()).chevron(a);
         return s[0].value(NAMES[index(global(a))]).note(NOTE);
     }

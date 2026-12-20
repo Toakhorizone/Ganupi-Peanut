@@ -36,7 +36,7 @@ import java.util.Set;
 /**
  * {@code <first game folder>/Ganupi/}:
  * <ul>
- * <li>{@code games/<name> [<title ID>]/graphics.ini}: each game's own settings (graphics, frame rate, driver, controls: every "key@title ID"), without the
+ * <li>{@code built/<game's name>/graphics.ini} (GANUPI: beside the game's builds; Ganupi 1.3 had games/&lt;name&gt; [&lt;title ID&gt;]/): each game's own settings (graphics, frame rate, driver, controls: every "key@title ID"), without the
  *     title ID on each key; left out of settings.ini and loaded with it.</li>
  * <li>{@code settings.ini}: every other setting of the app (shared_prefs, read from disk so the game process's writes are in it too), written when the launcher
  *     goes to the background. Never keys or firmware: those are files the player imports, never settings, and they never go here.</li>
@@ -168,7 +168,7 @@ public final class GanupiHome {
                 .append("; Written by ").append(c.getPackageName()).append(' ').append(version).append(" on ")
                 .append(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.ROOT).format(new java.util.Date(when))).append('\n')
                 .append("; A new install of Ganupi finds this file and asks: Load settings, or Start fresh. Keys and firmware are never kept here.\n")
-                .append("; Each game's own settings are in games/<name> [<title ID>]/graphics.ini, loaded with this file.\n")
+                .append("; Each game's own settings are in built/<game's name>/graphics.ini, beside its builds, loaded with this file.\n")
                 .append("; Each line is  key = type:value  (s text, b true or false, i number, l long number, f decimal, set a list). \\n is a new line.\n\n")
                 .append("format = ").append(FORMAT).append('\n')
                 .append("written = ").append(when).append('\n');
@@ -224,17 +224,38 @@ public final class GanupiHome {
         return out;
     }
 
-    /** games/<name> [<title ID>]: the folder there for the title ID, whatever its name, else a new one named after the game */
-    private static File gameFolder(File home, String id, String name) {
+    /** GANUPI: built/<game's name>: the game's folder beside its builds (BuildFolders.dir: found by its mark, else named after the game), so the Ganupi
+     *  folder has one folder per game. Ganupi 1.3's games/<name> [<title ID>] is moved into it (moveOld) */
+    private static File gameFolder(File home, String id) { return BuildFolders.dir(new File(home, BUILT), id); }
+
+    /** GANUPI: games/<name> [<title ID>] (Ganupi 1.3): its files moved into the game's folder in built/, then the old folder and an empty games/ removed */
+    private static void moveOld(File home, String id, File to) {
+        File old = oldGameFolder(home, id);
+        if (old == null) return;
+        File[] files = old.listFiles(File::isFile);
+        if (files != null) for (File x : files) {
+            File dest = new File(to, x.getName());
+            if (x.getName().equals(GAME_FILE) && dest.isFile()) { x.delete(); continue; }   // the new graphics.ini is written already
+            if (!x.renameTo(dest)) {
+                try { Files.copy(x.toPath(), dest.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING); x.delete(); }
+                catch (IOException e) { Log.w(TAG, x + " not moved: " + e); }
+            }
+        }
+        old.delete();   // only when empty
+        File games = new File(home, GAMES);
+        String[] left = games.list();
+        if (left != null && left.length == 0) games.delete();
+    }
+
+    /** games/<name> [<title ID>]: the folder there for the title ID, whatever its name; null when there is none */
+    private static File oldGameFolder(File home, String id) {
         File games = new File(home, GAMES);
         File[] have = games.listFiles(File::isDirectory);
         if (have != null) for (File d : have) {
             java.util.regex.Matcher m = GAME_FOLDER.matcher(d.getName());
             if (m.matches() && m.group(1).equalsIgnoreCase(id)) return d;
         }
-        String clean = name == null ? "" : name.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "").trim();
-        if (clean.length() > 60) clean = clean.substring(0, 60).trim();
-        return new File(games, (clean.isEmpty() ? "" : clean + " ") + "[" + id + "]");
+        return null;
     }
 
     /** Writes text to dir/name through a .tmp file; nothing when the file holds it already. A file this install did not write (own false: one it chose
@@ -311,7 +332,10 @@ public final class GanupiHome {
             java.util.TreeMap<String, JSONObject> games = splitGames(prefs);
             for (java.util.Map.Entry<String, JSONObject> g : games.entrySet()) {
                 String name = names.get(g.getKey());
-                put(gameFolder(home, g.getKey(), name), GAME_FILE, toGameIni(g.getKey(), name, g.getValue()), own, stamp);
+                File dir = gameFolder(home, g.getKey());
+                put(dir, GAME_FILE, toGameIni(g.getKey(), name, g.getValue()), own, stamp);
+                BuildFolders.mark(dir, g.getKey());   // GANUPI: a folder made for graphics.ini alone is the game's too, whatever its name becomes
+                moveOld(home, g.getKey(), dir);
             }
             put(home, FILE, toIni(c, prefs, now), own, stamp);
             st.edit().putBoolean("own_file", true).apply();
@@ -325,6 +349,8 @@ public final class GanupiHome {
      *  the background, so a choice made on any of them is in the files. Not in the game's process, whose changes the launcher writes when it comes back */
     public static void install(android.app.Application app) {
         if (!app.getPackageName().equals(android.app.Application.getProcessName())) return;
+        appContext = app;
+        Prefs.of(app).registerOnSharedPreferenceChangeListener(CHANGED);   // GANUPI: a setting changed is in the files at once
         app.registerActivityLifecycleCallbacks(new android.app.Application.ActivityLifecycleCallbacks() {
             @Override public void onActivityPaused(Activity a) { writeLater(a); }
             @Override public void onActivityCreated(Activity a, android.os.Bundle b) {}
@@ -335,6 +361,20 @@ public final class GanupiHome {
             @Override public void onActivityDestroyed(Activity a) {}
         });
     }
+
+    // GANUPI: every change of the launcher's settings: a Global game's graphics choice goes to Settings (GfxProfile.sync), then settings.ini and each game's
+    // graphics.ini are written 0.5 s after the last change (one write for a sheet that sets several keys). Held here: the preferences keep listeners weakly
+    private static final android.os.Handler MAIN = new android.os.Handler(android.os.Looper.getMainLooper());
+    private static Context appContext;
+    private static final Runnable WRITE = () -> { if (appContext != null) writeLater(appContext); };
+    private static final SharedPreferences.OnSharedPreferenceChangeListener CHANGED = (p, key) -> {
+        Context c = appContext;
+        if (c == null) return;
+        String id = GfxProfile.gameOf(key);
+        if (id != null && p.contains(key)) GfxProfile.sync(c, id);
+        MAIN.removeCallbacks(WRITE);
+        MAIN.postDelayed(WRITE, 500);
+    };
 
     /** write() off the UI thread */
     public static void writeLater(Context c) {
@@ -406,12 +446,14 @@ public final class GanupiHome {
     /** settings.ini, with each game folder's graphics.ini beside it put back into it as "key@title ID" */
     private static JSONObject read(File f, long[] written) throws IOException, JSONException {
         JSONObject prefs = fromIni(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8), written);
-        File[] games = new File(f.getParentFile(), GAMES).listFiles(File::isDirectory);
-        if (games != null) for (File d : games) {
+        List<File> dirs = new ArrayList<>();   // GANUPI: built/<game's name> (its mark names the game), and Ganupi 1.3's games/<name> [<title ID>]
+        for (String sub : new String[] {BUILT, GAMES}) { File[] l = new File(f.getParentFile(), sub).listFiles(File::isDirectory); if (l != null) dirs.addAll(Arrays.asList(l)); }
+        for (File d : dirs) {
             java.util.regex.Matcher m = GAME_FOLDER.matcher(d.getName());
             File g = new File(d, GAME_FILE);
-            if (!m.matches() || !g.isFile()) continue;
-            String id = m.group(1).toUpperCase(java.util.Locale.ROOT);
+            String id = BuildFolders.markOf(d);
+            if (id == null && m.matches()) id = m.group(1).toUpperCase(java.util.Locale.ROOT);
+            if (id == null || !id.matches("[0-9A-F]{16}") || !g.isFile()) continue;
             try {
                 JSONObject own = fromIni(new String(Files.readAllBytes(g.toPath()), StandardCharsets.UTF_8), null);
                 for (Iterator<String> fi = own.keys(); fi.hasNext(); ) {

@@ -55,7 +55,7 @@ final class Prefs {
     /** Use fast cores (Native.pinThreads): the main screen's default, then each game's own. Until the player sets it: on for a CPU of the Snapdragon 8 Elite's
      *  kind (CpuClusters: prime and performance cores only, the replay and the game's main thread a prime core each), off elsewhere (not measured yet, and
      *  it may work against the ADPF hint session of vka_perf.c) */
-    static boolean pinThreads(Context c) { return of(c).getBoolean("pin_threads", CpuClusters.fastByDefault()); }   // GANUPI: also where the small cores are known by their kind
+    static boolean pinThreads(Context c) { return of(c).getBoolean("pin_threads", false); }   // GANUPI: off by default on every CPU (owner 2026-12-20); CpuClusters.fastByDefault() says where it would help
     static void pinThreadsDefault(Context c, boolean on) { of(c).edit().putBoolean("pin_threads", on).commit(); }
     static boolean pinThreads(Context c, String titleId) { return of(c).getBoolean(gameKey("pin_threads", titleId), pinThreads(c)); }
     static void pinThreads(Context c, String titleId, boolean on) { of(c).edit().putBoolean(gameKey("pin_threads", titleId), on).commit(); }
@@ -107,7 +107,18 @@ final class Prefs {
     static void rotation(Context c, int r) { of(c).edit().putInt("rotation", r).remove("rotation_auto").commit(); }
     static boolean rotationAuto(Context c) { return rotation(c) == ROTATION_AUTO; }
     static final String[] DISPLAY_NAMES = {"Fit (keep aspect)", "Stretch to screen"};
-    static boolean stretch(Context c, String titleId) { return of(c).getBoolean(gameKey("stretch", titleId), false); }
+    static boolean stretch(Context c, String titleId) { return of(c).getBoolean(gameKey("stretch", titleId), stretch(c)); }   // GANUPI: Settings' Display when the game has none
+    // GANUPI: Settings › Graphics › Display, every game's: Fit, Stretch ("stretch") or Fill (ASPECT_ALL = ScreenShape.CHOICE: a game whose Fill rows were run on a device)
+    static final String ASPECT_ALL = "aspect_all", SHIPPED = "shipped";
+    /** GANUPI: the game drawn as shipped (no Fill): its own choice says so only where Settings' Display would fill it */
+    static void noFill(Context c, String titleId) { put(c, gameKey("aspect", titleId), of(c).contains(ASPECT_ALL) ? SHIPPED : null); }
+    static boolean stretch(Context c) { return of(c).getBoolean("stretch", false); }
+    static int displayDefault(Context c) { return ScreenShape.CHOICE.equals(of(c).getString(ASPECT_ALL, null)) ? 2 : stretch(c) ? 1 : 0; }
+    static void displayDefault(Context c, int w) {
+        SharedPreferences.Editor e = of(c).edit().putBoolean("stretch", w == 1);
+        if (w == 2) e.putString(ASPECT_ALL, ScreenShape.CHOICE); else e.remove(ASPECT_ALL);
+        e.commit();
+    }
     static void stretch(Context c, String titleId, boolean on) { of(c).edit().putBoolean(gameKey("stretch", titleId), on).commit(); }
     /** GANUPI: Game settings › Display › Zoom to fill (per game): the picture fills the screen with nothing stretched, its overflow cut off (DM_VK_ZOOM=1) */
     static boolean zoom(Context c, String titleId) { return of(c).getBoolean(gameKey("zoom", titleId), false); }
@@ -256,7 +267,7 @@ final class Prefs {
     /** The recommended frame rate cap as the launcher stores it (Recommend.cap), null for none */
     static Integer recCap(Context c, String titleId) { return Recommend.cap(rec(c, titleId, Recommend.FPS_CAP), limited(titleId)); }
     /** Game settings › Reset to defaults: every choice of the game's own back to the main screen's default (Extra environment's lines stay) */
-    static final String[] GAME_SETTINGS = {"window", "render_pct", "gfx_quality", "fps_cap", "gpu_driver", "gpu_ts", "pause_return", "ndsr_choice2", "ndsr_sharp", "drs2", "ram_saver", "decouple", "hold60", "full_vegetation", "gsr2_clarity", "dlss_sharp", "dlss_mode", "scene_res", "res_preset", "aspect", "cheats", "console_mode", "res_scale", "lsfg", "out_res"};   // PEANUTS: console_mode (ScreenMode), res_scale (ResScale); lsfg: frame generation on / off (Lsfg.on)
+    static final String[] GAME_SETTINGS = {"window", "render_pct", "gfx_quality", "fps_cap", "gpu_driver", "gpu_ts", "pause_return", "ndsr_choice2", "ndsr_sharp", "drs2", "ram_saver", "decouple", "hold60", "full_vegetation", "gsr2_clarity", "dlss_sharp", "dlss_mode", "scene_res", "res_preset", "aspect", "cheats", "console_mode", "res_scale", "lsfg", "out_res", "gfx_global"};   // PEANUTS: console_mode (ScreenMode), res_scale (ResScale); lsfg: frame generation on / off (Lsfg.on)
     static void resetGame(Context c, String titleId) {
         SharedPreferences.Editor e = of(c).edit();
         for (String k : GAME_SETTINGS) e.remove(gameKey(k, titleId));
@@ -732,6 +743,12 @@ final class Prefs {
 
     /** Game settings › Aspect ratio, for a game whose profile has a variant labelled w:h (Profile.aspectVariant; a native 4:3 mod): the label chosen ("4:3"), null = as
      *  shipped (16:9). GameActivity passes DM_PATCH_VARIANT=<variant> and DM_VK_PICTURE_ASPECT=<label>; the pack holds both versions (pack_android.py rewrite_variants) */
-    static String aspect(Context c, String titleId) { return of(c).getString(gameKey("aspect", titleId), null); }
+    static String aspect(Context c, String titleId) {
+        String own = of(c).getString(gameKey("aspect", titleId), null);
+        if (SHIPPED.equals(own)) return null;   // GANUPI: Fit or Stretch picked for this game while Settings' Display is Fill
+        if (own != null) return own;
+        Profile p = Profile.of(titleId);   // GANUPI: Settings' Fill, for a game whose Fill rows were run on a device (peanuts/aspect-tested.tsv)
+        return p != null && !p.aspectUntested && ScreenShape.CHOICE.equals(of(c).getString(ASPECT_ALL, null)) ? ScreenShape.CHOICE : null;
+    }
     static void aspect(Context c, String titleId, String label) { put(c, gameKey("aspect", titleId), label); }
 }

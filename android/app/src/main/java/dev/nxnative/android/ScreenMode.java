@@ -109,6 +109,7 @@ final class ScreenMode {
                     global(a, w - 1);
                     s[0].value(globalLabel(a));
                     d.dismiss();
+                    a.refreshPicture();   // GANUPI: the Picture preset row says whether this is still a preset
                 }).setNegativeButton("Cancel", null).show()).chevron(a);
         return s[0].value(globalLabel(a));
     }

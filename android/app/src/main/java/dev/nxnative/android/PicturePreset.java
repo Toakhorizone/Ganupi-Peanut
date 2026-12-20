@@ -37,6 +37,38 @@ final class PicturePreset {
         OutputRes.set(c, id, null);
     }
 
+    // ---- GANUPI: Settings › Graphics: the same presets for every game (the three rows' defaults in Settings) ----
+
+    static int currentDefault(android.content.Context c) {
+        if (ScreenMode.global(c) != 0) return -1;
+        for (int i = 0; i < NAMES.length; i++)
+            if (ResScale.global(c) == QUARTERS[i] && OutputRes.global(c) == LINES[i]) return i;
+        return -1;
+    }
+
+    static String defaultValue(android.content.Context c) { int i = currentDefault(c); return i < 0 ? "Custom" : SHORT[i]; }
+
+    static void applyDefault(android.content.Context c, int i) {
+        ScreenMode.global(c, 0);
+        ResScale.global(c, QUARTERS[i]);
+        OutputRes.global(c, LINES[i]);
+    }
+
+    /** Settings › Graphics › Picture preset; done refreshes the page (the three rows it sets) */
+    static Ui.Setting defaultRow(MainActivity a, Runnable done) {
+        Ui.Setting s = new Ui.Setting(a, "🎚️", "Picture preset", v -> {
+            String[] labels = new String[NAMES.length + 1];
+            System.arraycopy(NAMES, 0, labels, 0, NAMES.length);
+            labels[NAMES.length] = "Each game's own (Console mode, 1x, the screen's size)";
+            new dev.peanuts.ui.Sheet(a).setTitle("Picture preset").setSingleChoiceItems(labels, currentDefault(a), (x, w) -> {
+                if (w == NAMES.length) { ScreenMode.global(a, -1); ResScale.global(a, ResScale.ONE); OutputRes.global(a, 0); } else applyDefault(a, w);
+                x.dismiss();
+                done.run();
+            }).setNegativeButton("Cancel", null).show();
+        }).value(defaultValue(a)).chevron(a);
+        return s.note(NOTE);
+    }
+
     /** The game's row at the top of Picture */
     static Ui.Setting row(MainActivity a, Game g, Runnable done) {
         String id = g.titleId;
