@@ -73,6 +73,12 @@ public final class ScreenRoleJvmTest {
         size(ScreenRole.tvSurface(1280, 720, true), null, "a 720p TV");
         size(ScreenRole.tvSurface(3840, 2160, false), null, "a device screen: the window's size");
         size(ScreenRole.tvSurface(2161, 1081, true), new int[] {2160, 1080}, "even width");
+        // GANUPI: the game surface on the device's own screen (Output resolution)
+        size(ScreenRole.deviceSurface(3040, 1904, 1200), new int[] {1916, 1200}, "the tablet at 1200p keeps its shape");
+        size(ScreenRole.deviceSurface(1904, 3040, 1200), new int[] {1200, 1916}, "portrait: the short side");
+        size(ScreenRole.deviceSurface(3040, 1904, 0), null, "the screen's own size");
+        size(ScreenRole.deviceSurface(2400, 1080, 1200), null, "a screen of fewer lines");
+        size(ScreenRole.deviceSurface(3040, 1904, 720), new int[] {1150, 720}, "720p");
         System.out.println("ok");
     }
 }

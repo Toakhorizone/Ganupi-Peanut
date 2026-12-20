@@ -16,6 +16,7 @@
 #include "vka_present_fsr.h"
 #include "vka_present_crt.h"   // PEANUTS: the CRT look
 #include "vka_present_sgsr.h"  // PEANUTS: SGSR 1 as the present's scaling step
+#include "vka_present_nis.h"   // GANUPI: NVIDIA Image Scaling as the present's scaling step
 #if __has_include("game_profile.h")
 #include "game_profile.h"
 #endif
@@ -589,6 +590,81 @@ static int sgsr_copy(VkCommandBuffer cb, unsigned k, uint32_t idx, vka_img *im, 
 }
 // PEANUTS end
 
+// ---------- NIS: the picture scaled up into the letterbox with NVIDIA Image Scaling (vka_present_nis.h, nis/nis_present.frag) ---------- GANUPI
+// DM_VK_PRESENT_NIS=1 (live; the launcher's Upscaler "NIS", which also sets DM_VK_PRESENT_SGSR=1) takes SGSR 1's place where NVScaler is meant to work: a picture scaled
+// up by at most 2x on each side (NIS_Config.h NVScalerUpdateConfig refuses more). Beyond that, or when its pipeline cannot be made, SGSR 1 scales as before. One
+// full-screen pass as SGSR 1's, with its push constants: 27 gathers make the 6x6 luma support, and a 4 KB uniform buffer holds NVIDIA's filter banks. MIT (the notice
+// in the source and in android/NOTICE.md)
+static struct { int state; VkFormat fmt; VkPipeline pipe; VkPipelineLayout lay; VkDescriptorSetLayout dsl; VkDescriptorPool pool; VkDescriptorSet set[NFRAME]; VkSampler samp;
+                VkBuffer ubo; VkDeviceMemory umem; } g_nis;
+static int nis_wanted(void) { return VKA_ENV("DM_VK_PRESENT_NIS", 0) != 0; }
+// The layout, sets, sampler and the banks' buffer once, the pipeline per swapchain format: 1 = ready. A failure is logged once and leaves SGSR 1 to scale
+static int nis_ready(VkFormat fmt) {
+    if (g_nis.state > 0 && g_nis.fmt == fmt) return 1;
+    if (g_nis.state < 0) return 0;
+    if (!g_nis.state) {
+        if (!rk_load()) { g_nis.state = -1; return 0; }
+        VkDescriptorSetLayoutBinding b[2] = {{0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, NULL},
+                                             {1, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, NULL}};
+        VkDescriptorSetLayoutCreateInfo dl = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, .bindingCount = 2, .pBindings = b};
+        VkPushConstantRange pc = {VK_SHADER_STAGE_FRAGMENT_BIT, 0, 20 * sizeof(uint32_t)};   // nis_present.frag's P: m, t, size, uv, ViewportInfo (as SGSR 1's)
+        VkDescriptorPoolSize ps[2] = {{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, NFRAME}, {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, NFRAME}};
+        VkDescriptorPoolCreateInfo pi = {VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, .maxSets = NFRAME, .poolSizeCount = 2, .pPoolSizes = ps};
+        VkSamplerCreateInfo si = {VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO, .magFilter = VK_FILTER_LINEAR, .minFilter = VK_FILTER_LINEAR, .addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+                                  .addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, .addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, .maxLod = 0.25f};
+        VkResult r = vk.vkCreateDescriptorSetLayout(V.dev, &dl, NULL, &g_nis.dsl);
+        VkPipelineLayoutCreateInfo li = {VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, .setLayoutCount = 1, .pSetLayouts = &g_nis.dsl, .pushConstantRangeCount = 1, .pPushConstantRanges = &pc};
+        if (!r) r = rk.vkCreatePipelineLayout(V.dev, &li, NULL, &g_nis.lay);
+        if (!r) r = vk.vkCreateDescriptorPool(V.dev, &pi, NULL, &g_nis.pool);
+        VkDescriptorSetLayout dsls[NFRAME]; for (int i = 0; i < NFRAME; i++) dsls[i] = g_nis.dsl;
+        VkDescriptorSetAllocateInfo ai = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO, .descriptorPool = g_nis.pool, .descriptorSetCount = NFRAME, .pSetLayouts = dsls};
+        if (!r) r = vk.vkAllocateDescriptorSets(V.dev, &ai, g_nis.set);
+        if (!r) r = vk.vkCreateSampler(V.dev, &si, NULL, &g_nis.samp);
+        // the banks: written once into host-visible memory, read by every pass
+        VkBufferCreateInfo bi = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = sizeof vka_nis_coef, .usage = VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, .sharingMode = VK_SHARING_MODE_EXCLUSIVE};
+        if (!r) r = vk.vkCreateBuffer(V.dev, &bi, NULL, &g_nis.ubo);
+        VkMemoryRequirements br = {0}; if (!r) vk.vkGetBufferMemoryRequirements(V.dev, g_nis.ubo, &br);
+        VkMemoryAllocateInfo ba = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .allocationSize = br.size,
+            .memoryTypeIndex = vka_mem_type(br.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, 0)};
+        if (!r && ba.memoryTypeIndex == UINT32_MAX) r = VK_ERROR_OUT_OF_DEVICE_MEMORY;
+        if (!r) r = vk.vkAllocateMemory(V.dev, &ba, NULL, &g_nis.umem);
+        if (!r) r = vk.vkBindBufferMemory(V.dev, g_nis.ubo, g_nis.umem, 0);
+        void *map = NULL;
+        if (!r) r = vk.vkMapMemory(V.dev, g_nis.umem, 0, VK_WHOLE_SIZE, 0, &map);
+        if (!r) { memcpy(map, vka_nis_coef, sizeof vka_nis_coef); vk.vkUnmapMemory(V.dev, g_nis.umem); }
+        if (r) { VRED("NIS: descriptor set, layout, sampler or filter banks: %d; SGSR 1 instead", r); g_nis.state = -1; return 0; }
+        VkDescriptorBufferInfo bu = {g_nis.ubo, 0, sizeof vka_nis_coef};
+        for (int i = 0; i < NFRAME; i++) {
+            VkWriteDescriptorSet w = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstSet = g_nis.set[i], .dstBinding = 1, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, .pBufferInfo = &bu};
+            vk.vkUpdateDescriptorSets(V.dev, 1, &w, 0, NULL);
+        }
+    }
+    if (g_nis.pipe) { vka_queue_idle(); rk.vkDestroyPipeline(V.dev, g_nis.pipe, NULL); g_nis.pipe = VK_NULL_HANDLE; }   // a new swapchain format: no pass in flight
+    if (!(g_nis.pipe = fsr_pipe_lay(vka_nis_present_frag, sizeof vka_nis_present_frag, fmt, g_nis.lay, "NIS"))) { g_nis.state = -1; VRED("NIS: no pipeline: SGSR 1 instead"); return 0; }
+    g_nis.state = 1; g_nis.fmt = fmt;
+    VLOG("NIS upscale on (NVIDIA Image Scaling, MIT)");
+    return 1;
+}
+// As sgsr_copy, with NIS: 0 = nothing recorded (the texture has no view to sample)
+static int nis_copy(VkCommandBuffer cb, unsigned k, uint32_t idx, vka_img *im, int cx, int cy, int cw, int ch, int dx, int dy, int dw, int dh) {
+    static const VkComponentMapping swz_rb = {.r = VK_COMPONENT_SWIZZLE_B, .g = VK_COMPONENT_SWIZZLE_G, .b = VK_COMPONENT_SWIZZLE_R, .a = VK_COMPONENT_SWIZZLE_A};
+    VkImageView src = vka_view(im, g_pfmt ? g_pfmt : raw_unorm_twin(im->f.vk), VK_IMAGE_VIEW_TYPE_2D, VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1, vka_swap_rb() ? &swz_rb : NULL);
+    if (!src) { VRED_ONCE("NIS: window texture serial %llu (format %#x) has no view to sample: scaled without it", (unsigned long long)im->serial, im->d.format); return 0; }
+    vka_barrier(cb);   // the replay's writes to the window texture (earlier submissions, in submission order)
+    VkDescriptorImageInfo ii = {g_nis.samp, src, VK_IMAGE_LAYOUT_GENERAL};
+    VkWriteDescriptorSet w = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstSet = g_nis.set[k], .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &ii};
+    vk.vkUpdateDescriptorSets(V.dev, 1, &w, 0, NULL);
+    int m[6]; VkViewport v; letterbox_turn(dx, dy, dw, dh, &v, m);
+    float tw = (float)im->w, th = (float)im->h, uv[4] = {cx / tw, cy / th, cw / tw, ch / th};
+    if (vka_present_origin_ll()) { uv[1] = (cy + ch) / th; uv[3] = -uv[3]; }   // lower-left origin: the window texture is stored bottom-up
+    uint32_t pc[20];
+    memcpy(&pc[0], m, sizeof m);
+    float f[14] = {(float)dw, (float)dh, uv[0], uv[1], uv[2], uv[3], 1.0f / tw, 1.0f / th, tw, th, 0, 0, 0, 0};
+    memcpy(&pc[6], f, sizeof f);
+    onepass_draw(cb, idx, g_nis.pipe, g_nis.lay, g_nis.set[k], pc, sizeof pc, &v);
+    return 1;
+}
+
 // ---------- The launcher's overlay, drawn into the swapchain image ----------
 // The launcher draws the overlay's text blocks (build tag, frame rate and the other items: Overlay.java) into bitmaps and hands them over (nxhost_overlay_set); each present
 // draws them over the picture, in their corners, with the rotated copy's shaders and a premultiplied blend (ovl_draw). As Android views over the SurfaceView they made the
@@ -1016,7 +1092,10 @@ static int present_one(const pq_item *it) {
                && (dw > cw || dh > ch) && (fp.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT) && g_sview[idx];
     if (!crt && sgsr_wanted() && im && !sgsr && (dw > cw || dh > ch) && !g_sgsr_failed) { static int told; if (!told++) VLOG("SGSR 1 wanted but not used: picture %dx%d -> %dx%d, usage %#x, linear filter %d, attachment view %d", cw, ch, dw, dh,
                                                                                 (unsigned)im->usage, (fp.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT) != 0, g_sview[idx] != VK_NULL_HANDLE); }
+    int nis = sgsr && nis_wanted() && dw <= 2 * cw && dh <= 2 * ch;   // GANUPI: NIS where NVScaler works (up to 2x), SGSR 1 beyond
     if (crt && crt_ready(g_swap_fmt) && crt_copy(cb, k, idx, im, cx, cy, cw, ch, dx, dy, dw, dh)) {
+        blit = -1;
+    } else if (nis && nis_ready(g_swap_fmt) && nis_copy(cb, k, idx, im, cx, cy, cw, ch, dx, dy, dw, dh)) {   // GANUPI
         blit = -1;
     } else if (sgsr && sgsr_ready(g_swap_fmt) && sgsr_copy(cb, k, idx, im, cx, cy, cw, ch, dx, dy, dw, dh)) {   // PEANUTS end
         blit = -1;

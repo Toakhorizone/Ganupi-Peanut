@@ -197,8 +197,10 @@ final class GameSettings {
             if (!SceneRes.presets(prof).isEmpty())   // a profile with scene_scale rows but no presets: the 3D scene below the window by the game's own palette (SceneRes)
                 picture.add(prepared(new Ui.Setting(a, "🎬", "3D scene", v -> scene(a, g, again)), sceneValue(a, g, SceneRes.presets(prof))).chevron(a));
         }
+        picture.add(PicturePreset.row(a, g, again));   // GANUPI: Picture preset (Console mode, Resolution scale and Output resolution together)
         { Ui.Setting cm = ScreenMode.row(a, g, again); if (cm != null) picture.add(cm); }   // PEANUTS: Console mode (Docked / Handheld)
         { Ui.Setting rs = ResScale.row(a, g, again); if (rs != null) picture.add(rs); }   // PEANUTS: Resolution scale (the host's DM_RES_SCALE)
+        picture.add(OutputRes.row(a, g, again));   // GANUPI: Output resolution (the game surface's size on the device's screen)
         if (simple) {   // the Upscaler stays as stored (GameActivity reads the preference); only testers change it for a game with Resolution presets
         } else if (Prefs.dlssGame(id)) {   // a game on the DLSS stand-in (game.tsv dlss_standin): its Upscaler is the stand-in (GSR2's sliders under GSR 2, the sharpness under FSR 1)
             int dm = GameUpscaler.dlssMode(a, id);
@@ -905,8 +907,8 @@ final class GameSettings {
     }
 
     private static void upscaler(MainActivity a, Game g, Runnable done) {   // the Upscaler (GameUpscaler: DM_VK_NDSR and the present's scaling); the in-game panel changes it live
-        choose(a, "Upscaler · " + g.name, GameUpscaler.MODES, firstLabel(recLabel(GameUpscaler.MODES, Recommend.UPSCALERS, Prefs.rec(a, g.titleId, Recommend.UPSCALER)), GameUpscaler.MODES[GameUpscaler.mode(a)]), GameUpscaler.ownMode(a, g.titleId), GameUpscaler.mode(a, g.titleId),
-               v -> GameUpscaler.mode(a, g.titleId, v), done);
+        choose(a, "Upscaler · " + g.name, GameUpscaler.shownNames(), firstLabel(GameUpscaler.usableName(recLabel(GameUpscaler.MODES, Recommend.UPSCALERS, Prefs.rec(a, g.titleId, Recommend.UPSCALER))), GameUpscaler.MODES[GameUpscaler.mode(a)]), GameUpscaler.ownMode(a, g.titleId), GameUpscaler.shownIndex(GameUpscaler.mode(a, g.titleId)),
+               v -> GameUpscaler.mode(a, g.titleId, v == null ? null : GameUpscaler.SHOWN[v]), done);   // GANUPI: FSR 1 and Native left out (GameUpscaler.SHOWN)
     }
 
     private static void sharpness(MainActivity a, Game g, Runnable done) {   // FSR's RCAS sharpening (GameUpscaler, DM_VK_NDSR_SHARP)

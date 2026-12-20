@@ -22,6 +22,9 @@ import android.view.ViewGroup;
 public final class TvPicture {
     private TvPicture() {}
 
+    /** GANUPI: Output resolution's lines for the device's own screen (0: the window's size), set by GameActivity before its first fit */
+    public static int deviceLines;
+
     /** GameActivity.onCreate and onConfigurationChanged (PEANUTS hooks) */
     public static void fit(Activity a) {
         try {
@@ -30,13 +33,13 @@ public final class TvPicture {
             SurfaceView v = surface(a.getWindow().getDecorView());
             if (v == null) return;
             Rect b = a.getWindowManager().getCurrentWindowMetrics().getBounds();
-            int[] size = ScreenRole.tvSurface(b.width(), b.height(), tv);
+            int[] size = tv ? ScreenRole.tvSurface(b.width(), b.height(), true) : ScreenRole.deviceSurface(b.width(), b.height(), deviceLines);   // GANUPI: Output resolution
             String was = asked.get(v), now = size == null ? "window" : size[0] + "x" + size[1];
             if (now.equals(was)) return;
             asked.put(v, now);
             if (size == null) v.getHolder().setSizeFromLayout();
             else v.getHolder().setFixedSize(size[0], size[1]);
-            if (tv || was != null) Log.i(Companion.TAG, "the game's picture: " + (size == null ? "the window's size, " + b.width() + "x" + b.height() : now + " in a " + b.width() + "x" + b.height() + " window")
+            if (tv || was != null || size != null) Log.i(Companion.TAG, "the game's picture: " + (size == null ? "the window's size, " + b.width() + "x" + b.height() : now + " in a " + b.width() + "x" + b.height() + " window")
                     + (tv ? ", the TV's game mode asked" + (a.getDisplay() != null && a.getDisplay().isMinimalPostProcessingSupported() ? "" : " (it has none)") : ""));
         } catch (RuntimeException e) {
             Log.w(Companion.TAG, "the game's picture was not fitted to its display: " + e);

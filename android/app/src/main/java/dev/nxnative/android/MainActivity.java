@@ -394,10 +394,11 @@ public final class MainActivity extends Activity {
         perf.addView(capRow.view);
         perf.addView(ScreenMode.defaultRow(this).view);   // PEANUTS: Console mode's default for every game
         perf.addView(ResScale.defaultRow(this).view);   // PEANUTS: Resolution scale's default for every game
+        perf.addView(OutputRes.defaultRow(this).view);   // GANUPI: Output resolution's default for every game
         perf.addView(new Ui.Setting(this, "🚀", "Use fast cores", null).toggle(this, Prefs.pinThreads(this), (b, on) -> Prefs.pinThreadsDefault(this, on))
                 .value(dev.nxnative.android.CpuClusters.primeAndMid() ? "On by default on this Snapdragon 8 Elite class CPU: a prime core each for the GPU replay and the game" : dev.nxnative.android.CpuClusters.bigAndLittle() ? "On by default: keeps the game off this CPU's small cores" : "Keeps the busiest threads off the small cores").view);
         // PEANUTS: the Xbox button label swap row is removed (owner 2026-11-26; Prefs.dropXboxSwap)
-        upsRow = new Ui.Setting(this, "🔍", "Upscaler", v -> pick("Upscaler", GameUpscaler.MODES, GameUpscaler.mode(this), w -> GameUpscaler.modeDefault(this, w))).chevron(this);
+        upsRow = new Ui.Setting(this, "🔍", "Upscaler", v -> pick("Upscaler", GameUpscaler.shownNames(), GameUpscaler.shownIndex(GameUpscaler.mode(this)), w -> GameUpscaler.modeDefault(this, GameUpscaler.SHOWN[w]))).chevron(this);
         perf.addView(upsRow.view);
         sharpRow = new Ui.Setting(this, "✨", "FSR sharpness", v -> pick("FSR sharpness", GameUpscaler.SHARP_NAMES, GameUpscaler.sharpIndex(GameUpscaler.sharp(this)),
                 w -> GameUpscaler.sharpDefault(this, GameUpscaler.SHARPS[w]))).chevron(this);

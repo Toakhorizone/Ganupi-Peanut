@@ -23,23 +23,34 @@ final class GameUpscaler {
 
     /** The choices in the order shown, and each one's DM_VK_NDSR value (3 nearest-neighbour blit, 1 bilinear blit, 2 FSR 1, 0 the game's network, 4 Qualcomm's SGSR 1).
      *  New choices go at the end: the stored choice is an index into this list */
-    static final String[] MODES = {"Nearest neighbor (fastest, blocky)", "Bilinear (fastest, softest)", "FSR 1 (sharp, fast; too bright on Qualcomm's driver in some games)", "Native (sharpest, slowest)", "SGSR 1 (sharp, fast, one pass)"};
-    static final int[] NDSR = {3, 1, 2, 0, 4};
+    static final String[] MODES = {"Nearest neighbor (fastest, blocky)", "Bilinear (fastest, softest)", "FSR 1 (sharp, fast; too bright on Qualcomm's driver in some games)", "Native (sharpest, slowest)", "SGSR 1 (sharp, fast, one pass)",
+            "NIS (NVIDIA Image Scaling: sharp, smooth edges, up to 2x)"};   // GANUPI: NIS (5)
+    static final int[] NDSR = {3, 1, 2, 0, 4, 4};   // GANUPI: NIS's game-internal step is SGSR 1's
     static final int MODE_DEFAULT = 4;   // SGSR 1 (FSR 1 is too bright on Qualcomm's driver in Ocarina of Time: open, peanuts-docs/reference/shaders.md)
     static final int MODE_FSR = 2;
+    static final int MODE_NIS = 5;   // GANUPI: NVIDIA Image Scaling at the present (vka_present.c nis_copy), SGSR 1 where it does not apply
     /** RCAS sharpness in stops (0 the strongest, each stop halves it); below 0: no RCAS */
     static final float[] SHARPS = {-1f, 1f, 0.5f, 0.25f, 0f};
     static final String[] SHARP_NAMES = {"Off", "Softer", "Soft", "Default", "Max"};
 
     /** The choice's index in MODES (stored as ndsr_choice2: the earlier key's indices meant another order): the main screen's default, then each game's own */
-    static int mode(Context c) { int m = Prefs.of(c).getInt("ndsr_choice2", MODE_DEFAULT); return m >= 0 && m < MODES.length ? m : MODE_DEFAULT; }
+    static int mode(Context c) { int m = Prefs.of(c).getInt("ndsr_choice2", MODE_DEFAULT); return m >= 0 && m < MODES.length ? usable(m) : MODE_DEFAULT; }
+
+    /** GANUPI: the choices the lists show, in their order (SGSR 1, NIS, Bilinear, Nearest neighbor): FSR 1 and Native are left out. Their indices in MODES stay as stored */
+    static final int[] SHOWN = {MODE_DEFAULT, MODE_NIS, 1, 0};
+    /** GANUPI: a stored FSR 1 or Native (an earlier choice, a recommendation, the control API) reads as SGSR 1 */
+    static int usable(int m) { for (int s : SHOWN) if (s == m) return m; return MODE_DEFAULT; }
+    static String[] shownNames() { String[] n = new String[SHOWN.length]; for (int i = 0; i < SHOWN.length; i++) n[i] = MODES[SHOWN[i]]; return n; }
+    /** GANUPI: a choice's name as it is used (FSR 1's and Native's read as SGSR 1's); null stays null */
+    static String usableName(String n) { for (int i = 0; i < MODES.length; i++) if (MODES[i].equals(n)) return MODES[usable(i)]; return n; }
+    static int shownIndex(int m) { for (int i = 0; i < SHOWN.length; i++) if (SHOWN[i] == m) return i; return 0; }
     static void modeDefault(Context c, int m) { Prefs.of(c).edit().putInt("ndsr_choice2", m).commit(); }
     static boolean ownMode(Context c, String titleId) { return Prefs.of(c).contains(Prefs.gameKey("ndsr_choice2", titleId)); }
     /** The game's own choice, else the recommended one (Prefs.recommended), else the main screen's */
     static int mode(Context c, String titleId) {
         int r = Prefs.dlssGame(titleId) ? -1 : Recommend.index(Recommend.UPSCALERS, Prefs.rec(c, titleId, Recommend.UPSCALER)), d = r >= 0 ? r : mode(c);
         int m = Prefs.of(c).getInt(Prefs.gameKey("ndsr_choice2", titleId), d);
-        return m >= 0 && m < MODES.length ? m : d;
+        return usable(m >= 0 && m < MODES.length ? m : d);   // GANUPI: usable
     }
     static void mode(Context c, String titleId, Integer m) {
         if (m == null) Prefs.of(c).edit().remove(Prefs.gameKey("ndsr_choice2", titleId)).commit(); else Prefs.of(c).edit().putInt(Prefs.gameKey("ndsr_choice2", titleId), m).commit();
@@ -93,7 +104,8 @@ final class GameUpscaler {
         int m = mode(c, titleId); float s = sharp(c, titleId);
         if (Prefs.dlssGame(titleId)) return DlssTune.lines(dlssMode(c, titleId), clarity(c, titleId), dlssSharp(c, titleId), m, s);   // the stand-in's row; the stored choice: the present alone
         return java.util.Arrays.asList("DM_VK_NDSR=" + NDSR[m], "DM_VK_NDSR_SHARP=" + s, "DM_VK_FSR=" + (m == MODE_FSR ? 1 : 0), "DM_VK_FSR_SHARP=" + s,
-                                       "DM_VK_PRESENT_NEAREST=" + (NDSR[m] == 3 ? 1 : 0), "DM_VK_PRESENT_SGSR=" + (NDSR[m] == 4 ? 1 : 0));   // PEANUTS: SGSR 1 at the present too
+                                       "DM_VK_PRESENT_NEAREST=" + (NDSR[m] == 3 ? 1 : 0), "DM_VK_PRESENT_SGSR=" + (NDSR[m] == 4 ? 1 : 0),   // PEANUTS: SGSR 1 at the present too
+                                       "DM_VK_PRESENT_NIS=" + (m == MODE_NIS ? 1 : 0));   // GANUPI: NIS over SGSR 1 where it applies
     }
     static void env(Context c, String titleId, List<String> env) { env.addAll(lines(c, titleId)); }
 
@@ -125,7 +137,7 @@ final class GameUpscaler {
         head.setPadding(0, 24, 0, 0);
         box.addView(head);
         RadioGroup g = new RadioGroup(c);
-        for (int i = 0; i < MODES.length; i++) { RadioButton b = new RadioButton(c); b.setText(MODES[i]); b.setId(3100 + i); g.addView(b); if (i == mode(c, titleId)) b.setChecked(true); }
+        for (int i : SHOWN) { RadioButton b = new RadioButton(c); b.setText(MODES[i]); b.setId(3100 + i); g.addView(b); if (i == mode(c, titleId)) b.setChecked(true); }   // GANUPI: SHOWN
         box.addView(g);
         TextView l = new TextView(c); l.setText("FSR sharpness"); box.addView(l);
         RadioGroup s = new RadioGroup(c);

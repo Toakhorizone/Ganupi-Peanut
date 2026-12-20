@@ -83,6 +83,15 @@ final class ScreenRole {
         return new int[] {w + (w & 1), TV_LINES};   // even, as a video mode's width
     }
 
+    /** GANUPI: the game surface on the device's own screen with Output resolution (OutputRes): the window's shape with {@code lines} on its short side, both
+     *  sides even; null when no lines are chosen or the window is not larger */
+    static int[] deviceSurface(int width, int height, int lines) {
+        int s = Math.min(width, height);
+        if (lines <= 0 || width <= 0 || height <= 0 || s <= lines) return null;
+        int w = (int) Math.round(width * (double) lines / s), h = (int) Math.round(height * (double) lines / s);
+        return new int[] {w + (w & 1), h + (h & 1)};
+    }
+
     static String name(int role) { return role == DEVICE ? "device screen" : role == TV ? "TV or monitor" : "not used"; }
 
     static String typeName(int type) {

@@ -205,6 +205,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         panelHint(root);
         dev.peanuts.build.ShaderCapture.cover(this, root);   // PEANUTS: internal shader preparation stays behind a progress screen
         root.setOnApplyWindowInsetsListener((v, in) -> { insetOverlay(in); return in; });   // again whenever the insets change (a turn, a fold)
+        dev.peanuts.TvPicture.deviceLines = OutputRes.lines(this, titleId());   // GANUPI: Output resolution on the device's own screen
         setContentView(root);
         dev.peanuts.TvPicture.fit(this);   // PEANUTS: on a TV or monitor, a picture of at most 1080 lines and the TV's game mode (#358)
         immersive();
