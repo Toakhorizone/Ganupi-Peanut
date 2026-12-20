@@ -534,7 +534,11 @@ public final class Library {
         bar.addOnLayoutChangeListener((v, a1, a2, a3, a4, a5, a6, a7, a8) -> box.post(place));
         bar.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
             @Override public void onViewAttachedToWindow(View v) {}
-            @Override public void onViewDetachedFromWindow(View v) { if (box.getParent() == frame) frame.removeView(box); }
+            // GANUPI: after the detach, not in it (as GamePage's dock): the window's end detaches frame's children one by one, and a child taken out
+            // meanwhile left a hole the walk then hit (NullPointerException in ViewGroup.dispatchDetachedFromWindow when the app closed)
+            @Override public void onViewDetachedFromWindow(View v) {
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> { if (!bar.isAttachedToWindow() && box.getParent() == frame) frame.removeView(box); });
+            }
         });
     }
 
@@ -3127,7 +3131,9 @@ public final class Library {
             holder.addOnLayoutChangeListener((v, l, t, r, b2, ol, ot, or, ob) -> place.run());
             holder.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
                 @Override public void onViewAttachedToWindow(View v) {}
-                @Override public void onViewDetachedFromWindow(View v) { if (bar.getParent() == f) f.removeView(bar); }
+                @Override public void onViewDetachedFromWindow(View v) {   // GANUPI: after the detach, not in it (as the clock's box above)
+                    new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> { if (!holder.isAttachedToWindow() && bar.getParent() == f) f.removeView(bar); });
+                }
             });
         });
     }

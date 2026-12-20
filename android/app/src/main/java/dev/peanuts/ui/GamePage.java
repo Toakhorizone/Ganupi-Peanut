@@ -471,7 +471,11 @@ public final class GamePage {
         frame.addView(bar, lp);
         View.OnAttachStateChangeListener gone = new View.OnAttachStateChangeListener() {   // the page drawn again (another area, Back): the bar goes with it
             @Override public void onViewAttachedToWindow(View v) {}
-            @Override public void onViewDetachedFromWindow(View v) { if (bar.getParent() == frame) frame.removeView(bar); }
+            // GANUPI: after the detach, not in it: the window's end detaches frame's children one by one, and a child taken out meanwhile left a hole
+            // the walk then hit (NullPointerException in ViewGroup.dispatchDetachedFromWindow when the app closed on a game page with this bar)
+            @Override public void onViewDetachedFromWindow(View v) {
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> { if (!pane.isAttachedToWindow() && bar.getParent() == frame) frame.removeView(bar); });
+            }
         };
         pane.addOnAttachStateChangeListener(gone);
         bar.setOnApplyWindowInsetsListener((v, in) -> {   // above the system's own bar at the bottom
