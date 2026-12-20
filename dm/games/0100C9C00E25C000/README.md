@@ -9,7 +9,11 @@ is in one RomFS file, `rom:/42`, Camelot's CRA archive in its 2021 layout (`dm/g
 ## Status
 
 Provisional (GANUPI, 2026-12-20): the profile is the one `build_ipa_from_nsp.py` wrote from the survey, with its name, display version and
-the movie module added. Not yet run on a device.
+the movie module added. Played on a Lenovo TB323FU (Snapdragon 8 Gen 3, Turnip): boots through the opening movie, menus and character
+select, and Hole 1 of Bonny Greens plays at a locked 60 fps (GPU 6-8 ms). One shader preparation of about 1.5 minutes on the first start.
+The picture is 16:9 with bars (no Fill patch yet). A darker, overcast sky seen in one round was not seen again in the next: the sky and its
+clouds are built at each course load from the game's own atmosphere tables (a 256x128x32 scattering table, a 128x128 sky cube drawn
+face by face, a 384x540 cloud buffer), and both rounds drew the same passes, so it looks like the game's weather rather than a missing write.
 
 ## Tested on
 

@@ -5170,7 +5170,7 @@ void vka_samp_peek(int id, char *out, size_t n) {
 }
 // PEANUTS: DM_VK_IMG_DUMP=<w>x<h>[,<VkFormat number>] (live, with a ctl `screenshot`): level 0 of every live image of that size (and format) is copied to a host buffer outside a render pass
 // (vka_tex_dump_record, on the present's command buffer, as the screenshot's copy) and written by vka_tex_dump_done as imgdump-<serial>-<w>x<h>-vk<format>.bin beside the screenshot: the raw
-// blocks (compressed formats) or texels, rows top to bottom, no padding. At most 24 images and 64 MiB
+// blocks (compressed formats) or texels, rows top to bottom, no padding; GANUPI: every layer (a cube's six faces) or 3D plane follows the first. At most 24 images and 64 MiB
 static struct { int n; struct { uint64_t serial; uint32_t w, h; int vkf; VkDeviceSize off, len; } e[24]; VkBuffer buf; VkDeviceMemory mem; uint8_t *map; } g_idump;
 void vka_tex_dump_record(VkCommandBuffer cb, const char *spec) {
     unsigned W = 0, H = 0; int F = 0;
@@ -5183,7 +5183,7 @@ void vka_tex_dump_record(VkCommandBuffer cb, const char *spec) {
         if (!im || !im->img || !im->inited || im->w != W || im->h != H || im->samples != 1 || im->aspect != VK_IMAGE_ASPECT_COLOR_BIT || !im->f.bpb || (F && (int)im->f.vk != F)) continue;
         int dup = 0; for (int i = 0; i < n; i++) dup |= ims[i] == im;
         if (dup) continue;
-        VkDeviceSize len = (VkDeviceSize)((im->w + im->f.bw - 1) / im->f.bw) * ((im->h + im->f.bh - 1) / im->f.bh) * im->f.bpb;
+        VkDeviceSize len = (VkDeviceSize)((im->w + im->f.bw - 1) / im->f.bw) * ((im->h + im->f.bh - 1) / im->f.bh) * im->f.bpb * vka_img_slices(im, 0);   // GANUPI: every layer / 3D plane (a cube's six faces, a volume's slices), one after the other
         if (tot + len > (64u << 20)) break;
         ims[n] = im; g_idump.e[n].serial = im->serial; g_idump.e[n].w = im->w; g_idump.e[n].h = im->h; g_idump.e[n].vkf = (int)im->f.vk; g_idump.e[n].off = tot; g_idump.e[n].len = len; tot += len; n++;
     }
@@ -5201,7 +5201,8 @@ void vka_tex_dump_record(VkCommandBuffer cb, const char *spec) {
     g_idump.map = map;
     vka_barrier(cb);
     for (int i = 0; i < n; i++) {
-        VkBufferImageCopy r = {g_idump.e[i].off, 0, 0, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {0, 0, 0}, {ims[i]->w, ims[i]->h, 1}};   // tightly packed rows
+        int is3d = ims[i]->d.target == NVN_TEXTURE_TARGET_3D; uint32_t ns = vka_img_slices(ims[i], 0);
+        VkBufferImageCopy r = {g_idump.e[i].off, 0, 0, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, is3d ? 1 : ns}, {0, 0, 0}, {ims[i]->w, ims[i]->h, is3d ? ns : 1}};   // tightly packed rows, then layers / planes
         vk.vkCmdCopyImageToBuffer(cb, ims[i]->img, VK_IMAGE_LAYOUT_GENERAL, g_idump.buf, 1, &r);
     }
     VkMemoryBarrier mb = {VK_STRUCTURE_TYPE_MEMORY_BARRIER, .srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT, .dstAccessMask = VK_ACCESS_HOST_READ_BIT};

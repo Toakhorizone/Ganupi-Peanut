@@ -441,11 +441,15 @@ static int g_zdir, g_zlog_pass; static uint32_t g_zlog_n, g_zpart_d;
 // draw in it (`rt log draw`: shaders, primitive, counts, indirect, raster / depth / stencil state, colour masks, blend, alpha test, viewport, scissor); draws a render
 // condition skips into targets of that size (`rt log draw … skipped by a render condition`, vka_exec.c) and draws that end early (empty scissor, both faces culled). To
 // see why a small pass (Ocarina of Time's 213x120 light-volume tiles) leaves its target as cleared. DM_VK_RT_LOG_LINES (live, default 400): lines in a run, only logged ones count
-static uint32_t g_rtl_gen = UINT32_MAX, g_rtl_w, g_rtl_h, g_rtl_d; static int g_rtl_pass; static _Atomic int g_rtl_lines;
+// GANUPI: DM_VK_RT_LOG takes up to 8 sizes, <w>x<h>[;<w>x<h>…] (a table rendered once at a level's load, whose size is not known, among them)
+static uint32_t g_rtl_gen = UINT32_MAX, g_rtl_w, g_rtl_h, g_rtl_d, g_rtl_ws[8], g_rtl_hs[8]; static int g_rtl_pass, g_rtl_n; static _Atomic int g_rtl_lines;
 static int rtl_size(uint32_t w, uint32_t h) {
     uint32_t g = atomic_load_explicit(&vka_env_gen, memory_order_relaxed);
-    if (g != g_rtl_gen) { g_rtl_gen = g; g_rtl_w = g_rtl_h = 0; char b[64]; unsigned a, c; if (vka_env_str("DM_VK_RT_LOG", b, sizeof b) && sscanf(b, "%ux%u", &a, &c) == 2) { g_rtl_w = a; g_rtl_h = c; } }
-    return g_rtl_w && w == g_rtl_w && h == g_rtl_h;
+    if (g != g_rtl_gen) { g_rtl_gen = g; g_rtl_w = g_rtl_h = 0; g_rtl_n = 0; char b[160]; unsigned a, c; int k;
+        if (vka_env_str("DM_VK_RT_LOG", b, sizeof b)) for (const char *q = b; g_rtl_n < 8 && sscanf(q, "%ux%u%n", &a, &c, &k) == 2; q += k + (q[k] == ';')) { g_rtl_ws[g_rtl_n] = a; g_rtl_hs[g_rtl_n++] = c; }
+        if (g_rtl_n) { g_rtl_w = g_rtl_ws[0]; g_rtl_h = g_rtl_hs[0]; } }
+    for (int i = 0; i < g_rtl_n; i++) if (w == g_rtl_ws[i] && h == g_rtl_hs[i]) return 1;
+    return 0;
 }
 static int rtl_room(void) { int lim = VKA_ENV("DM_VK_RT_LOG_LINES", 400), n = atomic_load(&g_rtl_lines); while (n < lim) if (atomic_compare_exchange_weak(&g_rtl_lines, &n, n + 1)) return 1; return 0; }
 static uint64_t key_of(const prog_t *p, int st) { vka_progsh ps; return p && vka_prog_shaders(p, &ps) && ps.sh[st] ? ps.sh[st]->key : 0; }   // DM_VK_RT_LOG
