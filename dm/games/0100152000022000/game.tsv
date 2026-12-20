@@ -356,6 +356,11 @@ aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_cb614139	m0xb55ea0	00000000
 aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_6b011c32	m0xb55ea4	00000000
 aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_cb610139	m0xb55ea8	00000000
 aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_c0035fd6	m0xb55eac	00000000
+# 7) The white flash into the title (emitter Wite of the Vfx set Tb_d2_Title01; pixel shader 4bb56486c64d8eb6, vertex fea6523d633debb2) is one particle
+#    sized for 16:9 under the 2D effect camera (fovy 45, half height 400 on 16:10): its matrix is fixed when it is emitted, so zooming the layouts, the
+#    effect camera or the emitter's matrices after that left a strip of the title at the top and bottom for under a second. The drawzoom row has the
+#    host draw that shader pair with the viewport zoomed about its centre by view height / 720 (vka_draw.c, aspect_plan.h asp_draw_zooms).
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	drawzoom_4bb56486c64d8eb6	m0x0	633debb2
 # PEANUTS end
 # PEANUTS begin: Peanuts Local (dev.peanuts.local.LdnGames): Play together marked Tested. 4.0.1: a full race between two Android devices, each as host once
 # (2026-11-29). The play hints: the game's short name, its local mode, where the player's name shows

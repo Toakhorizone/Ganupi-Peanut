@@ -12,7 +12,9 @@
 // with the other rows, so only when Fill is on), hscale_<f32> and wscale_<f32> (GANUPI: a MOVZ or MOVK that builds one half of the float
 // <f32>, its bits as 8 hex digits (c3b40000 for -360.0), a 16:9 layout's height or width, becomes that half of the float scaled to the shape: heights by (16/9) / shape
 // on a taller screen, widths by shape / (16/9) on a wider one, else kept; a MOVZ of the high half alone, with no MOVK for a low half of
-// zeros, takes the nearest high half). All rows are checked before any is written.
+// zeros, takes the nearest high half), drawzoom_<pixel shader key, 16 hex> (GANUPI: no word is written; m0x0 and the vertex shader key's low 8 hex digits: the Vulkan
+// host draws that shader pair's draws with the viewport zoomed about its centre by the shape's extra height or width, for a full-screen effect sized for 16:9,
+// vka_draw.c asp_draw_zoom). All rows are checked before any is written.
 #ifndef DM_ASPECT_PLAN_H
 #define DM_ASPECT_PLAN_H
 #include "fpslocker_plan.h"
@@ -22,10 +24,11 @@
 #define ASP_TEXT 32768
 #define ASP_K169 (16.0 / 9.0)
 struct asp_row {
-  char kind;   // 'H' hscale_<f32>, 'W' wscale_<f32> (GANUPI), 'c' code_<word> (GANUPI), 'o' width_orr (GANUPI), 'r' ratio_f32, 'w' width_movz, 'u' width_u32, 'a' area_width_u32, 'h' area_height_u32, 'n' nop, 'f' ratio_fmov, 'l' ratio_movz, 'k' ratio_movk
+  char kind;   // 'z' drawzoom_<key> (GANUPI), 'H' hscale_<f32>, 'W' wscale_<f32> (GANUPI), 'c' code_<word> (GANUPI), 'o' width_orr (GANUPI), 'r' ratio_f32, 'w' width_movz, 'u' width_u32, 'a' area_width_u32, 'h' area_height_u32, 'n' nop, 'f' ratio_fmov, 'l' ratio_movz, 'k' ratio_movk
   uint64_t off;
   uint32_t expected;
   uint32_t lit;   // GANUPI: code_<word>'s word, or hscale_ / wscale_'s float bits
+  uint64_t key;   // GANUPI: drawzoom_'s pixel shader key
 };
 struct asp_plan {
   struct asp_row row[ASP_ROWS];
@@ -78,6 +81,10 @@ static inline uint64_t asp_orr_value(uint32_t w) {
 }
 // The word a row writes for the shape, from the word it expects; 0 when the expected word is not what the kind takes
 static inline int asp_word(const struct asp_row *r, double shape, uint32_t *out) {
+  if (r->kind == 'z') {   // GANUPI: drawzoom_: nothing written
+    *out = r->expected;
+    return 1;
+  }
   if (r->kind == 'c') {   // GANUPI: code_<word>: the row's own word
     *out = r->lit;
     return 1;
@@ -206,9 +213,15 @@ static inline int asp_plan_parse(const char *spec, const char *build, struct asp
       r.lit = (uint32_t)strtoul(f[1] + 7, NULL, 16);   // GANUPI: hscale_ / wscale_<f32>: the float's bits as a number (-360.0f is c3b40000)
       r.kind = f[1][0] == 'h' ? 'H' : 'W';
     }
+    if (!r.kind && !strncmp(f[1], "drawzoom_", 9) && strlen(f[1]) == 25 && strspn(f[1] + 9, "0123456789abcdef") == 16) {   // GANUPI
+      r.key = strtoull(f[1] + 9, NULL, 16);
+      r.kind = 'z';
+    }
     if (!r.kind || f[2][0] != 'm' || !fpw_plan_hex(f[2] + 1, &r.off) || !fpw_plan_word(f[3], &r.expected))
       return -1;
     if (strchr("wnflkocHW", r.kind) && (r.off & 3))
+      return -1;
+    if (r.kind == 'z' && r.off)   // GANUPI: a drawzoom_ row names no site
       return -1;
     uint32_t probe;
     if (!asp_word(&r, 21.0 / 9.0, &probe))   // the expected word must be one the kind takes, whatever the build
@@ -226,8 +239,11 @@ static inline int asp_plan_parse(const char *spec, const char *build, struct asp
 // -3 (a width the shape cannot take). Nothing is written unless every row passes.
 static inline int asp_plan_apply(const struct asp_plan *plan, uint8_t *image, uint64_t size, double shape) {
   uint32_t words[ASP_ROWS];
+  unsigned n = 0;
   for (unsigned i = 0; i < plan->n; i++) {
     const struct asp_row *r = &plan->row[i];
+    if (r->kind == 'z')   // GANUPI: drawzoom_ writes nothing
+      continue;
     if (r->off > size || size - r->off < 4)
       return -1;
     uint32_t old;
@@ -238,7 +254,35 @@ static inline int asp_plan_apply(const struct asp_plan *plan, uint8_t *image, ui
       return -3;
   }
   for (unsigned i = 0; i < plan->n; i++)
-    memcpy(image + plan->row[i].off, &words[i], 4);
-  return (int)plan->n;
+    if (plan->row[i].kind != 'z') {
+      memcpy(image + plan->row[i].off, &words[i], 4);
+      n++;
+    }
+  return (int)n;
+}
+// GANUPI: the drawzoom_ rows of a spec, of any build (the keys are the build's own): up to max (pixel key, vertex key's low 32 bits) pairs, their count
+static inline int asp_draw_zooms(const char *spec, uint64_t *pix, uint32_t *vlo, int max) {
+  int n = 0;
+  for (const char *q = spec; q && (q = strstr(q, ",drawzoom_")) && n < max; q += 10) {
+    const char *b = q - 32, *e = strchr(q, ';');
+    size_t len = e ? (size_t)(e - b) : strlen(b);
+    char row[128], bid[33];
+    struct asp_plan p;
+    if (b < spec || (b > spec && b[-1] != ';') || len >= sizeof row)
+      continue;
+    memcpy(row, b, len);
+    row[len] = 0;
+    memcpy(bid, row, 32);
+    bid[32] = 0;
+    if (asp_plan_parse(row, bid, &p) == 1 && p.row[0].kind == 'z') {
+      pix[n] = p.row[0].key;
+      vlo[n++] = __builtin_bswap32(p.row[0].expected);   // the row's 8 hex digits are read as file bytes (fpw_plan_word): the key's low half as written
+    }
+  }
+  return n;
+}
+// GANUPI: the zoom a drawzoom_ row's draws take for a shape: its extra height on a taller screen, its extra width on a wider one
+static inline double asp_draw_zoom_k(double shape) {
+  return shape <= 0 ? 1.0 : shape < ASP_K169 ? ASP_K169 / shape : shape / ASP_K169;
 }
 #endif

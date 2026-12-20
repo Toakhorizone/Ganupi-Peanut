@@ -29,6 +29,7 @@ static void fbl_pass_begin(void);   // PEANUTS: feedback loops (below, beside DY
 #include "vka_imgstore.h"   // PEANUTS(upstream-candidate): image-store-only pass storeOp check
 #include "vka_spvpatch.h"   // PEANUTS: VKA_VIN_CVT (vin_build)
 #include "../../host/dm_mod.h"   // the vertex hook and the viewport request a mod library may set (vka_vertex_hook, vka_vp_adjust)
+#include "../../host/aspect_plan.h"   // GANUPI: the profile's drawzoom_ rows (asp_draw_zooms)
 #include <math.h>
 #include <stdio.h>
 #include <stddef.h>
@@ -3682,6 +3683,20 @@ static void draw_body(vka_dstate *d, const p_set_rt *rt, int has_rt, const p_sci
     if (vka_vertex_hook && !mesh && sh[0] && d->nattr > 0 && !(di && di->ind) && !(dw && dw->ind))
         vka_vertex_hook(sh[0]->key, d->vbuf[0].address, d->stream[0].stride, di ? di->ibuf : 0, di ? (int)di->itype : -1, di ? di->base_vertex : 0, dw ? (int32_t)dw->first : 0,
                         dw ? (int32_t)dw->count : (int32_t)di->count, DY.vp.width, DY.vp.height < 0 ? -DY.vp.height : DY.vp.height);
+    // GANUPI: the profile's drawzoom_ rows (aspect_plan.h), with Fill (DM_VK_PICTURE_ASPECT): that pixel and vertex shader pair is drawn with the viewport zoomed about its centre
+    // by the shape's extra height or width (Mario Kart 8 Deluxe's white flash into the title, a particle sized for 16:9 under the 2D effect camera, left a strip at each edge)
+    { static _Atomic int zs; static int zn; static uint64_t zp[8]; static uint32_t zv[8]; static float zk;
+      if (atomic_load_explicit(&zs, memory_order_acquire) != 2) {
+          int z0 = 0;
+          if (atomic_compare_exchange_strong(&zs, &z0, 1)) {
+              double shp = asp_shape(getenv("DM_VK_PICTURE_ASPECT"));
+              zn = shp > 0 ? asp_draw_zooms(getenv("DM_ASPECT_PLAN"), zp, zv, 8) : 0; zk = (float)asp_draw_zoom_k(shp);
+              if (zn) VLOG("aspect plan: %d drawzoom row%s, zoom %.4f", zn, zn == 1 ? "" : "s", zk);
+              atomic_store_explicit(&zs, 2, memory_order_release);
+          }
+      }
+      if (atomic_load_explicit(&zs, memory_order_acquire) == 2 && zn && !mesh && sh[0] && sh[1])
+          for (int i = 0; i < zn; i++) if (sh[1]->key == zp[i] && (uint32_t)sh[0]->key == zv[i]) { vka_vp_adjust = (dm_mod_vp_adjust_t){1, 0.5f, 0.5f, zk, zk}; break; } }
     if (vka_vp_adjust.on) {   // the hook's viewport for this draw; the next draw sets its own (DY.vp holds what the GPU has)
         VkViewport v2 = DY.vp; float w = v2.width, h = v2.height;
         float left = w < 0 ? v2.x + w : v2.x, top = h < 0 ? v2.y + h : v2.y, cx = left + vka_vp_adjust.fx * fabsf(w), cy = top + vka_vp_adjust.fy * fabsf(h);
