@@ -14,7 +14,7 @@ import java.util.Locale;
  * Delete a game (Settings › Build's bin on a ready game, owner 2026-12-20): its list entry goes, so Home no longer shows it, and with it its build in the build folder
  * ({@code built/<game's name>/}): the pack with its shaders ({@code pack/}), its builds with mods ({@code mod-<hash>/}) and its graphics settings
  * ({@code graphics.ini}). Kept: the game file (.nup, .nsp, .xci… wherever it is, a .nup in the build folder too), the folder's {@code mods/} and every save
- * (the save folder is never inside what goes: checked, and nothing is deleted when it is). Settings › Build still lists the game, to build it again.
+ * (no save folder of any game, nor the folder that holds them, is inside what goes: checked when asking and again just before, and nothing is deleted when one is). Settings › Build still lists the game, to build it again.
  * Refused while the game runs or while a build of it runs or waits.
  */
 final class GameDelete {
@@ -25,12 +25,13 @@ final class GameDelete {
         if (busy(a, g)) return;
         File dir = buildDir(g);
         File save = Folders.save(a, g);
+        List<File> saves = saves(a, g);
         new Thread(() -> {
             List<File> parts = dir == null ? new ArrayList<>() : parts(dir);
             long bytes = 0;
             for (File p : parts) bytes += size(p);
-            String why = null;
-            for (File p : parts) if (save != null && (SaveStore.inside(save, p) || SaveStore.inside(p, save))) why = "Its saves are inside its build folder (" + save.getPath() + "): nothing was deleted.";
+            File hit = savesIn(parts, saves);
+            String why = hit == null ? null : "A save folder is inside what would be deleted (" + hit.getPath() + "): nothing was deleted, so no save is lost.";
             long total = bytes;
             String stop = why;
             a.runOnUiThread(() -> {
@@ -43,6 +44,35 @@ final class GameDelete {
                         "Delete", () -> delete(a, g, dir, parts, after));
             });
         }, "ganupi-delete-size").start();
+    }
+
+    /**
+     * GANUPI (owner 2026-12-21: saves never go with a delete): every save folder the app knows, this game's and every listed game's (a save folder set by hand,
+     * the app's, the old one beside the game), with the folders that hold them. Read on the main thread, before the delete's own thread
+     */
+    static List<File> saves(MainActivity a, Game g) {
+        List<File> out = new ArrayList<>();
+        List<Game> all = Game.load(a);
+        all.add(g);
+        for (Game x : all) {
+            File s = Folders.save(a, x);
+            if (s != null) out.add(s);
+            out.add(AppStorage.appSave(a, x.titleId));
+            File old = Prefs.oldSaveDefault(new File(x.gameDir), x.titleId);
+            if (old != null) out.add(old);
+        }
+        return out;
+    }
+
+    /** The first save folder a part holds or lies in (a part is the save, inside it, or holds it); also a folder that holds saves (the saves root) inside a
+     *  part. Null when none: only then is anything deleted */
+    static File savesIn(List<File> parts, List<File> saves) {
+        for (File p : parts) for (File s : saves) {
+            if (SaveStore.inside(s, p) || SaveStore.inside(p, s)) return s;
+            File root = s.getParentFile();
+            if (root != null && SaveStore.inside(root, p)) return root;
+        }
+        return null;
     }
 
     private static boolean busy(MainActivity a, Game g) {
@@ -79,6 +109,8 @@ final class GameDelete {
 
     private static void delete(MainActivity a, Game g, File dir, List<File> parts, Runnable after) {
         if (busy(a, g)) return;   // started or queued while the question showed
+        File hit = savesIn(parts, saves(a, g));   // GANUPI: checked again just before, in case a save folder was set meanwhile
+        if (hit != null) { a.error("A save folder is inside what would be deleted (" + hit.getPath() + "): nothing was deleted, so no save is lost."); return; }
         List<Game> list = Game.load(a);
         list.removeIf(x -> x.gameDir.equals(g.gameDir) && !GameList.otherProgram(x.titleId, g.titleId, g.gameDir));
         Game.save(a, list);
@@ -97,6 +129,9 @@ final class GameDelete {
             a.runOnUiThread(() -> {
                 if (a.isFinishing() || a.isDestroyed()) return;
                 a.refresh();
+                // GANUPI: the scan read the folders before the delete and still called the game Ready (its pack then): read again, so Home drops it and
+                // Settings › Build offers Build native (the scan's end draws both again)
+                dev.peanuts.ui.Library.rescan(a);
                 if (after != null) after.run();
                 if (notAll) a.error("Not all of " + g.name + "'s build could be deleted (" + dir + ").");
                 else dev.peanuts.ui.Toasts.makeText(a, g.name + " deleted. Your game file and saves are kept.", Toast.LENGTH_LONG).show();

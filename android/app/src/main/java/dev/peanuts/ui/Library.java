@@ -734,7 +734,7 @@ public final class Library {
     }
 
     /** Settings › Library › Rescan, a folder change: the folders are read again */
-    static void rescan(Activity a) {
+    public static void rescan(Activity a) {   // GANUPI: public for GameDelete
         if (current == null || current.a != a) return;
         CompanionPort.resetNames(); catalogFetched = false;
         current.scan();
