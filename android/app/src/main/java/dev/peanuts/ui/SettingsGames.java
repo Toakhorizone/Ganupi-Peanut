@@ -34,6 +34,7 @@ final class SettingsGames {
     private static final int ALL = -1;
     private static LinearLayout list;
     private static PUi.Setting head;
+    private static Button rescan;   // GANUPI: Rescan beside "Your games" (Settings › Library's Rescan, without going there)
     private static Activity owner;
     private static int tab = ALL;
     private static boolean queue;   // GANUPI: the card shows the build queue (BuildsPage's Now and History) instead of the games
@@ -51,6 +52,14 @@ final class SettingsGames {
         owner = a;
         shown = null;
         head = new PUi.Setting(a, "🎮", "Your games", null).value(summary(Library.games(a)));
+        // GANUPI: Rescan here too (owner 2026-12-21: no trip to Settings › Library for it): the folders read again, the list follows when the scan ends
+        rescan = PUi.button(a, "Rescan", PUi.Kind.TONAL, Haptics.on(Haptics.Word.CLICK, v -> { Library.rescan(a); rescanShown(); }));
+        rescan.setContentDescription("Rescan the game folders");
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        rl.gravity = Gravity.CENTER_VERTICAL;
+        rl.leftMargin = PUi.dp(a, 12);
+        head.view.addView(rescan, rl);
+        rescanShown();
         card.addView(head.view);
         list = new LinearLayout(a);
         list.setOrientation(LinearLayout.VERTICAL);
@@ -61,7 +70,17 @@ final class SettingsGames {
     /** The games changed (a scan, a build): the list again, when it shows what changed */
     static void refresh() {
         if (list == null || owner == null || owner.isFinishing()) return;
+        rescanShown();
         fill();
+    }
+
+    /** GANUPI: Rescan says "Scanning…" and waits while the folders are read */
+    private static void rescanShown() {
+        if (rescan == null) return;
+        boolean busy = Library.scanning();
+        rescan.setEnabled(!busy);
+        rescan.setText(busy ? "Scanning…" : "Rescan");
+        rescan.setAlpha(busy ? 0.6f : 1f);
     }
 
     private static CharSequence summary(List<Library.GameItem> games) {

@@ -49,28 +49,36 @@ public final class SettingsSections {
     /** GANUPI: sections Settings does not show (their rows are still made, so their defaults hold): Developer, for testing and adb only */
     public static boolean hidden(Section s) { return s != null && "developer".equals(s.key); }
 
+    /**
+     * GANUPI: the section whose page this one's page goes under, with no entry of its own in the sections (owner 2026-12-21: Users with Console, Screens
+     * with Graphics); null for a section with its own entry. Its rows keep their places, so search and the control interface still find them
+     */
+    public static String foldedInto(Section s) {
+        if (s == null) return null;
+        if (s.key.equals("users")) return "console";
+        if (s.key.equals("screens")) return "graphics";
+        return null;
+    }
+
+    /** GANUPI: whether the section has an entry of its own in the sidebar, the hub and the sections list */
+    public static boolean listed(Section s) { return !hidden(s) && foldedInto(s) == null; }
+
     public static final String MORE = "More";
     private static final String DEFAULTS = "For every game. A game's own settings come first.";
 
     private static Row r(String title, String icon) { return new Row(title, icon); }
 
     public static final List<Section> ALL = Collections.unmodifiableList(java.util.Arrays.asList(
-            new Section("library", "Library", "library", "Where the app finds your games, the space they take and the time you played.",
-                    new Group("Games", r("Add game", "add"), r("Rescan", "search")),
-                    new Group("Folders", r("Game folder", "folder-games"), r("Update and DLC folder", "addons"), r("Saves folder", "folder-saves"), r("Frontend pictures", "picture"), r("Frontend folder", "external"), r("Add folder", "add"),
+            // GANUPI: Library and Build in one section (owner 2026-12-21: "library dijadikan satu dengan built"): the games and their builds, the folders,
+            // when builds run, the space and the play time. Frontend pictures, Frontend folder, Ignore PCs, Overnight and Build kits are gone ("fitur yang
+            // tidak terpakai dihapus saja")
+            new Section("library", "Library", "library", "Your games and their builds, where the app finds them, when builds run, the space they take and the time you played.",
+                    new Group("Games", r("Your games", "library"), r("Add game", "add"), r("Rescan", "search")),   // the game list (SettingsGames), GANUPI: or the build queue (its Queue)
+                    new Group("Folders", r("Game folder", "folder-games"), r("Update and DLC folder", "addons"), r("Saves folder", "folder-saves"), r("Build folder", "folder-build"), r("Add folder", "add"),
                             r("Folders", "folder")),
-                    new Group("PC", r("Ignore PCs", "link")),
-                    new Group("Space", r("Storage", "storage")),
+                    new Group("Builds", r("Load NSP / XCI directly", "storage"), r("Only while charging", "battery"), r("Keep the screen on while preparing", "awake")),
+                    new Group("Space", r("Storage", "storage"), r("Free up space", "trash")),
                     new Group("Play time", r("Played", "clock"))),
-            // GANUPI: Build, a section of its own: the games and their builds (SettingsGames, with each build's progress), where a build goes, when it runs, the
-            // space it frees and the build kits. Its rows were Library's (Your games, Build folder, Builds, Load NSP / XCI directly, Free up space), Screens'
-            // (Keep the screen on while preparing) and App's (Build kits)
-            new Section("build", "Build", "build", "The games to build and their progress, where a build goes, when it runs and the space it takes.",
-                    new Group("Games", r("Your games", "library")),   // the game list (SettingsGames), GANUPI: or the build queue (its Queue)
-                    new Group("Where", r("Build folder", "folder-build"), r("Load NSP / XCI directly", "storage")),
-                    new Group("When", r("Only while charging", "battery"), r("Overnight", "sleep"), r("Keep the screen on while preparing", "awake")),
-                    new Group("Space", r("Free up space", "trash")),
-                    new Group("Kits", r("Build kits", "kit"))),
             new Section("console", "Console", "console", "What games find on a console of their own: its keys, its firmware, its language and its clock.",
                     new Group("Keys and firmware", r("Keys", "key"), r("Firmware", "firmware")),
                     new Group("Language", r("Console language", "language")),
@@ -105,21 +113,21 @@ public final class SettingsSections {
                     new Group("Updates", r("App update", "download"), r("Check for updates", "update"), r("Changelog", "log"), r("Beta updates", "update"), r("Mod kits", "kit")),
                     new Group("Extras", r("Smooth Experience", "peanut"), r("Preparing graphics notice", "hourglass"),
                             r("Graphics driver notice", "driver"), r("Play with other apps' sound", "audio"))),
-            new Section("help", "Help", "info", "Checks for this device, the log, and answers to common questions.",
-                    new Group("Checks", r("Readiness check", "check"), r("Graphics self-test", "self-test")),
-                    new Group("Questions and logs", r("Questions and answers", "question"), r("Share log", "share"))),
             new Section("developer", "Developer", "developer", "For testing and for adb. Leave these as they are unless you were asked to change one.",
                     new Group("Testing", r("Advanced", "settings"), r("Tester settings", "flask"), r("ADB control (debug)", "usb"), r("Developer view", "terminal"))),
-            new Section("about", "About", "star", "The app, the games in it and the people who made it.")));
+            // GANUPI: Help is part of About (owner 2026-12-21): the app, then its checks, answers and log; the section is named About
+            new Section("about", "About", "star", "The app, the people who made it, checks for this device, the log and answers to common questions.",
+                    new Group("Checks", r("Readiness check", "check"), r("Graphics self-test", "self-test")),
+                    new Group("Questions and logs", r("Questions and answers", "question"), r("Share log", "share")))));
 
     /** What each section holds, in a few words: a tablet's tile of it (SettingsPage's hub) */
     private static final String[][] SUMMARY = {
-            {"library", "Game, update and DLC folders, saves, space and play time"}, {"build", "Your games and their builds, the build folder, when builds run and the space they take"}, {"console", "Keys, firmware, language and the clock"},
-            {"graphics", "GPU driver, picture and speed"}, {"controls", "Buttons, touch controls and the controller"},
+            {"library", "Your games and their builds, folders, saves, space and play time"}, {"console", "Keys, firmware, language, the clock, users, Miis and amiibo"},
+            {"graphics", "GPU driver, picture, speed, the companion, a TV and rotation"}, {"controls", "Buttons, touch controls and the controller"},
             {"screens", "Both screens, the companion, a TV and rotation"}, {"users", "Users, Miis and amiibo"},
             {"app", "Home view, theme, haptics, motion, sounds, pop-ups, the in-game panel, updates, Smooth Experience and other apps' sound"},
-            {"help", "Readiness check, self-test, log and answers"}, {"developer", "Advanced, tester settings, adb and Developer view"},
-            {"about", "The app, its version, its games, and the licenses and credits"}};
+            {"developer", "Advanced, tester settings, adb and Developer view"},
+            {"about", "The app, credits and licenses, checks for this device, the log and answers"}};
 
     /** A section's few words of what it holds; its line when there are none. Screens' on a device without a second screen speaks of one screen */
     public static String summary(Section s, DeviceScreens.Kind kind) {
@@ -178,10 +186,10 @@ public final class SettingsSections {
 
     /** What each section holds in the fewest words: a phone's card of it when it has no value to show */
     private static final String[][] BRIEF = {
-            {"library", "Folders, saves and space"}, {"build", "Games, folder and when"}, {"console", "Keys, firmware and the clock"}, {"graphics", "Driver, picture and speed"},
+            {"library", "Games, builds, folders and space"}, {"console", "Keys, firmware and the clock"}, {"graphics", "Driver, picture and speed"},
             {"controls", "Buttons, touch and controller"}, {"screens", "Companion, TV and rotation"}, {"users", "Users, Miis and amiibo"},
-            {"app", "Look, feel and updates"}, {"help", "Checks, log and answers"}, {"developer", "Advanced and testing"},
-            {"about", "The app, credits and licenses"}};
+            {"app", "Look, feel and updates"}, {"developer", "Advanced and testing"},
+            {"about", "The app, checks, log and answers"}};
 
     public static String brief(Section s) {
         for (String[] x : BRIEF) if (x[0].equals(s.key)) return x[1];
@@ -228,7 +236,7 @@ public final class SettingsSections {
     /** Upstream's headings of the one long page, and the section their rows belong to now (for a row the table does not know, and for Ctl's old names) */
     private static final String[][] HEADINGS = {
             {"Library", "library"}, {"Updates", "app"}, {"Display", "screens"}, {"Controls", "controls"}, {"Performance and picture", "graphics"},
-            {"Game defaults", "graphics"}, {"System", "console"}, {"Help", "help"}, {"About", "about"}};
+            {"Game defaults", "graphics"}, {"System", "console"}, {"Help", "about"}, {"About", "about"}};
 
     public static Section section(String key) {
         for (Section s : ALL) if (s.key.equals(key)) return s;

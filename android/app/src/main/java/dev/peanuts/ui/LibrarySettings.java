@@ -66,19 +66,12 @@ public final class LibrarySettings {
                 .toggle(a, PeanutsPrefs.buildOnlyCharging(a), (b, on) -> { Feel.toggled(b, on); PeanutsPrefs.buildOnlyCharging(a, on); dev.peanuts.build.BuildPipeline.lookAgain(a); });
         charge.view.setOnClickListener(v -> charge.toggle.toggle());
         card.addView(charge.view);
-        PUi.Setting night = new PUi.Setting(a, "🌙", "Overnight", null).value("Builds start from " + dev.peanuts.build.BuildQueue.nightHours())
-                .toggle(a, PeanutsPrefs.buildOvernight(a), (b, on) -> { Feel.toggled(b, on); PeanutsPrefs.buildOvernight(a, on); dev.peanuts.build.BuildPipeline.lookAgain(a); if (on) askAlarms(a); });
-        night.view.setOnClickListener(v -> night.toggle.toggle());
-        card.addView(night.view);
+        // GANUPI: no Overnight row (owner 2026-12-21: unused features go); PeanutsPrefs.buildOvernight is off for good
         directNspRow = new PUi.Setting(a, "", "Load NSP / XCI directly", null)
                 .toggle(a, PeanutsPrefs.directNsp(a), (b, on) -> { Feel.toggled(b, on); PeanutsPrefs.directNsp(a, on); refreshRows(); });
         directNspRow.view.setOnClickListener(v -> directNspRow.toggle.toggle());
         card.addView(directNspRow.view);
-        // PC: the builder on a computer may show what it does and what it can bring (PcBar); Ignore PCs leaves its file unread until it is off again
-        PUi.Setting pcRow = new PUi.Setting(a, "", "Ignore PCs", null).value(PcBar.lastLine(a))
-                .toggle(a, dev.peanuts.ctl.PcWatch.ignore(a), (b, on) -> { Feel.toggled(b, on); dev.peanuts.ctl.PcWatch.ignore(a, on); });
-        pcRow.view.setOnClickListener(v -> pcRow.toggle.toggle());
-        card.addView(pcRow.view);
+        // GANUPI: no Ignore PCs row (owner 2026-12-21: unused features go)
         card.addView(new PUi.Setting(a, "🧹", "Free up space", Haptics.on(Haptics.Word.TICK, v -> freeUpSpace(a)))
                 .value("Delete original dumps of games already built").chevron(a).view);
         String played = dev.peanuts.launch.PlayTime.totalLine(a);   // the total play time of every game (dev.peanuts.launch.PlayTime), once one was played
@@ -213,8 +206,8 @@ public final class LibrarySettings {
         card.addView(beta.view);
         // Build kits (dev.peanuts.build.Kits; SettingsSections puts the row under App › Updates): only an APK that downloads them has the row. An APK that brings
         // them and takes newer mod kits only has the row Mod kits in its place
-        if (dev.peanuts.build.Kits.remote()) card.addView(KitsUi.row(a));
-        else if (dev.peanuts.build.ModKits.fetches()) card.addView(KitsUi.modRow(a));
+        // GANUPI: no Build kits row (owner 2026-12-21: unused features go); a build that needs a kit still asks to download it (Library's kit prompt)
+        if (!dev.peanuts.build.Kits.remote() && dev.peanuts.build.ModKits.fetches()) card.addView(KitsUi.modRow(a));
         // Smooth Experience (dev.peanuts.smooth; SettingsSections puts the row under App › Extras): its switch (on by default), and right under it, while it is on, one switch
         // per thing it takes away (SmoothItems, all on by default), in a tinted block set in under the switch's title, so they read as its parts. The block
         // is not a row of its own: SettingsPage carries it with the row it follows

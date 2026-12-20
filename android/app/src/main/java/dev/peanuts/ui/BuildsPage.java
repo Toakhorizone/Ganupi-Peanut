@@ -51,7 +51,7 @@ public final class BuildsPage {
 
     static final String NOW = "now", HISTORY = "history";
     private static boolean open;
-    private static boolean embedded;   // GANUPI: Now and History inside Settings › Build (its Queue), not in Home's place
+    private static boolean embedded;   // GANUPI: Now and History inside Settings › Library (its Queue), not in Home's place
     private static String tab = NOW;
     private static String focusOn;   // the game the focus goes to when the page opens (a cover's tap), null: the first
     private static Activity owner;
@@ -111,7 +111,7 @@ public final class BuildsPage {
         dev.nxnative.android.GamePagePort.showHome(a);
     }
 
-    /** GANUPI: Now and History into Settings › Build's card (SettingsGames' Queue): no header, no cards of its own, the focus left where it is */
+    /** GANUPI: Now and History into Settings › Library's card (SettingsGames' Queue): no header, no cards of its own, the focus left where it is */
     static void embed(Activity a, LinearLayout content) {
         open = false;
         embedded = true;
@@ -122,7 +122,7 @@ public final class BuildsPage {
         watch();
     }
 
-    /** GANUPI: Settings › Build shows its games again: the queue no longer followed there */
+    /** GANUPI: Settings › Library shows its games again: the queue no longer followed there */
     static void unembed() {
         if (!embedded) return;
         embedded = false;
@@ -252,7 +252,7 @@ public final class BuildsPage {
             ol.setMarginEnd(PUi.dp(a, 12));
             h.addView(off, ol);
         }
-        View set = Library.headerAction(a, R.drawable.ic_settings, "Settings", "Settings: the build folder, Only while charging, Overnight", null,
+        View set = Library.headerAction(a, R.drawable.ic_settings, "Settings", "Settings: the build folder and Only while charging", null,
                 Haptics.on(Haptics.Word.CLICK, v -> dev.nxnative.android.GamePagePort.showSettings(a, "Folders")));
         h.addView(set, PUi.wrap());
         PUi.add(c, h, 0);

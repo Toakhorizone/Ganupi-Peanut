@@ -100,7 +100,7 @@ public final class GamePictures {
         look(banner.view, "screen_landscape");
         card.addView(banner.view);
         PUi.add(body, PUi.small(a, PeanutsPrefs.mediaDirs(a).isEmpty()
-                ? "Pictures from this device. They stay in the app and only change how the game is shown. Settings › Library › Add folder › Frontend pictures takes them from ES-DE or Cocoon."
+                ? "Pictures from this device. They stay in the app and only change how the game is shown."
                 : "Your frontend's pictures come first. A picture you choose here stays until you fetch from the frontend again."), 6);
     }
 

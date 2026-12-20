@@ -734,6 +734,9 @@ public final class Library {
     }
 
     /** Settings › Library › Rescan, a folder change: the folders are read again */
+    /** GANUPI: whether the folders are being read now (Settings › Library's Rescan waits for it) */
+    static boolean scanning() { return current != null && current.scanning; }
+
     public static void rescan(Activity a) {   // GANUPI: public for GameDelete
         if (current == null || current.a != a) return;
         CompanionPort.resetNames(); catalogFetched = false;
@@ -842,6 +845,7 @@ public final class Library {
                 if (heldForScan && box != null) box.postDelayed(this::showHeld, 120);   // GANUPI: once the new rows are laid out and the focus is back on its game
                 PackImportUi.scanned(a);   // a pack picked while Android made the process anew (GitHub issue #44) goes on now that the game is known
                 LibrarySettings.scanned();   // Settings › Library › Rescan says what it found
+                SettingsGames.refresh();   // GANUPI: Settings › Library's Rescan comes back
             });
             for (LibraryScanner.Title x : t) {   // the icons not kept yet (preloadIcons has the others), before anything slow: the catalog and the build ids below
                 if (icons.containsKey(x.titleId)) { LibraryScanner.keep(a, x); continue; }   // a .nup without an icon of its own gets this one beside it (issue #158)

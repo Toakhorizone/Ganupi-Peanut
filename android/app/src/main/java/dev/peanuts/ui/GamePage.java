@@ -841,7 +841,7 @@ public final class GamePage {
         return row;
     }
 
-    /** GANUPI: "BUILD 199 MB" (what Delete in Settings › Build frees) and "GAME 6.8 GB" (the game file) side by side; each shows once it is counted */
+    /** GANUPI: "BUILD 199 MB" (what Delete in Settings › Library frees) and "GAME 6.8 GB" (the game file) side by side; each shows once it is counted */
     private static View sizes(Activity a, Facts f) {
         LinearLayout row = PUi.row(a);
         row.setBaselineAligned(false);

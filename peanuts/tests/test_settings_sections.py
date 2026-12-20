@@ -32,10 +32,11 @@ def built_rows():
             rows += ROW.findall(between(src, 'static Ui.Setting defaultRow(', '\n    }\n'))
     lib = (UI / 'LibrarySettings.java').read_text(encoding='utf-8')
     rows += ROW.findall(between(lib, 'public static void add(Activity a, LinearLayout content)', 'private static CharSequence companionsValue'))
+    kits = (UI / 'KitsUi.java').read_text(encoding='utf-8')
     if 'card.addView(KitsUi.row(a))' in lib:   # Build kits: the row is built in its own file (an APK that downloads kits only)
-        kits = (UI / 'KitsUi.java').read_text(encoding='utf-8')
         rows += ROW.findall(between(kits, 'static View row(Activity a) {', '\n    }\n'))
-        rows += ROW.findall(between(kits, 'static View modRow(Activity a) {', '\n    }\n'))   # in its place in an APK that brings its build kits
+    if 'card.addView(KitsUi.modRow(a))' in lib:   # in its place in an APK that brings its build kits
+        rows += ROW.findall(between(kits, 'static View modRow(Activity a) {', '\n    }\n'))
     if 'SettingsGames.add(a, card);' in lib:   # GANUPI: the game list's row (Your games) is built in its own file
         games = (UI / 'SettingsGames.java').read_text(encoding='utf-8')
         rows += ROW.findall(between(games, 'static void add(Activity a, LinearLayout card) {', '\n    }\n'))
@@ -43,7 +44,8 @@ def built_rows():
     folders = (UI / 'LibraryFolders.java').read_text(encoding='utf-8')
     rows += ROW.findall(between(folders, 'static void rows(Activity a, LinearLayout card) {', '\n    }\n'))
     kinds = (APP / 'main/java/dev/peanuts/folders/FolderKinds.java').read_text(encoding='utf-8')
-    rows += re.findall(r'new FolderKind\("\w+", "([^"]+)"', kinds)
+    shown = re.search(r'ALL = Collections.unmodifiableList\(Arrays.asList\(([^)]*)\)', kinds).group(1).replace(' ', '').split(',')   # GANUPI: only the kinds in ALL have a row
+    rows += [t for k, t in re.findall(r'public static final FolderKind (\w+) = new FolderKind\("\w+", "([^"]+)"', kinds) if k in shown]
     # the pop-ups' rows (Popups.rows, called from add): each a switch or a choice
     if 'Popups.rows(a, card);' in lib:
         popups = (UI / 'Popups.java').read_text(encoding='utf-8')
@@ -88,7 +90,7 @@ class Mapping(unittest.TestCase):
 
     def test_icons_are_in_the_resources(self):
         sections, rows = table()
-        self.assertEqual([s[1] for s in sections], ['Library', 'Build', 'Console', 'Graphics', 'Controls', 'Screens', 'Users', 'App', 'Help', 'Developer', 'About'])
+        self.assertEqual([s[1] for s in sections], ['Library', 'Console', 'Graphics', 'Controls', 'Screens', 'Users', 'App', 'Developer', 'About'])
         icons = {s[2] for s in sections} | {i for _, i in rows} | {'menu', 'close'}
         icons |= set(re.findall(r'\("[^"]+", "([\w-]+)", "\w+"\)', (UI / 'DeviceScreens.java').read_text(encoding='utf-8')))   # Screens on each kind of device
         icons |= {i for r in by_value() for i in r[2::2]}
@@ -217,7 +219,7 @@ class Wiring(unittest.TestCase):
         hub = between(page, 'private static LinearLayout hub(Activity a) {', '\n    }\n')
         self.assertIn('if (!tablet) { overview(a, col); return col; }', hub)
         overview = between(page, 'private static void overview(Activity a, LinearLayout col) {', '\n    }\n')
-        self.assertIn('for (SettingsSections.Section s : SettingsSections.ALL) if (!s.key.equals("about") && !s.key.equals("developer")) grid.add(s);',
+        self.assertIn('for (SettingsSections.Section s : SettingsSections.ALL) if (!s.key.equals("about") && SettingsSections.listed(s)) grid.add(s);',
                       overview, 'every section, as the sidebar has them: the grid, About and Developer')
         self.assertIn('appCard(a)', overview)
         self.assertIn('// GANUPI: no Developer entry (SettingsSections.hidden)', overview)   # Ganupi Native hides Developer

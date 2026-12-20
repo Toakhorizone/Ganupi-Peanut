@@ -1,5 +1,5 @@
 package dev.nxnative.android;
-// GANUPI: new file. Settings › Build's Delete on a ready game: the game leaves Home with its build, its game file and its saves kept.
+// GANUPI: new file. Settings › Library's Delete on a ready game: the game leaves Home with its build, its game file and its saves kept.
 
 import android.widget.Toast;
 
@@ -11,10 +11,10 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Delete a game (Settings › Build's bin on a ready game, owner 2026-12-20): its list entry goes, so Home no longer shows it, and with it its build in the build folder
+ * Delete a game (Settings › Library's bin on a ready game, owner 2026-12-20): its list entry goes, so Home no longer shows it, and with it its build in the build folder
  * ({@code built/<game's name>/}): the pack with its shaders ({@code pack/}), its builds with mods ({@code mod-<hash>/}) and its graphics settings
  * ({@code graphics.ini}). Kept: the game file (.nup, .nsp, .xci… wherever it is, a .nup in the build folder too), the folder's {@code mods/} and every save
- * (no save folder of any game, nor the folder that holds them, is inside what goes: checked when asking and again just before, and nothing is deleted when one is). Settings › Build still lists the game, to build it again.
+ * (no save folder of any game, nor the folder that holds them, is inside what goes: checked when asking and again just before, and nothing is deleted when one is). Settings › Library still lists the game, to build it again.
  * Refused while the game runs or while a build of it runs or waits.
  */
 final class GameDelete {
@@ -40,7 +40,7 @@ final class GameDelete {
                 String what = parts.isEmpty() ? "Deleted: its place on Home. It has no build to delete."
                         : "Deleted: its place on Home and its build, " + SaveStore.size(total) + " in " + dir.getPath() + " (the pack, its shaders and its graphics settings).";
                 Ui.confirmDanger(a, "Delete " + g.name + "?", what + "\n\nKept: your game file and your saves"
-                                + (save != null ? " (" + save.getPath() + ")" : "") + ". Settings › Build still lists the game, so you can build it again.\n\nThis cannot be undone.",
+                                + (save != null ? " (" + save.getPath() + ")" : "") + ". Settings › Library still lists the game, so you can build it again.\n\nThis cannot be undone.",
                         "Delete", () -> delete(a, g, dir, parts, after));
             });
         }, "ganupi-delete-size").start();
@@ -130,7 +130,7 @@ final class GameDelete {
                 if (a.isFinishing() || a.isDestroyed()) return;
                 a.refresh();
                 // GANUPI: the scan read the folders before the delete and still called the game Ready (its pack then): read again, so Home drops it and
-                // Settings › Build offers Build native (the scan's end draws both again)
+                // Settings › Library offers Build native (the scan's end draws both again)
                 dev.peanuts.ui.Library.rescan(a);
                 if (after != null) after.run();
                 if (notAll) a.error("Not all of " + g.name + "'s build could be deleted (" + dir + ").");

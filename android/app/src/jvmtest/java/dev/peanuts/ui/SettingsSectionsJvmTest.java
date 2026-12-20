@@ -28,14 +28,14 @@ public final class SettingsSectionsJvmTest {
                 eq(s.key.equals("screens") ? k.icon : s.icon, SettingsSections.icon(s, k));
             eq(s.icon, SettingsSections.icon(s, DeviceScreens.Kind.TWO_SCREENS));
         }
-        eq("[Library, Build, Console, Graphics, Controls, Screens, Users, App, Help, Developer, About]", labels);
+        eq("[Library, Console, Graphics, Controls, Screens, Users, App, Developer, About]", labels);
         eq(labels, SettingsSections.names());
 
         // the rows of the long page, by the heading they were built under
         eq("library/Folders", SettingsSections.place("Game folder", "Library"));
         // PEANUTS: every folder a row of its kind, then Add folder, then the per-game Folders and Rescan (issue #546)
         eq("library/Folders", SettingsSections.place("Update and DLC folder", "Library"));
-        eq("build/Where", SettingsSections.place("Build folder", "Library"));   // GANUPI: Build, a section of its own
+        eq("library/Folders", SettingsSections.place("Build folder", "Library"));   // GANUPI: Build is part of Library again
         eq("library/Folders", SettingsSections.place("Add folder", "Library"));
         SettingsSections.Section lib = SettingsSections.section("library");
         String[] folderOrder = {"Game folder", "Update and DLC folder", "Add folder", "Folders"};
@@ -53,7 +53,7 @@ public final class SettingsSectionsJvmTest {
         eq("screens/Second screen", SettingsSections.place("Swap screens", "Library"));
         eq("screens/Second screen", SettingsSections.place("Match main screen brightness", "Library"));   // #1666
         eq("sun", SettingsSections.place("Match main screen brightness", "Library").icon);
-        eq("build/When", SettingsSections.place("Keep the screen on while preparing", "System"));
+        eq("library/Builds", SettingsSections.place("Keep the screen on while preparing", "System"));
         // PEANUTS: the Xbox button label swap row is removed (owner 2026-11-26)
         eq("users/Users", SettingsSections.place("Users", "System"));
         eq("users/Miis", SettingsSections.place("Miis", "Library"));
@@ -65,8 +65,8 @@ public final class SettingsSectionsJvmTest {
         eq("app/Extras", SettingsSections.place("Play with other apps' sound", "Library"));   // PEANUTS: #819, built with Library's rows
         eq("audio", SettingsSections.place("Play with other apps' sound", null).icon);
         eq("developer/Testing", SettingsSections.place("Developer view", "Library"));
-        eq("help/Questions and logs", SettingsSections.place("Questions and answers", "Updates"));
-        eq("help/Questions and logs", SettingsSections.place("Share log", "Help"));
+        eq("about/Questions and logs", SettingsSections.place("Questions and answers", "Updates"));
+        eq("about/Questions and logs", SettingsSections.place("Share log", "Help"));
         eq("developer/Testing", SettingsSections.place("Advanced", "System"));
         eq("developer/Testing", SettingsSections.place("ADB control (debug)", "Help"));
         eq("graphics", SettingsSections.place("Upscaler", null).section.key);   // the title decides, whatever the heading
