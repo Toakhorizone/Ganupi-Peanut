@@ -32,7 +32,7 @@ too.
 
 <!-- PEANUTS begin: the Supported games table, written by peanuts/scripts/games_catalog.py from peanuts/games.tsv, peanuts/release-titles.txt and the profiles. Edit peanuts/games.tsv, not this table -->
 
-Peanuts Native 0.2.2.1 includes 198 games. The Companion column shows whether a game appears in the Eden Duo Companions catalog, and Brought by the community members who brought a game to Peanuts Native. Updates are shown as version numbers or numeric update IDs.
+Peanuts Native 0.2.2.1 includes 204 games. The Companion column shows whether a game appears in the Eden Duo Companions catalog, and Brought by the community members who brought a game to Peanuts Native. Updates are shown as version numbers or numeric update IDs.
 
 | Game | Title ID | Game update | Companion | Brought by |
 |---|---|---|---|---|
@@ -75,6 +75,7 @@ Peanuts Native 0.2.2.1 includes 198 games. The Companion column shows whether a 
 | Dispatch | `01008BA02525A000` | 1.0.19657 | No | <a href="https://github.com/delusional-png"><img src="https://img.shields.io/badge/delusional--png-181717?style=flat-square&logo=github&logoColor=white" style="vertical-align: middle;" alt="delusional-png"></a> |
 | Donkey Kong Country Returns HD | `01009D901BC56000` | 1.1.0 | No | <a href="https://github.com/aaron4567891-prog"><img src="https://img.shields.io/badge/aaron4567891--prog-181717?style=flat-square&logo=github&logoColor=white" style="vertical-align: middle;" alt="aaron4567891-prog"></a> |
 | Donkey Kong Country: Tropical Freeze | `0100C1F0051B6000` | 1.0.2 | No | <a href="https://github.com/Filip722"><img src="https://img.shields.io/badge/Filip722-181717?style=flat-square&logo=github&logoColor=white" style="vertical-align: middle;" alt="Filip722"></a> |
+| DOOM Eternal | `0100B1A00D8CE000` | 1.15 | No |  |
 | Doraemon Story of Seasons | `010073700E412000` | 1.1.0 | No | <a href="https://github.com/Filip722"><img src="https://img.shields.io/badge/Filip722-181717?style=flat-square&logo=github&logoColor=white" style="vertical-align: middle;" alt="Filip722"></a> |
 | Doraemon Story of Seasons: Friends of the Great Kingdom | `01009B50139A8000` | 1.3.0 | No | <a href="https://github.com/Filip722"><img src="https://img.shields.io/badge/Filip722-181717?style=flat-square&logo=github&logoColor=white" style="vertical-align: middle;" alt="Filip722"></a> |
 | Double Dragon Revive | `01006AE02236C000` | 1.0.0, N1.10 | No | <a href="https://github.com/tapionallanaire"><img src="https://img.shields.io/badge/tapionallanaire-181717?style=flat-square&logo=github&logoColor=white" style="vertical-align: middle;" alt="tapionallanaire"></a> |
@@ -104,6 +105,7 @@ Peanuts Native 0.2.2.1 includes 198 games. The Companion column shows whether a 
 | Hollow Knight | `0100633007D48000` | 1.5.12620 | No | <a href="https://github.com/rossmessing"><img src="https://img.shields.io/badge/rossmessing-181717?style=flat-square&logo=github&logoColor=white" style="vertical-align: middle;" alt="rossmessing"></a> |
 | Hollow Knight: Silksong | `010013C00E930000` | 1.0.30000, 1.0.30000b, 1.1.33182 | No | <a href="https://github.com/rossmessing"><img src="https://img.shields.io/badge/rossmessing-181717?style=flat-square&logo=github&logoColor=white" style="vertical-align: middle;" alt="rossmessing"></a> |
 | Hyrule Warriors: Age of Calamity | `01002B00111A2000` | 1.3.0, 1.4.1 | No |  |
+| Hyrule Warriors: Definitive Edition | `0100AE00096EA000` | 1.0.1 | No |  |
 | Iconoclasts | `0100BC60099FE000` | 1.15p | No | <a href="https://github.com/rossmessing"><img src="https://img.shields.io/badge/rossmessing-181717?style=flat-square&logo=github&logoColor=white" style="vertical-align: middle;" alt="rossmessing"></a> |
 | INAZUMA ELEVEN: Victory Road | `0100B36008F90000` | 7.0.0 | No |  |
 | Inscryption | `010027F017B12000` | 1.41.2 | No | <a href="https://github.com/rossmessing"><img src="https://img.shields.io/badge/rossmessing-181717?style=flat-square&logo=github&logoColor=white" style="vertical-align: middle;" alt="rossmessing"></a> |
@@ -144,6 +146,7 @@ Peanuts Native 0.2.2.1 includes 198 games. The Companion column shows whether a 
 | NARUTO X BORUTO Ultimate Ninja STORM CONNECTIONS (US release) | `0100D2D0190A4000` | 1.70 | No | <a href="https://github.com/tapionallanaire"><img src="https://img.shields.io/badge/tapionallanaire-181717?style=flat-square&logo=github&logoColor=white" style="vertical-align: middle;" alt="tapionallanaire"></a> |
 | NBA 2K26 | `0100CBF022E18000` | 1.03, 1.10 | No |  |
 | New Pokémon Snap | `0100F4300BF2C000` | v0 | No | <a href="https://github.com/ssv0225"><img src="https://img.shields.io/badge/ssv0225-181717?style=flat-square&logo=github&logoColor=white" style="vertical-align: middle;" alt="ssv0225"></a> |
+| NieR:Automata The End of YoRHa Edition | `010056B015FE8000` | 1.0.2, 1.0.3 | No |  |
 | NieR:Automata The End of YoRHa Edition (Asian release) | `0100B8E016F76000` | 1.0.3 | No |  |
 | No More Heroes 3 | `01007C600EB42000` | 1.1.1 | No |  |
 | OCTOPATH TRAVELER | `010057D006492000` | 1.0.5 | No | <a href="https://github.com/Alliance-Sky"><img src="https://img.shields.io/badge/Alliance--Sky-181717?style=flat-square&logo=github&logoColor=white" style="vertical-align: middle;" alt="Alliance-Sky"></a> |
@@ -160,6 +163,7 @@ Peanuts Native 0.2.2.1 includes 198 games. The Companion column shows whether a 
 | Pepper Grinder | `0100B98019068000` | 1.0.4 | No | <a href="https://github.com/rossmessing"><img src="https://img.shields.io/badge/rossmessing-181717?style=flat-square&logo=github&logoColor=white" style="vertical-align: middle;" alt="rossmessing"></a> |
 | Persona 4 Golden | `010062B01525C000` | 1.0.2 | No | <a href="https://github.com/Alliance-Sky"><img src="https://img.shields.io/badge/Alliance--Sky-181717?style=flat-square&logo=github&logoColor=white" style="vertical-align: middle;" alt="Alliance-Sky"></a> |
 | Persona 5 Royal | `01005CA01580E000` | 1.0.2 | Yes |  |
+| Persona 5 Royal (Asia) | `01004B10157F2000` | 1.0.2 | No |  |
 | PICROSS S | `0100BA0003EEA000` | 1.6.2 | No | <a href="https://github.com/zeedif"><img src="https://img.shields.io/badge/zeedif-181717?style=flat-square&logo=github&logoColor=white" style="vertical-align: middle;" alt="zeedif"></a> |
 | PICROSS S GENESIS & Master System edition | `010089701567A000` | 1.1.0 | No | <a href="https://github.com/zeedif"><img src="https://img.shields.io/badge/zeedif-181717?style=flat-square&logo=github&logoColor=white" style="vertical-align: middle;" alt="zeedif"></a> |
 | PICROSS S2 | `0100C9600A88E000` | 1.5.3 | No | <a href="https://github.com/zeedif"><img src="https://img.shields.io/badge/zeedif-181717?style=flat-square&logo=github&logoColor=white" style="vertical-align: middle;" alt="zeedif"></a> |
@@ -191,6 +195,7 @@ Peanuts Native 0.2.2.1 includes 198 games. The Companion column shows whether a 
 | SONIC X SHADOW GENERATIONS | `01005EA01C0FC000` | 1.1.0 | No |  |
 | SPY×ANYA: Operation Memories | `010089B01AB44000` | 1.0.1 | No | <a href="https://github.com/nomnomab"><img src="https://img.shields.io/badge/nomnomab-181717?style=flat-square&logo=github&logoColor=white" style="vertical-align: middle;" alt="nomnomab"></a> |
 | Star Ocean The Second Story R | `010065301A2E0000` | 1.1.0 | Yes |  |
+| Stardew Valley | `0100E65002BB8000` | 1.6.15.13 | No |  |
 | STEINS;GATE RE:BOOT | `01008BC024FDE000` | 1.0.3, 1.0.4 | No | <a href="https://github.com/skyhong2002"><img src="https://img.shields.io/badge/skyhong2002-181717?style=flat-square&logo=github&logoColor=white" style="vertical-align: middle;" alt="skyhong2002"></a> |
 | Steven Universe: Save the Light | `010008C00B2F2000` | 1.0.2 | No | <a href="https://github.com/JosiahHumphrey"><img src="https://img.shields.io/badge/JosiahHumphrey-181717?style=flat-square&logo=github&logoColor=white" style="vertical-align: middle;" alt="JosiahHumphrey"></a> |
 | Steven Universe: Unleash the Light | `0100599012F08000` | 4.0.2 | No | <a href="https://github.com/JosiahHumphrey"><img src="https://img.shields.io/badge/JosiahHumphrey-181717?style=flat-square&logo=github&logoColor=white" style="vertical-align: middle;" alt="JosiahHumphrey"></a> |
@@ -201,6 +206,7 @@ Peanuts Native 0.2.2.1 includes 198 games. The Companion column shows whether a 
 | Super Mario 3D World + Bowser's Fury | `010028600EBDA000` | 1.2.2 | No | <a href="https://github.com/intermission88"><img src="https://img.shields.io/badge/intermission88-181717?style=flat-square&logo=github&logoColor=white" style="vertical-align: middle;" alt="intermission88"></a> |
 | Super Mario Bros. Wonder | `010015100B514000` | 1.2.0, 1.2.1 | Yes |  |
 | Super Mario Odyssey | `0100000000010000` | 1.3.0, 1.4.1 | Yes |  |
+| Super Mario Party Jamboree | `0100965017338000` | 2.3.0 | No |  |
 | Super Mario RPG | `0100BC0018138000` | 1.0.1 | No | <a href="https://github.com/intermission88"><img src="https://img.shields.io/badge/intermission88-181717?style=flat-square&logo=github&logoColor=white" style="vertical-align: middle;" alt="intermission88"></a> |
 | Super Smash Bros. Ultimate | `01006A800016E000` | 13.0.5 | No | <a href="https://github.com/bryan-era24"><img src="https://img.shields.io/badge/bryan--era24-181717?style=flat-square&logo=github&logoColor=white" style="vertical-align: middle;" alt="bryan-era24"></a> |
 | Tales of Eternia Remastered | `010006E0230AC000` | 2.1.0 | No |  |
