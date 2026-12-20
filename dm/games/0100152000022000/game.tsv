@@ -111,6 +111,9 @@ aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_2e194bbd	m0x3cb8f4	0e082b1e
 # 4) For the race start's page (mn_RaceStart_00, vtable main+0x1271ae0) the same cave sets its layout's height (layout+0x2c) to the
 #    view's: the "Start Grand Prix?" blur maps the screen's blurred picture by the layout's size, not the pane's, so at 720 it was
 #    shrunk into the 16:9 band with a dark strip below it.
+# 5) The dialog page (cm_Page_Dialog, cm_Window_00: "Are you sure you want to quit?" in the race pause and after a race) has its own
+#    update (main+0x49df08) whose tail `b main+0x8bb6d8` at main+0x49df3c now goes to main+0xb55c00 too: its dark veil (P_BG_00, 1280x720,
+#    3 below the root) is scaled to the view's height like the others.
 aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_b1d51a14	m0x4a043c	a26e1014
 aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_4a3f00b0	m0xb55b00	00000000
 aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_40154bbd	m0xb55b04	00000000
@@ -135,6 +138,7 @@ aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_2b614139	m0xb55b4c	00000000
 aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_6b011c32	m0xb55b50	00000000
 aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_2b610139	m0xb55b54	00000000
 aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_2c000014	m0xb55b58	00000000
+aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_31df1a14	m0x49df3c	e7751014
 aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_c4d01b14	m0x4618f0	7a671114
 aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_110080d2	m0xb55c00	00000000
 aspect_plan	158c0c7399aabd7bf83795c2ef3484c7	code_02000014	m0xb55c04	00000000
