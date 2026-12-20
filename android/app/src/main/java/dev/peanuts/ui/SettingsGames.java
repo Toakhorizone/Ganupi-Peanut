@@ -234,6 +234,17 @@ final class SettingsGames {
         stateWords.setSingleLine(true);
         stateWords.setEllipsize(TextUtils.TruncateAt.END);
         state.addView(stateWords, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        if (g.kind != Library.GameItem.BUILDING) {   // GANUPI: the sizes after its state ("Ready · Build 199 MB · Game 6.8 GB"): Build is what Delete frees
+            String[] sizes = new String[2];
+            Runnable show = () -> {
+                StringBuilder t = new StringBuilder(g.state);
+                if (sizes[0] != null) t.append("  ·  Build ").append(sizes[0]);
+                if (sizes[1] != null) t.append("  ·  Game ").append(sizes[1]);
+                stateWords.setText(t);
+            };
+            if (g.kind == Library.GameItem.READY) dev.nxnative.android.BuildSize.of(a, g.id, b -> { sizes[0] = dev.nxnative.android.BuildSize.words(b); show.run(); });
+            dev.nxnative.android.BuildSize.game(a, g.id, b -> { sizes[1] = dev.nxnative.android.BuildSize.words(b); show.run(); });
+        }
         TextView pct = null;
         if (now) {
             pct = PUi.text(a, g.failed ? "" : g.percent + " %", 12, R.color.bn_text_2, 700);
@@ -270,10 +281,15 @@ final class SettingsGames {
             main.setContentDescription(w + ", " + g.name);
             r.addView(main, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, PUi.dp(a, 36)));
         }
-        ImageView more = PUi.more(a, "More for " + g.name + ": manage or remove", v -> { Haptics.play(v, Haptics.Word.TICK); Library.more(a, g.id); });
-        LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(PUi.dp(a, 40), PUi.dp(a, 40));
-        ml.leftMargin = PUi.dp(a, 4);
-        r.addView(more, ml);
+        if (g.kind == Library.GameItem.READY) {   // GANUPI: Delete: the game off Home with its build, its game file and saves kept (asks first)
+            ImageView bin = PUi.iconButton(a, R.drawable.pi_trash, "Delete " + g.name, PUi.Kind.QUIET, v -> { Haptics.play(v, Haptics.Word.TICK); dev.nxnative.android.GamePagePort.delete(a, g.id); });
+            LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(PUi.dp(a, 40), PUi.dp(a, 40));
+            bl.leftMargin = PUi.dp(a, 4);
+            android.graphics.drawable.Drawable trash = Icons.get(a, "trash", Icons.Ink.QUIET);   // the Peanuts bin in its theme's colours (the drawable's ink is a theme attribute)
+            if (trash != null) bin.setImageDrawable(trash);
+            r.addView(bin, bl);
+        }
+        // GANUPI: no ⋯: a game's page opens from Home (owner 2026-12-21)
 
         LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);

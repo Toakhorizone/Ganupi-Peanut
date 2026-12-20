@@ -65,6 +65,13 @@ public final class GamePagePort {
         return true;
     }
 
+    /** GANUPI: Settings › Build's bin on a ready game: the game off Home with its build, its game file and saves kept (GameDelete asks first) */
+    public static void delete(android.app.Activity act, String titleId) {
+        if (!(act instanceof MainActivity) || titleId == null) return;
+        Game g = byTitle(act, titleId);
+        if (g != null) GameDelete.ask((MainActivity) act, g, null);
+    }
+
     // PEANUTS begin: a game without a build, the Builds page
     /** The page of a game the library found but that has no build yet: Build, Files and Help, none of upstream's rows (they need a game in its list) */
     private static void scanned(MainActivity a, LinearLayout content, Game g, Runnable again, Runnable close) {

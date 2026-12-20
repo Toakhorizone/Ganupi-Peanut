@@ -385,6 +385,7 @@ public final class GamePage {
         facts.addView(publisher, pl);
         PUi.add(side, facts, 6);
         facts.setVisibility(View.GONE);
+
         if (f.edition) {
             TextView ed = PUi.chip(a, "Switch 2 Edition");
             ed.setSingleLine(true);
@@ -394,6 +395,7 @@ public final class GamePage {
         if (unsigned != null) PUi.add(side, unsigned, 6, PUi.wrap());
         View stats = stats(a, f.titleId);   // GANUPI: play time and last played as a console's two figures
         if (stats != null) PUi.add(side, stats, 14, PUi.fill());
+        PUi.add(side, sizes(a, f), 12, PUi.fill());   // GANUPI: BUILD and GAME sizes, as the two figures above
         View whatsNew = newsLine(a, f);
         if (whatsNew != null) PUi.add(side, whatsNew, 10);
         if (got != null && got.shader != null) PUi.add(side, shaderLine(a, got.shader), 12);   // the optional shader update: one line, not a card over the tiles
@@ -832,6 +834,27 @@ public final class GamePage {
             lp.setMarginStart(PUi.dp(a, 12));
             row.addView(stat(a, "LAST PLAYED", java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(new java.util.Date(e.last))), lp);
         }
+        return row;
+    }
+
+    /** GANUPI: "BUILD 199 MB" (what Delete in Settings › Build frees) and "GAME 6.8 GB" (the game file) side by side; each shows once it is counted */
+    private static View sizes(Activity a, Facts f) {
+        LinearLayout row = PUi.row(a);
+        row.setBaselineAligned(false);
+        row.setVisibility(View.GONE);
+        View[] cells = new View[2];
+        Runnable lay = () -> {
+            row.removeAllViews();
+            for (int i = 0; i < 2; i++) {
+                if (cells[i] == null) continue;
+                LinearLayout.LayoutParams lp = PUi.weight();
+                if (row.getChildCount() > 0) lp.setMarginStart(PUi.dp(a, 12));
+                row.addView(cells[i], lp);
+            }
+            row.setVisibility(row.getChildCount() > 0 ? View.VISIBLE : View.GONE);
+        };
+        if (f.built && f.packDir != null) dev.nxnative.android.BuildSize.of(f.titleId, f.packDir, b -> { cells[0] = stat(a, "BUILD", dev.nxnative.android.BuildSize.words(b)); lay.run(); });
+        dev.nxnative.android.BuildSize.game(f.gameDir, b -> { cells[1] = stat(a, "GAME", dev.nxnative.android.BuildSize.words(b)); lay.run(); });
         return row;
     }
 
