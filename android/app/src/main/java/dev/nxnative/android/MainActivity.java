@@ -79,6 +79,7 @@ public final class MainActivity extends Activity {
         });
         dev.peanuts.ui.BottomScreen.onPop(this, () -> { long n = Prefs.addBananaPopped(this); if (poppedText != null) poppedText.setText(poppedLine(n)); });   // PEANUTS: a peanut popped on the bottom screen counts as these do (dev.peanuts.ui.BottomPanel; its own tick)
         setContentView(frame);
+        dev.peanuts.ui.LoadingCover.show(this, frame, saved == null, -1);   // GANUPI: the loading screen at the app's first start
         // GANUPI: after a page or a tab changes its layout, every frame redraws the whole window for 1.2 s. On this tablet (Android 16,
         // Vulkan renderer, Adreno 840) a frame that redraws only part of the window (a row fading in) can land in an older buffer of the
         // window's chain, so the rest of the screen showed what that buffer held: the last tab's rows, or the last page's header. Once
@@ -242,7 +243,7 @@ public final class MainActivity extends Activity {
     /** (Re)builds the current page above the bananas (Ui.page: the same gutter, width and header spacing as every screen; a game's settings page wider on a wide window, for its rail) */
     private void build() {
         FrameLayout frame = (FrameLayout) bananas.getParent();
-        for (int i = frame.getChildCount() - 1; i >= 1; i--) if (!dev.peanuts.ui.CoverBackdrop.TAG.equals(frame.getChildAt(i).getTag())) frame.removeViewAt(i);   // GANUPI: the cover backdrop stays, the same game's under every page
+        for (int i = frame.getChildCount() - 1; i >= 1; i--) if (!dev.peanuts.ui.CoverBackdrop.TAG.equals(frame.getChildAt(i).getTag()) && !dev.peanuts.ui.LoadingCover.TAG.equals(frame.getChildAt(i).getTag())) frame.removeViewAt(i);   // GANUPI: the cover backdrop stays, the same game's under every page
         boolean wide = getResources().getConfiguration().screenWidthDp >= 600;
         LinearLayout content = Ui.page(this, frame, settingsGame != null && !advancedOpen && wide ? 1040 : 900);   // PEANUTS: four covers per row on a handheld (upstream: 640)
         poppedText = null;
@@ -1827,7 +1828,7 @@ public final class MainActivity extends Activity {
     /** By Prefs.ROTATION_NAMES' order */
     private static String rotationLabel(int r) {
         return new String[] {"Landscape: the game window stays horizontal on a phone", "Landscape (fixed): the game window keeps one landscape side and never flips",
-                "Reverse landscape (fixed): the game window keeps the other landscape side and never flips", "Automatic: the game follows the phone's rotation, portrait too"}[r];
+                "Reverse landscape (fixed): the game window keeps the other landscape side and never flips"}[r];
     }
     /** A default's choice in Settings (no "Default" entry: this is the default) */
     private void pick(String title, String[] items, int cur, java.util.function.IntConsumer set) {
