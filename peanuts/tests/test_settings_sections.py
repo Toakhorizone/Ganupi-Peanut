@@ -130,7 +130,7 @@ class Wiring(unittest.TestCase):
         """One at the end of buildSettings (the rows into the sections), one in onBackPressed (a tablet or an upright phone: Back from a section to the
         sections), one in onResumeViews (a phone's cards count again: a controller paired in Android's settings meanwhile)"""
         main = MAIN.read_text(encoding='utf-8')
-        hooks = [l for l in main.splitlines() if 'dev.peanuts.ui.SettingsPage' in l]
+        hooks = [l for l in main.splitlines() if re.search(r'dev\.peanuts\.ui\.SettingsPage\.(lay|onBack|glancesNow)\(', l)]   # GANUPI: current() is read too, for the game page's Back
         self.assertEqual(len(hooks), 3)
         for h in hooks:
             self.assertIn('PEANUTS', h)

@@ -186,10 +186,10 @@ public final class SettingsSections {
 
     /** What each section holds in the fewest words: a phone's card of it when it has no value to show */
     private static final String[][] BRIEF = {
-            {"library", "Games, builds, folders and space"}, {"console", "Keys, firmware and the clock"}, {"graphics", "Driver, picture and speed"},
+            {"library", "Games, builds and space"}, {"console", "Keys, firmware and the clock"}, {"graphics", "Driver, picture and speed"},
             {"controls", "Buttons, touch and controller"}, {"screens", "Companion, TV and rotation"}, {"users", "Users, Miis and amiibo"},
             {"app", "Look, feel and updates"}, {"developer", "Advanced and testing"},
-            {"about", "The app, checks, log and answers"}};
+            {"about", "Version, checks and help"}};
 
     public static String brief(Section s) {
         for (String[] x : BRIEF) if (x[0].equals(s.key)) return x[1];
@@ -206,7 +206,7 @@ public final class SettingsSections {
             {"Swap screens", "On", "swap-on", "Off", "swap-off"},
             {"Companion beside the game", "on", "beside", "off", "screen-landscape"},
             {"Companion on a TV", "on", "tv-companion", "off", "tv"},
-            {"Screen rotation", "Automatic", "screen-rotate", "Landscape", "screen-landscape", "Reverse", "screen-landscape-reverse"},
+            {"Screen rotation", "Landscape", "screen-landscape", "Reverse", "screen-landscape-reverse"},   // GANUPI: always landscape, no Automatic
             {"Keep the screen on while preparing", "on", "awake", "off", "sleep"},
             {"Console mode", "Docked", "docked", "Handheld", "console"}};
 
