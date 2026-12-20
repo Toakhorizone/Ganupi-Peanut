@@ -71,6 +71,15 @@ per-frame speeds halved and its frame counts doubled, so it plays at normal spee
 
 - From a fresh save, `DM_KEYS="40:A*51/2,145:B*12/0.4,151:Down,152:Right*4/0.4,154.5:A,155.5:Right*4/0.4,158:A,159:Down*2/0.4,160.5:Left*2/0.4,162:A,163.5:Plus,167:A*4/2,175:Plus,178:A*146/2,179:Plus*30/4"` names the player "tom" on the keyboard, takes the defaults, watches the movie and reaches the dock at about frame 14,100 (470 s).
 
+## Fill <!-- GANUPI -->
+
+Game settings > Display > Fill: 3.0.3's main picks its render size from a table of float widths beside a fixed height (main+0x4076728: 960, 1280, 1600, 1920, 2560,
+3840), and the profile's `width_f32` rows ([dm/host/aspect_plan.h](../../host/aspect_plan.h)) make each width follow the screen's shape, so the game draws the
+screen's shape instead of a stretched 16:9 (1724x1080 docked on a 16:10 tablet). Moving the window's width alone (the MOVZ pair at main+0x5c9b7c / 0x5c9b84) is not
+enough: the window covered the screen but the game still drew 1920x1080, stretched. Seen on a Lenovo TB323FU (3040x1904, 2026-12-20,
+[peanuts/aspect-tested.tsv](../../../peanuts/aspect-tested.tsv)): the airport scene and its dialog full screen, round shapes right, 60 fps with Picture preset
+Power saver (0.75x: about 1293x810, output 1200p).
+
 ## Found on this game
 
 General host changes first needed here; each applies to every game:

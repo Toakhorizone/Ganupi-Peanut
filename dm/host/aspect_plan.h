@@ -3,7 +3,8 @@
 // code of its own: the loader checks the word the row expects and writes the value for the chosen shape, before code is sealed.
 // Spec (DM_ASPECT_PLAN): "<main build, 32 hex>,<kind>,m0x<offset in main>,<expected word, 8 hex as in the file>" rows, ';' between.
 // Kinds: ratio_f32 (a float 16/9 becomes the shape), width_movz (a MOVZ's imm16 width for 16:9 becomes the width for the shape),
-// width_u32 (the same for a 32-bit width in data), area_width_u32 and area_height_u32 (a 16:9 width and height that change together,
+// width_u32 (the same for a 32-bit width in data), width_f32 (GANUPI: the same for a float width in data, as Animal Crossing's table of
+// render widths 960 ... 3840), area_width_u32 and area_height_u32 (a 16:9 width and height that change together,
 // the pixel count about kept), nop (a BL the shape makes needless), ratio_fmov (an FDIV or LDR that leaves the ratio in a float
 // register becomes FMOV #imm8: the nearest value that instruction holds, within 3.2 % of the shape), ratio_movz and ratio_movk (the two
 // halves of the float 16/9 built in a register become the shape's), width_orr (GANUPI: a width made by ORR Wd,WZR,#imm, a logical immediate as
@@ -24,7 +25,7 @@
 #define ASP_TEXT 32768
 #define ASP_K169 (16.0 / 9.0)
 struct asp_row {
-  char kind;   // 'z' drawzoom_<key> (GANUPI), 'H' hscale_<f32>, 'W' wscale_<f32> (GANUPI), 'c' code_<word> (GANUPI), 'o' width_orr (GANUPI), 'r' ratio_f32, 'w' width_movz, 'u' width_u32, 'a' area_width_u32, 'h' area_height_u32, 'n' nop, 'f' ratio_fmov, 'l' ratio_movz, 'k' ratio_movk
+  char kind;   // 'F' width_f32 (GANUPI), 'z' drawzoom_<key> (GANUPI), 'H' hscale_<f32>, 'W' wscale_<f32> (GANUPI), 'c' code_<word> (GANUPI), 'o' width_orr (GANUPI), 'r' ratio_f32, 'w' width_movz, 'u' width_u32, 'a' area_width_u32, 'h' area_height_u32, 'n' nop, 'f' ratio_fmov, 'l' ratio_movz, 'k' ratio_movk
   uint64_t off;
   uint32_t expected;
   uint32_t lit;   // GANUPI: code_<word>'s word, or hscale_ / wscale_'s float bits
@@ -135,6 +136,18 @@ static inline int asp_word(const struct asp_row *r, double shape, uint32_t *out)
     *out = (r->expected & 0x8000001fu) | 0x52800000u | (w << 5);
     return 1;
   }
+  if (r->kind == 'F') {   // GANUPI: a float holding a whole 16:9 width becomes the float of the shape's width
+    float f;
+    memcpy(&f, &r->expected, 4);
+    if (!isfinite(f) || f < 64.0f || f > 16384.0f || f != floorf(f))
+      return 0;
+    uint32_t w = asp_width((uint32_t)f, shape);
+    if (w < 64 || w > 65535)
+      return 0;
+    f = (float)w;
+    memcpy(out, &f, 4);
+    return 1;
+  }
   if (r->kind == 'u') {
     uint32_t w = asp_width(r->expected, shape);
     if (r->expected < 64 || r->expected > 16384 || w < 64 || w > 65535)
@@ -204,7 +217,7 @@ static inline int asp_plan_parse(const char *spec, const char *build, struct asp
       if (!strchr("0123456789abcdef", f[0][i]))
         return -1;
     struct asp_row r = {0};
-    r.kind = !strcmp(f[1], "ratio_f32") ? 'r' : !strcmp(f[1], "width_movz") ? 'w' : !strcmp(f[1], "width_u32") ? 'u'
+    r.kind = !strcmp(f[1], "ratio_f32") ? 'r' : !strcmp(f[1], "width_movz") ? 'w' : !strcmp(f[1], "width_u32") ? 'u' : !strcmp(f[1], "width_f32") ? 'F'
              : !strcmp(f[1], "area_width_u32") ? 'a' : !strcmp(f[1], "area_height_u32") ? 'h' : !strcmp(f[1], "nop") ? 'n' : !strcmp(f[1], "ratio_fmov") ? 'f'
              : !strcmp(f[1], "ratio_movz") ? 'l' : !strcmp(f[1], "ratio_movk") ? 'k' : !strcmp(f[1], "width_orr") ? 'o' : 0;
     if (!r.kind && !strncmp(f[1], "code_", 5) && fpw_plan_word(f[1] + 5, &r.lit))   // GANUPI: code_<word>

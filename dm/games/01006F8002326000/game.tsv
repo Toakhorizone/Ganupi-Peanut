@@ -58,3 +58,13 @@ shader_groups	/Shader/=shader /System/=system /Effect/=effect /Model/=model /Lay
 shader_note	Animal Crossing: New Horizons shaders
 
 # ---- Graphics ----
+# GANUPI: picture shapes (aspect_plan, dm/host/aspect_plan.h): Game settings > Display > Fill. 3.0.3's main picks its render size from a table of float widths
+# beside a fixed height (main+0x4076728, every 8 bytes: 960, 1280, 1600, 1920, 2560, 3840 for 540 ... 2160 lines); each width follows the shape (1920 -> 1724 on 16:10).
+# A width_movz pair alone (main+0x5c9b7c / 0x5c9b84) only moved the window and the game still drew 1920x1080, stretched. Seen on a TB323FU, 16:10
+# (peanuts/aspect-tested.tsv): WindowCrop 1724x1080, the airport, its dialog and the Nook Inc. sign cover the screen with round shapes right, 60 fps
+aspect_plan	ff1d1c05670db6021c85b624a710b963	width_f32	m0x4076728	00007044
+aspect_plan	ff1d1c05670db6021c85b624a710b963	width_f32	m0x4076730	0000a044
+aspect_plan	ff1d1c05670db6021c85b624a710b963	width_f32	m0x4076738	0000c844
+aspect_plan	ff1d1c05670db6021c85b624a710b963	width_f32	m0x4076740	0000f044
+aspect_plan	ff1d1c05670db6021c85b624a710b963	width_f32	m0x4076748	00002045
+aspect_plan	ff1d1c05670db6021c85b624a710b963	width_f32	m0x4076750	00007045
