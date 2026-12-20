@@ -63,7 +63,7 @@ final class GfxProfile {
             Object v = p.getAll().get(own);
             if (k[0].equals("aspect")) {   // Display: Fill, or the game as shipped, is every game's; a game's own Aspect ratio stays its own
                 if (ScreenShape.CHOICE.equals(v)) e.putString(Prefs.ASPECT_ALL, ScreenShape.CHOICE);
-                else if (Prefs.SHIPPED.equals(v)) e.remove(Prefs.ASPECT_ALL);
+                else if (Prefs.SHIPPED.equals(v)) e.putString(Prefs.ASPECT_ALL, Prefs.SHIPPED);   // GANUPI: as shipped kept (absent is Fill: Prefs.fillAll)
                 else continue;
                 e.remove(own);
                 any = true;

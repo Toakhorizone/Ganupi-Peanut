@@ -110,13 +110,16 @@ final class Prefs {
     static boolean stretch(Context c, String titleId) { return of(c).getBoolean(gameKey("stretch", titleId), stretch(c)); }   // GANUPI: Settings' Display when the game has none
     // GANUPI: Settings › Graphics › Display, every game's: Fit, Stretch ("stretch") or Fill (ASPECT_ALL = ScreenShape.CHOICE: a game whose Fill rows were run on a device)
     static final String ASPECT_ALL = "aspect_all", SHIPPED = "shipped";
+    /** GANUPI: Settings' Display is Fill until Fit or Stretch is picked there (owner 2026-12-21: the Fill rows apply once a game is built). Fit or Stretch is
+     *  kept as SHIPPED in ASPECT_ALL, so an absent key is a phone that never chose */
+    static boolean fillAll(Context c) { return ScreenShape.CHOICE.equals(of(c).getString(ASPECT_ALL, ScreenShape.CHOICE)); }
     /** GANUPI: the game drawn as shipped (no Fill): its own choice says so only where Settings' Display would fill it */
-    static void noFill(Context c, String titleId) { put(c, gameKey("aspect", titleId), of(c).contains(ASPECT_ALL) ? SHIPPED : null); }
+    static void noFill(Context c, String titleId) { put(c, gameKey("aspect", titleId), fillAll(c) ? SHIPPED : null); }
     static boolean stretch(Context c) { return of(c).getBoolean("stretch", false); }
-    static int displayDefault(Context c) { return ScreenShape.CHOICE.equals(of(c).getString(ASPECT_ALL, null)) ? 2 : stretch(c) ? 1 : 0; }
+    static int displayDefault(Context c) { return fillAll(c) ? 2 : stretch(c) ? 1 : 0; }
     static void displayDefault(Context c, int w) {
         SharedPreferences.Editor e = of(c).edit().putBoolean("stretch", w == 1);
-        if (w == 2) e.putString(ASPECT_ALL, ScreenShape.CHOICE); else e.remove(ASPECT_ALL);
+        e.putString(ASPECT_ALL, w == 2 ? ScreenShape.CHOICE : SHIPPED);   // GANUPI: Fit or Stretch kept as chosen (absent is Fill: fillAll)
         e.commit();
     }
     static void stretch(Context c, String titleId, boolean on) { of(c).edit().putBoolean(gameKey("stretch", titleId), on).commit(); }
@@ -748,7 +751,7 @@ final class Prefs {
         if (SHIPPED.equals(own)) return null;   // GANUPI: Fit or Stretch picked for this game while Settings' Display is Fill
         if (own != null) return own;
         Profile p = Profile.of(titleId);   // GANUPI: Settings' Fill, for a game whose Fill rows were run on a device (peanuts/aspect-tested.tsv)
-        return p != null && !p.aspectUntested && ScreenShape.CHOICE.equals(of(c).getString(ASPECT_ALL, null)) ? ScreenShape.CHOICE : null;
+        return p != null && !p.aspectUntested && fillAll(c) ? ScreenShape.CHOICE : null;
     }
     static void aspect(Context c, String titleId, String label) { put(c, gameKey("aspect", titleId), label); }
 }

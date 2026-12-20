@@ -29,6 +29,25 @@ final class Profile {
     String window = "";   // game.tsv android_window (build.gradle windowOf): the default Game resolution when the player chose none (Prefs.gameWindow), "" for the main screen's
     boolean vegetationDetail;
     List<Option> options = Collections.emptyList();
+    /** GANUPI: the profile's options this app always turns on (ALWAYS_ON): out of options, so no switch, no recommendation; on at every start */
+    List<Option> always = Collections.emptyList();
+
+    /** GANUPI: the fixes made for this app's games, on in every start once the game is built, with no switch to turn them off (owner 2026-12-21):
+     *  Mario Tennis Aces' crowd fixes (the crowd whole in every frame at 60 fps on the Lenovo TB323FU: dm/games/0100BDE00862A000/README.md), Breath of the
+     *  Wild's Smooth frame pacing (TU_DEBUG=sysmem: Turnip only, the system driver does not read it: dm/games/01007EF00011E000/README.md) */
+    static final java.util.Map<String, java.util.Set<String>> ALWAYS_ON = java.util.Map.of(
+            "0100BDE00862A000", java.util.Set.of("DM_VK_NO_OCCLUSION", "DM_VK_DEPTH_FAR"),
+            "01007EF00011E000", java.util.Set.of("DM_VK_TU_SYSMEM"));
+
+    /** GANUPI: the profile's own options split: ALWAYS_ON's of this game go into always */
+    private static void splitAlways(Profile p) {
+        java.util.Set<String> on = ALWAYS_ON.get(p.titleId.toUpperCase(java.util.Locale.ROOT));
+        if (on == null || p.options.isEmpty()) return;
+        List<Option> keep = new ArrayList<>(), fixed = new ArrayList<>();
+        for (Option o : p.options) (on.contains(o.env) ? fixed : keep).add(o);
+        p.options = keep;
+        p.always = fixed;
+    }
     List<OptionGroup> optionGroups = Collections.emptyList();   // PEANUTS: game.tsv option_group rows (build.gradle optionGroupsOf): options shown as one radio choice
     String scenes = "";   // game.tsv scene_scale rows with a scene_scale_palette, then scene_arg rows (build.gradle sceneOf): "name|label|scale|mode" or "name|label|scale|arg|arguments", ';' between them; Game settings › Resolution › Advanced › 3D scene (SceneRes.presets)
     String presets = "";   // game.tsv res_preset rows with their windows' scene_output rows (build.gradle presetsOf): "id|label|window|mode|height|outW|outH|measured", ';' between them; Game settings › Resolution (ResPresets)
@@ -351,7 +370,12 @@ final class Profile {
 
     /** Environment lines ("<ENV>=1") for options enabled for this profile */
     List<String> optionsEnv(java.util.function.Predicate<String> isOptionOn) {
-        return buildOptionsEnv(options, isOptionOn);
+        if (always.isEmpty()) return buildOptionsEnv(options, isOptionOn);
+        List<Option> all = new ArrayList<>(options);   // GANUPI: and the ones this app always turns on
+        all.addAll(always);
+        java.util.Set<String> fixed = new java.util.HashSet<>();
+        for (Option o : always) fixed.add(o.env);
+        return buildOptionsEnv(all, env -> fixed.contains(env) || isOptionOn.test(env));
     }
 
     /** Whether a pack's main.fixups.tsv has "# <marker> 1" */
@@ -526,6 +550,7 @@ final class Profile {
             p.steps = c.length > 18 && c[18].equals("1");
             p.vegetationDetail = c.length > 19 && c[19].equals("1");
             p.options = parseOptions(c.length > 20 ? c[20] : "");
+            splitAlways(p);   // GANUPI
             p.scenes = c.length > 21 ? c[21] : "";
             p.presets = c.length > 22 ? c[22] : "";
             p.skipLayers = c.length > 23 ? c[23] : "";
