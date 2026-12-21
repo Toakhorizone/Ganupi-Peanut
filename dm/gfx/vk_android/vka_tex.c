@@ -1036,17 +1036,29 @@ static int gwf_may_hit(const gw_filt *f, uint64_t addr, uint64_t n) {
 // PEANUTS end
 // PEANUTS begin: address indexes over g_gw (vka_spanix.h, 4 KiB cells, spans over 256 KiB in the wide list), kept in step with it under g_tmu, so a lookup visits the
 // writes near its range instead of every pending one (a game that rewrites its constants with inline updates keeps thousands pending a frame, and each uniform buffer
-// read walked them all): every entry (GWIX_ALL); a storage texel buffer's stores (GWIX_TB)
-enum { GWIX_ALL, GWIX_TB, GWIX_N };
-static vksx g_gwix[GWIX_N] = {{.shift = 12, .max_cells = 64}, {.shift = 12, .max_cells = 64}};
+// read walked them all): every entry (GWIX_ALL); a storage texel buffer's stores (GWIX_TB); GANUPI: the entries no single newer one covers (GWIX_TOP), for the overlay, which
+// takes the newest write over each byte: Ori and the Will of the Wisps rewrites the same few KiB of constants all through a frame, so about 1,300 pending writes shared the
+// same cells and each of its 2,660 overlays a frame walked them all (3.5 million steps, 18 of the replay thread's 20 ms). DM_VK_GW_TOP=0 (live): over every entry, as before
+enum { GWIX_ALL, GWIX_TB, GWIX_TOP, GWIX_N };
+static vksx g_gwix[GWIX_N] = {{.shift = 12, .max_cells = 64}, {.shift = 12, .max_cells = 64}, {.shift = 12, .max_cells = 64}};
 static uint64_t *g_gwbits[2];   // the candidates of a lookup, and of one made inside its walk (sized with g_gw: gw_grow)
 static vksx_cover g_gwcov;   // (vka_tex_gw_overlay)
-static int gwix_in(const gw_t *w, int k) { return k == GWIX_ALL || (w->kind == GW_OPAQUE && w->value); }
+static int gwix_in(const gw_t *w, int k) { return k != GWIX_TB || (w->kind == GW_OPAQUE && w->value); }
+// GANUPI: whether the entry at p is one the newer entry ctx covers for good: all its bytes, and never done after it (an entry of a raw store log comes in with its fence
+// done, over older writes that are not: those still show)
+static int gwix_hidden(const void *ctx, uint32_t p, uint64_t *lo, uint64_t *hi) {
+    const gw_t *w = ctx, *x = &g_gw[p];
+    *lo = x->lo; *hi = x->hi;
+    return x < w && x->lo >= w->lo && x->hi <= w->hi && (!w->fence || (x->fence && x->fence <= w->fence));
+}
 static void gwix_unindex_from(int from) {   // before the entries from `from` on move or change
     for (int j = from; j < g_ngw; j++) for (int k = 0; k < GWIX_N; k++) if (gwix_in(&g_gw[j], k)) vksx_remove(&g_gwix[k], (uint32_t)j, g_gw[j].lo, g_gw[j].hi);
 }
 static void gwix_index_from(int from) {
-    for (int j = from; j < g_ngw; j++) for (int k = 0; k < GWIX_N; k++) if (gwix_in(&g_gw[j], k)) vksx_insert(&g_gwix[k], (uint32_t)j, g_gw[j].lo, g_gw[j].hi);
+    for (int j = from; j < g_ngw; j++) for (int k = 0; k < GWIX_N; k++) if (gwix_in(&g_gw[j], k)) {
+        if (k == GWIX_TOP) vksx_hide(&g_gwix[k], g_gw[j].lo, g_gw[j].hi, gwix_hidden, &g_gw[j]);   // GANUPI
+        vksx_insert(&g_gwix[k], (uint32_t)j, g_gw[j].lo, g_gw[j].hi);
+    }
 }
 static const uint64_t *gwix_query(int k, int depth, uint64_t a, uint64_t b) { vksx_query(&g_gwix[k], a, b, (uint32_t)g_ngw, g_gwbits[depth]); return g_gwbits[depth]; }
 static void gw_grow(void) {
@@ -1103,6 +1115,10 @@ int vka_tex_gw_tbuf_pending(uint64_t addr, uint64_t n) {
     // (none kept: nothing to look for. Most games never store through a texel buffer, and this is asked for every read-only texel buffer of every draw. The stores
     // are recorded by the thread that asks, so a count read as 0 here is 0)
     if (!atomic_load_explicit(&g_gw_tb, memory_order_relaxed)) return 0;
+    // GANUPI: all of memory (make_images and stage_writes ask whether there is any, several times a draw): the count says it. Every store it counts is pending, since the prepare that
+    // moved g_gw_done dropped the ones done by then and later submissions have later fences. The walk over the index's whole cell table took 3 of the replay thread's 8 ms a
+    // frame in Ori and the Will of the Wisps
+    if (!addr && n == UINT64_MAX) return 1;
     if (!gwf_may_hit(&g_gwtbf, addr, n)) return 0;   // PEANUTS: lock-free chunk filter
     pthread_mutex_lock(&g_tmu);
     // The newest completed fence as this submission's prepare read it (g_gw_done), not as it is now: the fence watcher raises it at any moment, and an answer that
@@ -1339,12 +1355,12 @@ static void gw_put(const gw_t *w, uint8_t *c, uint64_t a, uint64_t lo, uint64_t 
 int vka_tex_gw_overlay(uint64_t addr, uint64_t n, void *out) {
     if (!n || !atomic_load_explicit(&g_ngw_atom, memory_order_acquire) || !gwf_may_hit(&g_gwf, addr, n)) return 1;
     pthread_mutex_lock(&g_tmu);
-    { extern uint64_t g_ubs_ov_calls, g_ubs_ov_scan; g_ubs_ov_calls++; g_ubs_ov_scan += (uint64_t)g_ngw; }   // PEANUTS: DM_VK_UB_STATS (vka_draw.c)
+    extern uint64_t g_ubs_ov_calls, g_ubs_ov_scan, g_ubs_ov_pend; g_ubs_ov_calls++; g_ubs_ov_pend += (uint64_t)g_ngw;   // PEANUTS: DM_VK_UB_STATS (vka_draw.c)
     uint64_t a = addr, b = a + n, done = vka_done(); uint8_t *c = out; int ok = 1;
-    const uint64_t *cand = gwix_query(GWIX_ALL, 0, a, b);
+    const uint64_t *cand = gwix_query(VKA_ENV("DM_VK_GW_TOP", 1) ? GWIX_TOP : GWIX_ALL, 0, a, b);   // GANUPI: GWIX_TOP
     g_gwcov.n = 0;
     for (int i = vksx_prev(cand, g_ngw - 1); i >= 0; i = vksx_prev(cand, i - 1)) {
-        const gw_t *w = &g_gw[i];
+        const gw_t *w = &g_gw[i]; g_ubs_ov_scan++;
         if ((w->fence && w->fence <= done) || w->hi <= a || w->lo >= b) continue;
         uint64_t lo = w->lo > a ? w->lo : a, hi = w->hi < b ? w->hi : b;
         if (vksx_covers(&g_gwcov, lo, hi)) continue;   // newer writes hide all of it
@@ -3119,7 +3135,7 @@ static void img_dead_sweep_locked(uint64_t cur_frame) {
         if (busy || fence_pending || !im->last_frame || cur_frame <= im->last_frame || cur_frame - im->last_frame < (uint64_t)VKTL_GPU_FRAMES) continue;   // (the rule's cheap part first: no walk for an image in use)
         if (im->mem) { int k; for (vka_img *o = live_first(im->mem, &k); o && !newer; o = live_next(o, im->mem, &k)) newer = o != im && o->last_frame > im->last_frame; }
         if (!newer) { const void *own = g_tex_own.klen ? nvn_hm_get(&g_tex_own, &im->serial) : NULL; gone = own && !tex_obj_holds((uintptr_t)own, im->serial); }
-        int kind = vktl_dead_kind(cur_frame, im->last_frame, 1, busy, fence_pending, newer, gone);
+        int kind = vktl_dead_kind(cur_frame, im->last_frame, 1, busy, fence_pending, newer, gone, vktl_gpu_redrawn(im->last_frame, im->wr_last, im->wr_run));
         if (!kind) continue;
         if (kind == 1) { n1++; b1 += im->bytes; } else { n2++; b2 += im->bytes; }
         dead[nd++] = im;
@@ -5431,18 +5447,26 @@ void vka_tex_prepare(VkCommandBuffer cb, uint64_t fence) {   // PEANUTS: image r
         // The images whose content comes from their storage, by start address, searched for each done write (hundreds a frame, thousands of images). The live images with
         // storage are kept sorted by address while none joins or leaves (g_live_gen; an image's storage address never changes): each submission with a done write sorted
         // all of them again (DM_VK_GW_SORT_KEEP, live, default 1; 0: filtered and sorted at each, as before). Which of them take part (from_mem, gpu_owned, vpool, a dead
-        // pool can change) is checked at each use, and the scan's reach (maxsz) is the largest of those that take part, as before; images at one address keep an order qsort
-        // does not promise either way
-        static vka_img **by; static int bycap, nall; static uint64_t by_gen = ~0ull; int nby = 0; uint64_t maxsz = 0, done = vka_done(); int k = 0, any = 0;
+        // pool can change) is checked at each use; images at one address keep an order qsort does not promise either way
+        // GANUPI: how far back the search from a write's end goes is told by the largest end address of the images up to each place (by_end, vksx_reach), made with the sort. The largest
+        // size of those that take part was looked for among all of them at each submission with a done write: 21,424 images and 2.3 ms a frame in Mario Golf: Super Rush. That look also
+        // noticed images whose pool was finalized, so all are still asked when a pool was finalized or the list changed (by_fin)
+        static vka_img **by; static uint64_t *by_end; static int bycap, nall; static uint64_t by_gen = ~0ull, by_fin = ~0ull; int nby = 0; uint64_t maxsz = 0, done = vka_done(); int k = 0, any = 0;
         g_gw_done = done;   // PEANUTS: what counts as done until the next prepare (vka_tex_gw_tbuf_pending)
         int keep = VKA_ENV("DM_VK_GW_SORT_KEEP", 1) != 0;
         #define GW_TAKES(im) ((im)->from_mem && !(im)->gpu_owned && (im)->mem && !(im)->vpool && !img_pool_dead(im))
         for (int i = 0; i < g_ngw && !any; i++) any = g_gw[i].fence && g_gw[i].fence <= done;
         if (any) {
-            if (bycap < g_nlive) { bycap = g_nlive + 256; by = realloc(by, (size_t)bycap * sizeof *by); by_gen = ~0ull; }
+            if (bycap < g_nlive) { bycap = g_nlive + 256; by = realloc(by, (size_t)bycap * sizeof *by); by_end = realloc(by_end, (size_t)bycap * sizeof *by_end); by_gen = ~0ull; }
             if (keep) {
-                if (by_gen != g_live_gen) { nall = 0; for (int j = 0; j < g_nlive; j++) if (g_live[j]->mem) by[nall++] = g_live[j]; qsort(by, (size_t)nall, sizeof *by, img_by_mem); by_gen = g_live_gen; }
-                nby = nall; for (int j = 0; j < nby; j++) if (GW_TAKES(by[j]) && by[j]->L.size > maxsz) maxsz = by[j]->L.size;
+                uint64_t fin = nvn_pool_fin();
+                if (by_gen != g_live_gen) {
+                    nall = 0; for (int j = 0; j < g_nlive; j++) if (g_live[j]->mem) by[nall++] = g_live[j];
+                    qsort(by, (size_t)nall, sizeof *by, img_by_mem);
+                    for (int j = 0; j < nall; j++) by_end[j] = vksx_reach(j ? by_end[j - 1] : 0, (uint64_t)(uintptr_t)by[j]->mem, by[j]->vpool ? 0 : by[j]->L.size);   // (vpool: set when an image is made, and never one that takes part)
+                    by_gen = g_live_gen; by_fin = ~0ull;
+                }
+                nby = nall; if (by_fin != fin) { for (int j = 0; j < nby; j++) (void)GW_TAKES(by[j]); by_fin = fin; }
             } else {
                 by_gen = ~0ull;
                 for (int j = 0; j < g_nlive; j++) { vka_img *im = g_live[j]; if (GW_TAKES(im)) { by[nby++] = im; if (im->L.size > maxsz) maxsz = im->L.size; } }
@@ -5454,7 +5478,7 @@ void vka_tex_prepare(VkCommandBuffer cb, uint64_t fence) {   // PEANUTS: image r
             if (!w->fence || w->fence > done) { g_gw[k++] = *w; continue; }
             int lo = 0, hi = nby;   // the first image starting at or after the write's end
             while (lo < hi) { int m = (lo + hi) / 2; if ((uint64_t)(uintptr_t)by[m]->mem < w->hi) lo = m + 1; else hi = m; }
-            for (int j = lo - 1; j >= 0 && (uint64_t)(uintptr_t)by[j]->mem + maxsz > w->lo; j--) {
+            for (int j = lo - 1; j >= 0 && (keep ? by_end[j] : (uint64_t)(uintptr_t)by[j]->mem + maxsz) > w->lo; j--) {
                 vka_img *im = by[j]; uint64_t a = (uint64_t)(uintptr_t)im->mem;
                 if (w->lo >= a + im->L.size || im->gw_seen >= w->seq || im->gpu_owned) continue;
                 if (keep && !GW_TAKES(im)) continue;

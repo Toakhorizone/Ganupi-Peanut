@@ -1,5 +1,7 @@
 // Import resolution (implemented ones go to the host, the rest go to named stubs) and host gate dispatch.
 #include "hle.h"
+#include <stdatomic.h>
+#include "clkgate.h"   // GANUPI: the quick way for reads of the system counter
 #include <dlfcn.h>
 #include <time.h>
 #ifdef __ANDROID__  // PEANUTS: direct guest Vulkan imports
@@ -124,6 +126,7 @@ typedef struct { uint64_t ret; int kind, arg; uint64_t orig; } gate_t;
 #define GATE_BITS 15                     // 32768 slots, gate count ≤ 8192, load factor ≤ 1/4 (spin wait gates: Tears of the Kingdom's main has 843)
 static gate_t g_gate[1u << GATE_BITS];
 static int g_ngate;
+uint64_t dm_clk_gates[CLK_GATE_N + 1]; _Atomic uint64_t dm_clk_word;   // GANUPI: the clock gates' quick way (clkgate.h; the word is hle_os.c's)
 static inline unsigned gate_h(uint64_t a) { return (unsigned)(((a >> 2) * 0x9E3779B97F4A7C15ull) >> (64 - GATE_BITS)); }
 
 void gate_register(uint64_t ret_abs, const char *kind, int arg, uint64_t orig) {
@@ -134,6 +137,7 @@ void gate_register(uint64_t ret_abs, const char *kind, int arg, uint64_t orig) {
     unsigned i = gate_h(ret_abs);
     while (g_gate[i].ret) { if (g_gate[i].ret == ret_abs) die("gate registered twice %#llx", ret_abs); i = (i + 1) & ((1u << GATE_BITS) - 1); }
     g_gate[i] = (gate_t){ret_abs, k, arg, orig};
+    if ((k == G_CNTPCT || k == G_CNTVCT) && !clk_gate_add(dm_clk_gates, ret_abs, arg)) LOG("clock gate at %#llx (x%d): no place in the quick table, it asks the long way", (unsigned long long)orig, arg);   // GANUPI
 }
 
 uint64_t svc_dispatch(int num, uint64_t *regs, uint64_t orig_addr);   // hle_svc.c

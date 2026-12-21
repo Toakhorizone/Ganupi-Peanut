@@ -18,6 +18,9 @@ int nvn_deswizzle_block_rows(const nvn_texdesc *d, unsigned level);
 int nvn_deswizzle_bands(const nvn_texdesc *d, unsigned level, uint32_t *band_rows, uint64_t *band_bytes);
 // Reverse (for unit test round trips): linear src_linear → written into the corresponding level / layer of the whole-texture storage dst_storage
 int nvn_swizzle(const nvn_texdesc *d, unsigned level, unsigned layer, const void *src_linear, size_t src_pitch, void *dst_storage);
+// GANUPI: a rectangle of a level's first slice, linear -> block-linear: bytes [x0, x0 + wb) of block rows [y0, y0 + hb), each byte to nvn_bl_offset(x, y, 0, row_bytes, rows, tileH, tileD)
+// from bl (the start of the level and layer); no other byte is written. The rectangle must lie inside the level (WriteTexels, hle_nvn.c write_region_bl)
+void nvn_swizzle_rect(uint8_t *bl, uint32_t x0, uint32_t y0, uint32_t wb, uint32_t hb, uint32_t row_bytes, unsigned tileH, unsigned tileD, const uint8_t *src, size_t src_pitch);
 // Single-point address: within this level and layer, linear (x byte, y block row, z slice) → block-linear byte offset relative to the start of this level and layer (unit tests verify against hand calculation).
 // row_bytes: the row as laid out, which a sparse texture's tiled levels pad to whole tiles (nvn_tex_level_gobs × 64)
 // The GOB's inner order: 0 the Tegra X1's (Switch), 1 the Switch 2's, whose 16-byte pieces go x5 y2 x4 y1 y0 from the GOB's start where the X1's go x5 y2 y1 x4 y0 (bits 5 and 6 of the

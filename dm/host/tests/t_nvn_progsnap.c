@@ -92,6 +92,14 @@ int main(void) {
     // the program object itself (not a record's copy) is bound as it is, so prog_unbind still drops it at its finalize
     q_bind(&q2, &other, 0x1); CHECK(q2.bst[0] == &other, "the program object itself was copied into the queue's pool");
 
+    // GANUPI: the hash of the host's table of copies: every byte of a copy changes it, the last ones too, and equal copies agree
+    { prog_snap_t a, b; for (size_t i = 0; i < sizeof a; i++) ((uint8_t *)&a)[i] = (uint8_t)(i * 37 + 5);
+      b = a; CHECK(nvn_prog_snap_hash(&a) == nvn_prog_snap_hash(&b), "equal copies hash differently");
+      for (size_t i = 0; i < sizeof b; i++) { ((uint8_t *)&b)[i] ^= 1u << (i & 7); CHECK(nvn_prog_snap_hash(&a) != nvn_prog_snap_hash(&b), "byte %zu does not reach the hash", i); ((uint8_t *)&b)[i] ^= 1u << (i & 7); }
+      enum { N = 4096 }; static uint8_t used[2 * N]; unsigned far = 0;   // copies that differ in their serial only, as a game's do, spread over the table
+      for (unsigned k = 0; k < N; k++) { b.p.serial = 1000 + k; size_t j = nvn_prog_snap_hash(&b) & (2 * N - 1); unsigned step = 0; while (used[j]) { j = (j + 1) & (2 * N - 1); step++; } used[j] = 1; if (step > far) far = step; }
+      CHECK(far < 64, "a copy sits %u places from its hash in a half full table", far); }
+
     free(game);
     if (fails) { printf("t_nvn_progsnap: %d failure(s)\n", fails); return 1; }
     printf("t_nvn_progsnap: ok\n");

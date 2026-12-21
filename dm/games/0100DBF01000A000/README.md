@@ -14,6 +14,9 @@ With a user picture and the 376 shaders (from the bundle rewritten into the layo
   - Without a user picture: the intro movie, then `Break` in `nn::image::JpegDecoder::Decode` (#2046).
   - With one: about 9 minutes, the menus, Paradise City and races, no crash and no shader missing; 60 fps throughout (the game's own pacing: it presents every frame, interval 1), GPU 4 to 11 ms and the replay's recording 5 to 8 ms a frame at 2,000 to 4,500 draws, footprint peak 2,695 MiB. The player confirmed picture, speed and sound.
 
+- 2026-12-21, Lenovo TB323FU (Snapdragon 8 Elite Gen 5, Adreno 840), Ganupi 1.3.0.15, Turnip 27.0.0-R4: the opening movies, the driving licence, the junk yard and 8 minutes in Paradise City
+  as the player drove: 60 fps in every one of 98 five-second windows, up to 4,271 draws, GPU 2.6 to 3.4 ms and the replay's CPU at most 7.1 ms a frame. Races not seen.
+
 ## Builds
 
 | Version | Display | `main` build ID | `subsdk0` build ID | `sdk` build ID |

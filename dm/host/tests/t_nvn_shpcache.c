@@ -61,6 +61,17 @@ int main(void) {
     }
     CHECK(wrong == 0, "%ld of %ld remembered answers wrong", wrong, got);
     CHECK(got > 100000, "remembered %ld (the cache is used)", got);
+    // GANUPI: the map of blocks: a range it calls free of pools has none, whatever its place and size; most ranges away from pools are called free
+    { static shpm_t m; enum { NP = 40 }; uint64_t pl[NP], ph[NP]; long freed = 0, bad = 0, all = 0; const uint64_t G = 0x4000000000ull;
+      for (int i = 0; i < NP; i++) { pl[i] = G + (rnd() % (8ull << 30) & ~0xfffull); ph[i] = pl[i] + 0x1000 + (rnd() % 0x300000 & ~0xfffull); shpm_add(&m, pl[i], ph[i]); }
+      pl[0] = G; ph[0] = G + 0x1000; shpm_add(&m, pl[0], ph[0]); pl[1] = G + (1ull << 36) - 0x1000; ph[1] = pl[1] + 0x200000; shpm_add(&m, pl[1], ph[1]);   // the map's first block, and over its end
+      shpm_add(&m, G + 0x5000, G + 0x5000); shpm_add(&m, 0x1000, 0x2000);
+      for (int q = 0; q < 2000000; q++) {
+          uint64_t a = q % 4 ? G - 0x20000 + rnd() % (8ull << 30) : (q % 8 ? pl[q / 8 % NP] : ph[q / 8 % NP]) - 0x20000 + rnd() % 0x40000, n = q % 3 ? rnd() % 0x4000 : q % 5 ? rnd() % 0x200000 : 0, e = a + (n ? n : 1); int hit = 0;
+          for (int i = 0; i < NP; i++) hit |= a < ph[i] && e > pl[i];
+          int none = shpm_none(&m, a, n); bad += none && hit; if (!hit && n < 0x4000) { all++; freed += none; } }
+      CHECK(!bad, "%ld ranges with a pool in them called free", bad); CHECK(freed * 10 > all * 9, "only %ld of %ld small free ranges called free", freed, all);
+      CHECK(!shpm_none(&m, 0x1000, 16) && !shpm_none(&m, G + (1ull << 36), 16) && !shpm_none(&m, UINT64_MAX - 4, 16), "an address off the map was called free"); }
     printf("t_nvn_shpcache: %s (%ld remembered)\n", fails ? "FAIL" : "ok", got);
     return fails != 0;
 }

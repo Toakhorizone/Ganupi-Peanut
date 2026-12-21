@@ -19,6 +19,14 @@ static inline const prog_t *nvn_prog_snap(prog_snap_t *s, const prog_t *p, const
     s->ok = key ? ok : 0;
     return &s->p;
 }
+// GANUPI: the hash the host's table of copies is kept by (hle_nvn.c prog_intern), eight bytes a step: a byte a step took 225 ns, 12 % of Ori and the Will of the Wisps' graphics
+// thread. Every byte counts, the last ones too; the bytes themselves decide which copy it is
+static inline uint64_t nvn_prog_snap_hash(const prog_snap_t *s) {
+    const uint8_t *b = (const uint8_t *)s; uint64_t h = 1469598103934665603ull, w; size_t i = 0;
+    for (; i + 8 <= sizeof *s; i += 8) { memcpy(&w, b + i, 8); h = (h ^ w) * 0x9E3779B97F4A7C15ull; h ^= h >> 32; }
+    if (i < sizeof *s) { w = 0; memcpy(&w, b + i, sizeof *s - i); h = (h ^ w) * 0x9E3779B97F4A7C15ull; h ^= h >> 32; }
+    return h;
+}
 // The key of stage st from a record's copy: 1 when the copy carries it; 0 when p is no copy or SetShaders did not make that key (prog_key then makes it as before)
 static inline int nvn_prog_snap_key(const prog_t *p, unsigned st, uint8_t out[8]) {
     if (p->magic != PROG_SNAP_MAGIC || st >= p->nstage || st >= 6) return 0;

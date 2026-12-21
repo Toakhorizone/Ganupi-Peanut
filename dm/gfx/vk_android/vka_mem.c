@@ -62,6 +62,7 @@ static void logq_flush(void) {
 #include "vka_fileback.h"
 #include "vka_holes.h"   // PEANUTS: ranges given back inside a placed segment
 #include "vka_pend.h"
+#include "vka_protmap.h"   // GANUPI: the protections this library set, page by page
 #include "../../host/plat/plat_guestmap.h"
 
 static void fb_placed(uintptr_t lo, uintptr_t hi);           // File-backed pools (below): a placement took [lo, hi) from the file
@@ -127,6 +128,7 @@ static int swap_fault(void *addr, int is_write, void *uc) {
 }
 static void swap_prep(void *addr, size_t len) { uintptr_t a = (uintptr_t)addr; if (atomic_load(&g_sw_owner) == (long)gettid()) return; while (len && in_swap(a, a + len)) sched_yield(); }
 static uint64_t g_sw_reads;   // g_snap_reads at the swap's start (under g_swmu)
+static _Atomic uint64_t g_sw_runs;   // GANUPI: swaps begun and ended (+1 each: odd while one runs): prot_check reads the text only between swaps
 static void swap_nomark_begin(void);
 // The swap's hooks go in before nvn_dirty's (hooks run in the order they were registered): mtl_pool_add registers them, and hle_nvn.c tracks a pool only after mtl_pool_add.
 // A pool is no longer placed at mtl_pool_add, so the first swap can come long after the tracker's hooks
@@ -140,6 +142,7 @@ static __attribute__((noinline)) void swap_begin(uintptr_t lo, uintptr_t hi) {
     swap_hooks();
     pthread_mutex_lock(&g_swmu); atomic_store(&g_sw_hi, 0); atomic_store(&g_sw_lo, lo); atomic_store(&g_sw_owner, (long)gettid()); atomic_store(&g_sw_hi, hi);
     g_sw_by = __builtin_return_address(0);
+    atomic_fetch_add(&g_sw_runs, 1);   // GANUPI
     swap_nomark_begin();
 }
 static void swap_nomark_end(uintptr_t lo, uintptr_t hi, int exact);
@@ -148,6 +151,7 @@ static void swap_end(void) {
     unsigned k = atomic_fetch_add(&g_nrecent, 1) % NRECENT;
     atomic_store(&g_recent[k].end, 0); atomic_store(&g_recent[k].lo, atomic_load(&g_sw_lo)); atomic_store(&g_recent[k].hi, atomic_load(&g_sw_hi)); atomic_store(&g_recent[k].end, mono_ns());
     { unsigned h = g_nswhist++ % NHIST; g_swhist[h].lo = atomic_load(&g_sw_lo); g_swhist[h].hi = atomic_load(&g_sw_hi); g_swhist[h].end = mono_ns(); g_swhist[h].by = g_sw_by; }
+    atomic_fetch_add(&g_sw_runs, 1);   // GANUPI
     atomic_store(&g_sw_hi, 0); atomic_store(&g_sw_lo, 0); atomic_store(&g_sw_owner, 0);
     pthread_mutex_unlock(&g_swmu);
 }
@@ -184,12 +188,17 @@ static void fault_explain(void *addr) {
 // makes them through sw_* (the system calls, unmarked) and marks its range at its end only when the end state may differ from what a snapshot holds (swap_end_ok).
 // Hits (answers from a snapshot that was not read again for them) are checked against the text: the first 16, then every 64th; a difference turns the snapshot off for
 // the run ([RED], with the range and the first run that differs). DM_VK_MAPS=1,cache=0: the text each time
+// GANUPI: a block changed since the snapshot no longer means reading the text again: each of those calls also writes down what it left (vka_protmap.h), and the snapshot is
+// only asked for pages no call has touched since the table was made. A game that maps memory for each pool it makes (Captain Tsubasa 2, Unreal Engine 5) had the whole text
+// read for nearly every pool: 8 ms on the game's or its render thread with 6,900 lines, a dropped frame for a pool of 0.5 MiB. The first 16 answers are checked against the
+// text where they are given, as before; after that the maps thread checks the whole table (prot_check). DM_VK_MAPS=1,shadow=0: the snapshot alone, as before
 typedef struct { uintptr_t lo, hi; int prot; } prun;
 enum { MAXRUN = 64, MAXRUN_ = MAXRUN, PBLK_SHIFT = 18 };
 static _Atomic uint64_t g_pgen = 1;
 static _Atomic(_Atomic uint64_t *) g_pblk; static uintptr_t g_pg_lo, g_pg_hi;   // the guest block's generation per 256 KiB block (allocated at the first read)
 // Snapshot reads begun and ended (+1 each: odd while one runs)
 static _Atomic uint64_t g_snap_reads;
+static _Atomic(vkpm_tab *) g_pm;   // GANUPI: made with g_pblk, before the first snapshot
 static void prot_mark(uintptr_t a, size_t n) {   // async-signal-safe (the dirty tracker unprotects in its fault handler): atomics only
     uint64_t g = atomic_fetch_add_explicit(&g_pgen, 1, memory_order_acq_rel) + 1;
     _Atomic uint64_t *b = atomic_load_explicit(&g_pblk, memory_order_acquire);
@@ -263,28 +272,45 @@ static void sw_hole_check(uintptr_t lo, size_t n, int freed, const char *what) {
         VRED("%s %#lx+%#zx: the range is not as the driver left it (another mapping took all or part of it while it was not mapped; first odd piece %#lx-%#lx prot %d, %d pieces): the guest's pages replace it",
              what, (unsigned long)lo, n, i < k ? (unsigned long)pr[i].lo : 0ul, i < k ? (unsigned long)pr[i].hi : 0ul, i < k ? pr[i].prot : -2, k);
 }
+// GANUPI begin: a memory call of this library over [a, a + n): vkpm_begin before it, prot_done after it (the mark first, so a page seen as not known already has its block's
+// new generation). The kernel changes whole pages
+static size_t pg_up(size_t n) { static size_t m; if (!m) m = (size_t)getpagesize() - 1; return (n + m) & ~m; }
+static vkpm_call prot_begin(uintptr_t a, size_t n) { return vkpm_begin(atomic_load_explicit(&g_pm, memory_order_acquire), a, pg_up(n)); }
+static void prot_done(const vkpm_call *c, uintptr_t a, size_t n, uint8_t v) {
+    prot_mark(a, n);
+    if (c->t) { vkpm_end(c, v); return; }
+    const vkpm_tab *t = atomic_load_explicit(&g_pm, memory_order_acquire);   // the table came while the call ran (or the call is outside it)
+    if (t) vkpm_set(t, a, a + pg_up(n), VKPM_UNK);
+}
+static void prot_unknown(uintptr_t a, size_t n) { vkpm_call c = prot_begin(a, n); prot_done(&c, a, n, VKPM_UNK); }
+// GANUPI end
 static void swap_nomark_begin(void) { g_sw_reads = atomic_load(&g_snap_reads); g_sw_fail = 0; }
 // exact = the swap knows the range's protections and put them all back. Marked otherwise, when a call failed, or when a snapshot read ran during any part of the swap
 // (it may hold the swap's passing read-only state): one began or ended meanwhile (the count moved), or one runs now (odd: it began before the swap and is still reading)
 static void swap_nomark_end(uintptr_t lo, uintptr_t hi, int exact) {
     uint64_t r = atomic_load(&g_snap_reads);
-    if (!exact || g_sw_fail || r != g_sw_reads || (r & 1)) prot_mark(lo, hi - lo);
+    if (!exact || g_sw_fail || r != g_sw_reads || (r & 1)) prot_unknown(lo, hi - lo);   // GANUPI: prot_mark, and the pages' written-down state is not known either
 }
 // The memory calls of this library: the system call, then the mark (after it, so a snapshot read meanwhile is older than the mark)
 // (A failed MAP_FIXED mmap or MREMAP_FIXED mremap may have unmapped its target already: marked too)
 void *mmap(void *a, size_t n, int prot, int fl, int fd, off_t off) {
+    // GANUPI: only a fixed map's range is known before the call; one the kernel chose lies outside the guest block, or its pages are not known
+    int fixed = a && (fl & (MAP_FIXED | MAP_FIXED_NOREPLACE)) != 0; vkpm_call c = fixed ? prot_begin((uintptr_t)a, n) : (vkpm_call){0};
     long r = syscall(__NR_mmap, a, n, prot, fl, fd, off);
-    if (r == -1) { if (fl & MAP_FIXED) prot_mark((uintptr_t)a, n); return MAP_FAILED; }
-    prot_mark((uintptr_t)r, n); return (void *)r;
+    if (r == -1) { int e = errno; if (fixed) prot_done(&c, (uintptr_t)a, n, VKPM_UNK); errno = e; return MAP_FAILED; }
+    if (fixed && r != (long)a) prot_done(&c, (uintptr_t)a, n, VKPM_UNK);   // (a kernel that takes MAP_FIXED_NOREPLACE as a hint)
+    if (fixed && r == (long)a) prot_done(&c, (uintptr_t)a, n, VKPM_HAVE | (prot & 7));
+    else prot_unknown((uintptr_t)r, n);
+    return (void *)r;
 }
 void *mmap64(void *a, size_t n, int prot, int fl, int fd, off64_t off) { return mmap(a, n, prot, fl, fd, (off_t)off); }
-int munmap(void *a, size_t n) { long r = syscall(__NR_munmap, a, n); prot_mark((uintptr_t)a, n); return (int)r; }
-int mprotect(void *a, size_t n, int prot) { long r = syscall(__NR_mprotect, a, n, prot); prot_mark((uintptr_t)a, n); return (int)r; }
+int munmap(void *a, size_t n) { vkpm_call c = prot_begin((uintptr_t)a, n); long r = syscall(__NR_munmap, a, n); prot_done(&c, (uintptr_t)a, n, r ? VKPM_UNK : VKPM_NONE); return (int)r; }
+int mprotect(void *a, size_t n, int prot) { vkpm_call c = prot_begin((uintptr_t)a, n); long r = syscall(__NR_mprotect, a, n, prot); prot_done(&c, (uintptr_t)a, n, r ? VKPM_UNK : VKPM_HAVE | (prot & 7)); return (int)r; }
 void *mremap(void *a, size_t n, size_t nn, int fl, ...) {
     void *to = NULL; if (fl & MREMAP_FIXED) { va_list ap; va_start(ap, fl); to = va_arg(ap, void *); va_end(ap); }
-    long r = syscall(__NR_mremap, a, n, nn, fl, to); prot_mark((uintptr_t)a, n);
-    if (r == -1) { if (to) prot_mark((uintptr_t)to, nn); return MAP_FAILED; }
-    prot_mark((uintptr_t)r, nn); return (void *)r;
+    long r = syscall(__NR_mremap, a, n, nn, fl, to); int e = errno; prot_unknown((uintptr_t)a, n);
+    if (r == -1) { if (to) prot_unknown((uintptr_t)to, nn); errno = e; return MAP_FAILED; }
+    prot_unknown((uintptr_t)r, nn); return (void *)r;
 }
 static int prot_runs_text(uintptr_t lo, uintptr_t hi, prun *out, int max);
 static uint64_t g_maps_lines;   // lines of /proc/self/maps read (placement phases, below)
@@ -303,6 +329,7 @@ static int snap_read(void) {   // the guest block's runs from the text; caller h
         if (!gb || !gs) return 0;
         g_pg_lo = (uintptr_t)gb & ~(((uintptr_t)1 << PBLK_SHIFT) - 1); g_pg_hi = (uintptr_t)gb + gs;
         _Atomic uint64_t *b = calloc(((g_pg_hi - g_pg_lo) >> PBLK_SHIFT) + 1, sizeof *b); if (!b) return 0;
+        if (VKA_ENV_OPT("DM_VK_MAPS", "shadow", 1)) atomic_store_explicit(&g_pm, vkpm_new(g_pg_lo, g_pg_hi), memory_order_release);   // GANUPI (no memory: the snapshot alone)
         atomic_store_explicit(&g_pblk, b, memory_order_release);
     }
     atomic_fetch_add(&g_snap_reads, 1);
@@ -347,44 +374,132 @@ static int snap_runs(uintptr_t lo, uintptr_t hi, prun *out, int max) {   // [lo,
     if (at < hi) { if (n == max) return 0; out[n++] = (prun){at, hi, -1}; }
     return n;
 }
+// GANUPI begin: [lo, hi) from what the calls wrote down, and from the snapshot for pages no call has touched (or whose state is not known, when the snapshot is newer than the
+// change). -1 = a page's state is not known and the snapshot is older: the text has to be read; 0 = more than max runs. Caller holds g_snapmu
+static int shadow_runs(uintptr_t lo, uintptr_t hi, prun *out, int max) {
+    const vkpm_tab *t = atomic_load_explicit(&g_pm, memory_order_acquire); _Atomic uint64_t *b = atomic_load_explicit(&g_pblk, memory_order_acquire);
+    if (!t || !b || !g_snap.ok || lo < t->lo || hi > t->hi) return -1;
+    int a = 0, z = g_snap.n, n = 0;   // a: the first run of the snapshot ending after at
+    while (a < z) { int m = (a + z) / 2; if (g_snap.r[m].hi <= lo) a = m + 1; else z = m; }
+    for (uintptr_t at = lo; at < hi;) {
+        uint8_t s = vkpm_at(t, at); int known = (s & (VKPM_HAVE | VKPM_NONE)) != 0, p; uintptr_t e = at + 4096, end = hi;
+        if (s == VKPM_UNK) {   // one block at a time: each has its own generation
+            if (atomic_load_explicit(&b[(at - g_pg_lo) >> PBLK_SHIFT], memory_order_acquire) >= g_snap.gen) return -1;
+            uintptr_t be = ((at >> PBLK_SHIFT) + 1) << PBLK_SHIFT; if (be < end) end = be;
+        }
+        while (e < end && vkpm_at(t, e) == s) e += 4096;
+        if (e > end) e = end;
+        while (at < e) {   // [at, e) is one state: one run when it is known, else the snapshot's runs there
+            uintptr_t to = e;
+            if (known) p = vkpm_prot(s);
+            else {
+                while (a < g_snap.n && g_snap.r[a].hi <= at) a++;
+                if (a == g_snap.n || g_snap.r[a].lo >= e) p = -1;
+                else if (g_snap.r[a].lo > at) { p = -1; to = g_snap.r[a].lo; }
+                else { p = g_snap.r[a].prot; if (g_snap.r[a].hi < e) to = g_snap.r[a].hi; }
+            }
+            if (n && out[n - 1].prot == p && out[n - 1].hi == at) out[n - 1].hi = to; else { if (n == max) return 0; out[n++] = (prun){at, to, p}; }
+            at = to;
+        }
+    }
+    return n;
+}
+static int prot_moved(uintptr_t lo, uintptr_t hi, uint64_t gen) {   // a block of [lo, hi) changed after generation gen, or a call runs in it
+    const vkpm_tab *t = atomic_load_explicit(&g_pm, memory_order_acquire); _Atomic uint64_t *b = atomic_load_explicit(&g_pblk, memory_order_acquire);
+    if (!t || !b || lo < g_pg_lo || hi > g_pg_hi) return 1;
+    for (uintptr_t x = lo; x < hi; x = ((x >> PBLK_SHIFT) + 1) << PBLK_SHIFT) if (vkpm_busy(t, x) || atomic_load_explicit(&b[(x - g_pg_lo) >> PBLK_SHIFT], memory_order_acquire) > gen) return 1;
+    return 0;
+}
+// GANUPI end
 static int prot_runs(uintptr_t lo, uintptr_t hi, prun *out, int max) {
     if (!VKA_ENV_OPT("DM_VK_MAPS", "cache", 1)) return prot_runs_text(lo, hi, out, max);
     pthread_mutex_lock(&g_snapmu);
     static uint64_t nuse, nread, nhit; static int nfail;
     if (g_snap.off) { pthread_mutex_unlock(&g_snapmu); return prot_runs_text(lo, hi, out, max); }
     int hit = 1;
-    if (!snap_valid(lo, hi)) {
+    uint64_t gen = atomic_load_explicit(&g_pgen, memory_order_acquire); int n = shadow_runs(lo, hi, out, max), shadow = n >= 0;   // GANUPI: shadow, gen
+    if (!shadow && !snap_valid(lo, hi)) {
         int rd = snap_read();
         if (rd) nfail = 0;
         else if (++nfail >= 8) { g_snap.off = 1; VRED("placed memory: the protections snapshot could not be read 8 times in a row: read from the text from now on"); }   // (else every answer reads the text twice)
         if (!rd || !snap_valid(lo, hi)) { pthread_mutex_unlock(&g_snapmu); return prot_runs_text(lo, hi, out, max); }
         nread++; hit = 0;
     }
-    int n = snap_runs(lo, hi, out, max); nuse++;
+    if (!shadow) n = snap_runs(lo, hi, out, max);
+    nuse++;
+#define PROT_STILL() (shadow ? !prot_moved(lo, hi, gen) : snap_valid(lo, hi))   // GANUPI: nothing changed in the range since the answer
     // The check against the text, on hits only (a fresh read cannot be stale): the first 16, then every 64th. A difference is looked at up to 3 more times, 50 us apart:
     // another thread's call can be in the text before its mark (nvn_dirty's mprotect, then prot_mark); a later look finds it marked (snap_valid fails), which is no fault
-    if (hit && (++nhit <= 16 || !(nhit & 63))) {
+    // GANUPI: an answer from the table is checked here 16 times only; the maps thread checks the rest (prot_check), away from the game's threads
+    if (hit && (++nhit <= 16 || (!(nhit & 63) && !(shadow && VKA_ENV("DM_VK_MAPS", 1))))) {
         prun o2[MAXRUN_]; int n2 = 0, d = 0, differs = 0;
         for (int pass = 0; pass < 4; pass++) {
             if (pass) { struct timespec ts = {0, 50000}; nanosleep(&ts, NULL); }
             n2 = prot_runs_text(lo, hi, o2, MAXRUN_);
             d = 0; while (d < n && d < n2 && out[d].lo == o2[d].lo && out[d].hi == o2[d].hi && out[d].prot == o2[d].prot) d++;   // the first run that differs (by field: prun has padding)
             differs = n2 && (d < n || d < n2);
-            if (!differs || !snap_valid(lo, hi)) break;
+            if (!differs || !PROT_STILL()) break;
         }
-        if (differs && !snap_valid(lo, hi)) { memcpy(out, o2, (size_t)n2 * sizeof *out); n = n2; }   // changed meanwhile: the text's answer
+        if (differs && !PROT_STILL()) { memcpy(out, o2, (size_t)n2 * sizeof *out); n = n2; }   // changed meanwhile: the text's answer
         else if (differs) {
             g_snap.off = 1;
-            VRED("placed memory: the protections snapshot of %#lx-%#lx (%d runs) differs from /proc/self/maps (%d runs) from run %d on: snapshot %#lx-%#lx prot %d, text %#lx-%#lx prot %d; read from the text from now on",
-                 (unsigned long)lo, (unsigned long)hi, n, n2, d, d < n ? (unsigned long)out[d].lo : 0ul, d < n ? (unsigned long)out[d].hi : 0ul, d < n ? out[d].prot : -2,
+            VRED("placed memory: the protections %s of %#lx-%#lx (%d runs) differs from /proc/self/maps (%d runs) from run %d on: snapshot %#lx-%#lx prot %d, text %#lx-%#lx prot %d; read from the text from now on",
+                 shadow ? "table" : "snapshot", (unsigned long)lo, (unsigned long)hi, n, n2, d, d < n ? (unsigned long)out[d].lo : 0ul, d < n ? (unsigned long)out[d].hi : 0ul, d < n ? out[d].prot : -2,
                  d < n2 ? (unsigned long)o2[d].lo : 0ul, d < n2 ? (unsigned long)o2[d].hi : 0ul, d < n2 ? o2[d].prot : -2);
             memcpy(out, o2, (size_t)n2 * sizeof *out); n = n2;
         }
     }
     if (nuse == 64 || !(nuse & 4095)) VLOG("placed memory: protections from the snapshot, %llu reads of the text for %llu answers (%llu hits)", (unsigned long long)nread, (unsigned long long)nuse, (unsigned long long)nhit);
+#undef PROT_STILL
     pthread_mutex_unlock(&g_snapmu);
     return n;
 }
+// GANUPI begin: every page state written down against the text, from the maps thread (the first 3 ticks of 5 s, then one a minute). A round in which a swap ran says nothing (its
+// passing states are in the text) and is tried again at the next tick; a block that changed since the read began, or in which a call runs, is left out. A difference
+// that stands when its page is read again turns the table and the snapshot off for the run, as a wrong answer does
+static void prot_check(void) {
+    static int due, rounds; static prun *r; static int cap;
+    const vkpm_tab *t = atomic_load_explicit(&g_pm, memory_order_acquire); _Atomic uint64_t *b = atomic_load_explicit(&g_pblk, memory_order_acquire);
+    pthread_mutex_lock(&g_snapmu); int off = g_snap.off; pthread_mutex_unlock(&g_snapmu);
+    if (!t || !b || off || due-- > 0) return;
+    due = 0;
+    uint64_t sw = atomic_load(&g_sw_runs), g0 = atomic_load_explicit(&g_pgen, memory_order_acquire), t0 = mono_ns(); if (sw & 1) return;
+    FILE *f = fopen("/proc/self/maps", "re"); if (!f) return;
+    char ln[512]; int err = 0, n = 0, ok = 1;
+    while (maps_line(f, ln, sizeof ln, &err)) {
+        unsigned long x, y; char pm[8];
+        if (sscanf(ln, "%lx-%lx %7s", &x, &y, pm) != 3 || y <= t->lo) continue;
+        if (x >= t->hi) break;
+        int p = (pm[0] == 'r' ? PROT_READ : 0) | (pm[1] == 'w' ? PROT_WRITE : 0) | (pm[2] == 'x' ? PROT_EXEC : 0);
+        if (n && r[n - 1].prot == p && r[n - 1].hi == x) { r[n - 1].hi = y; continue; }
+        if (n == cap) { int nc = cap ? 2 * cap : 4096; prun *nr = realloc(r, (size_t)nc * sizeof *nr); if (!nr) { ok = 0; break; } r = nr; cap = nc; }
+        r[n++] = (prun){x, y, p};
+    }
+    fclose(f);
+    if (!ok || err || atomic_load(&g_sw_runs) != sw) return;
+    long pages = 0, blocks = 0; int k = 0;
+    for (uintptr_t x = t->lo; x < t->hi; x += (uintptr_t)1 << PBLK_SHIFT) {
+        if (!(atomic_load_explicit(&t->run[(x - t->lo) >> VKPM_BLK], memory_order_relaxed) >> 16)) continue;   // no call ever touched it
+        uintptr_t e = x + ((uintptr_t)1 << PBLK_SHIFT), bad = 0; if (e > t->hi) e = t->hi;
+        uint8_t bs = 0; long np = 0;
+        for (uintptr_t a = x; a < e; a += 4096) {
+            uint8_t s = vkpm_at(t, a); if (!(s & (VKPM_HAVE | VKPM_NONE))) continue;
+            while (k < n && r[k].hi <= a) k++;
+            np++;
+            if (vkpm_prot(s) != (k < n && r[k].lo <= a ? r[k].prot : -1) && !bad) { bad = a; bs = s; }
+        }
+        if (prot_moved(x, e, g0)) continue;
+        if (atomic_load(&g_sw_runs) != sw) return;
+        pages += np; blocks++;
+        prun one[2]; if (!bad || prot_runs_text(bad, bad + 4096, one, 2) != 1 || one[0].prot == vkpm_prot(bs) || prot_moved(x, e, g0) || atomic_load(&g_sw_runs) != sw) continue;
+        pthread_mutex_lock(&g_snapmu); g_snap.off = 1; pthread_mutex_unlock(&g_snapmu);
+        VRED("placed memory: the protections table has page %#lx as prot %d, /proc/self/maps as %d: read from the text from now on", (unsigned long)bad, vkpm_prot(bs), one[0].prot);
+        return;
+    }
+    if (++rounds <= 3 || !(rounds & 15)) VLOG("placed memory: the protections table agrees with /proc/self/maps (%ld pages in %ld blocks of 256 KiB, %.1f ms on the maps thread; check %d)", pages, blocks, (mono_ns() - t0) / 1e6, rounds);
+    due = rounds < 3 ? 0 : 11;
+}
+// GANUPI end
 static int prot_runs_text(uintptr_t lo, uintptr_t hi, prun *out, int max) {
     FILE *f = fopen("/proc/self/maps", "re"); if (!f) return 0;
     char ln[512]; int n = 0, err = 0; uintptr_t at = lo;
@@ -2171,6 +2286,7 @@ static void *maps_main(void *arg) {
     for (;;) {
         sleep(5);
         maps_tick(&line_due);
+        prot_check();   // GANUPI
     }
     return NULL;
 }

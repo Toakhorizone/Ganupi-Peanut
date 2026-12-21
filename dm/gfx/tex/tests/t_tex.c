@@ -284,7 +284,25 @@ static void bench_one(const char *tag, int fmt, uint32_t w, uint32_t h, size_t e
     for (size_t i = 0; i < copies; i++) { free(st[i]); free(lin[i]); }
     free(st); free(lin);
 }
+static void bench_rect(const char *tag, int fmt, uint32_t w, uint32_t h) {   // WriteTexels of a whole plane: nvn_bl_offset for every 16 bytes against nvn_swizzle_rect
+    nvn_texdesc d = {0}; d.target = 1; d.format = fmt; d.width = w; d.height = h; d.depth = 1; d.levels = 1;
+    uint32_t rb, rows, sl, bpb; uint64_t base; unsigned th, td; nvn_deswizzle_geom(&d, 0, 0, &rb, &rows, &sl, &base, &th, &td, &bpb);
+    nvn_texlayout L; nvn_tex_layout(&d, &L); uint32_t lb = nvn_tex_level_gobs(&d, 0) * 64; if (lb < rb) lb = rb;
+    uint8_t *st = malloc(L.size), *src = malloc((size_t)rb * rows); memset(st, 1, L.size); memset(src, 2, (size_t)rb * rows);
+    double best[2] = {1e9, 1e9}; int reps = 40;
+    for (int round = 0; round < 6; round++) for (int part = 0; part < 2; part++) {
+        int mode = (part + round) & 1; double t = now();
+        for (int i = 0; i < reps; i++) {
+            if (mode) { nvn_swizzle_rect(st + base, 0, 0, rb, rows, lb, th, td, src, rb); continue; }
+            for (size_t y = 0; y < rows; y++) for (size_t x = 0; x < rb;) { volatile size_t vn = 16; size_t n = vn; if (n > rb - x) n = rb - x; memcpy(st + base + nvn_bl_offset((uint32_t)x, (uint32_t)y, 0, lb, rows, th, td), src + y * rb + x, n); x += n; }
+        }
+        t = (now() - t) / reps * 1e3; if (t < best[mode]) best[mode] = t;
+    }
+    printf("  B write %-20s %7.1f KiB: %.3f ms old, %.3f ms new (x%.1f)\n", tag, (double)rb * rows / 1024, best[0], best[1], best[0] / best[1]);
+    free(st); free(src);
+}
 static void bench(void) {
+    bench_rect("1920x1080 R8", 0x01, 1920, 1080); bench_rect("960x540 RG8", 0x0D, 960, 540); bench_rect("1280x720 R8", 0x01, 1280, 720); bench_rect("1920x1080 RGBA8", 0x25, 1920, 1080);
     printf("B deswizzle speed on this machine (cold sources, best of 6)\n");
     bench_one("256x256 R8", 0x01, 256, 256, 0);
     bench_one("RGBA8 128x128 (64K)", 0x25, 128, 128, 0);
@@ -302,9 +320,43 @@ static void bench(void) {
     bench_one("2048x2048 BC7 pitch+24", 0x85, 2048, 2048, 24);
 }
 
+// W: nvn_swizzle_rect against byte addresses: random rectangles of random levels, both GOB orders, the whole storage compared (bytes outside the rectangle too)
+static void rect_shapes(void) {
+    static const int formats[] = {0x01, 0x0D, 0x25, 0x29, 0x2E, 0x42, 0x44};
+    unsigned cases = 0, whole = 0;
+    for (int sw2 = 0; sw2 < 2; sw2++) {
+        nvn_gob_switch2 = sw2;
+        for (unsigned i = 0; i < 1500; i++) {
+            nvn_texdesc d = {0}; d.target = rnd() & 1 ? 1 : 4; d.format = formats[rnd() % 7]; d.width = 1 + rnd() % 300; d.height = 1 + rnd() % 200; d.depth = 1 + rnd() % 3; d.levels = 1 + rnd() % 4;
+            if (rnd() & 1) d.pkg_block_h = 1u << (rnd() % 6);
+            if ((rnd() & 7) == 0) d.flags = 0x20;
+            nvn_texlayout L; nvn_tex_layout(&d, &L);
+            unsigned level = rnd() % d.levels, layer = rnd() % L.layers;
+            uint32_t rb, rows, sl, bpb; uint64_t base; unsigned th, td;
+            if (nvn_deswizzle_geom(&d, level, layer, &rb, &rows, &sl, &base, &th, &td, &bpb)) continue;
+            uint32_t lb = nvn_tex_level_gobs(&d, level) * 64; if (lb < rb) lb = rb;
+            uint32_t x0 = rnd() % rb, y0 = rnd() % rows, wb = 1 + rnd() % (rb - x0), hb = 1 + rnd() % (rows - y0);
+            if ((rnd() & 3) == 0) { x0 = y0 = 0; wb = rb; hb = rows; whole++; }
+            size_t pitch = wb + (rnd() & 1 ? rnd() & 63 : 0), nst = L.size + 64;
+            uint8_t *s0 = malloc(nst), *s1 = malloc(nst), *src = malloc(pitch * hb);
+            for (size_t k = 0; k < nst; k++) s0[k] = s1[k] = rnd();
+            for (size_t k = 0; k < pitch * hb; k++) src[k] = rnd();
+            for (uint32_t y = 0; y < hb; y++) for (uint32_t x = 0; x < wb; x++) s0[base + nvn_bl_offset(x0 + x, y0 + y, 0, lb, rows, th, td)] = src[(size_t)y * pitch + x];
+            nvn_swizzle_rect(s1 + base, x0, y0, wb, hb, lb, th, td, src, pitch);
+            CHECK(!memcmp(s0, s1, nst), "W differs format %#x %ux%u level %u layer %u rect (%u, %u) %ux%u sw2 %d", d.format, d.width, d.height, level, layer, x0, y0, wb, hb, sw2);
+            free(s0); free(s1); free(src); cases++;
+        }
+    }
+    nvn_gob_switch2 = 0;
+    CHECK(cases > 2000 && whole > 300, "W only %u cases ran, %u of them whole levels", cases, whole);
+    printf("  W %u rectangles (%u whole levels): every byte where nvn_bl_offset puts it, no other byte touched\n", cases, whole);
+}
+
 int main(void) {
     printf("R new walk against the old one\n");
     ref_shapes();
+    printf("W a rectangle written into a level\n");
+    rect_shapes();
     if (getenv("T_TEX_BENCH")) bench();
     printf("D differential copy checks\n");
     differential_shapes();

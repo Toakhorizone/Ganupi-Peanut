@@ -59,6 +59,48 @@ _dm_gate:
     sub x30, x30, #800
     stp x0, x1, [x30, #0]
     stp x2, x3, [x30, #16]
+    // GANUPI begin: a read of the system counter is answered here (clkgate.h): five registers of the frame, no change of stack, no call. The flags are left alone (no instruction
+    // below sets them), sp stays the guest's, and what is not a clock gate goes on as before after these few instructions
+    .equ CLK_GATE_BITS, 12        // = clkgate.h
+    adrp x0, _dm_clk_word@PAGE
+    ldr x0, [x0, _dm_clk_word@PAGEOFF]
+    tbz x0, #0, 3f                // the long way answers
+    movz x1, #0x7C15              // clkgate.h CLK_GATE_K
+    movk x1, #0x7F4A, lsl #16
+    movk x1, #0x79B9, lsl #32
+    movk x1, #0x9E37, lsl #48
+    lsr x2, x29, #2
+    mul x1, x1, x2
+    lsr x1, x1, #(64 - CLK_GATE_BITS)
+    adrp x2, _dm_clk_gates@PAGE
+    add x2, x2, _dm_clk_gates@PAGEOFF
+    add x2, x2, x1, lsl #3
+    ldp x1, x3, [x2]              // return point | register << 56, at its hash or one place on
+    eor x2, x1, x29
+    lsl x2, x2, #8
+    cbz x2, 5f
+    mov x1, x3
+    eor x2, x1, x29
+    lsl x2, x2, #8
+    cbnz x2, 3f                   // no clock gate
+5:  lsr x1, x1, #56
+    asr x0, x0, #1
+    mrs x2, cntvct_el0
+    sub x2, x2, x0
+    str x2, [x30, #32]            // the frame's place of x4: free here
+    adr x3, 4f
+    add x3, x3, x1, lsl #4
+    ldp x0, x1, [x30, #0]
+    ldr x2, [x30, #16]
+    br x3
+    .p2align 4
+4:  .irp r, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 30, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28   // 18 has no quick way (clk_gate_add)
+    ldr x3, [x30, #24]
+    ldr x\r, [x30, #32]
+    ret x29
+    nop
+    .endr
+3:  // GANUPI end
     stp x4, x5, [x30, #32]
     stp x6, x7, [x30, #48]
     stp x8, x9, [x30, #64]
@@ -114,7 +156,11 @@ _dm_gate:
     mov x1, sp                // regs
     bl _gate_dispatch
     ldr x9, [sp, #784]
+    mrs x10, fpcr             // GANUPI: written only when a handler changed it: the write alone waits for everything before it (about 9 ns, of a gate's 72)
+    cmp x10, x9
+    b.eq 2f
     msr fpcr, x9
+2:
     ldr x9, [sp, #776]
     msr fpsr, x9
     ldr x9, [sp, #768]

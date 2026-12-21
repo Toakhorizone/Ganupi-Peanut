@@ -770,3 +770,11 @@ The guest address space, heaps, pools, virtual address memory and the allocators
 - **Cause:** SDK 0.12.17 sets fixed stack bounds before the stack-region GetInfo types existed.
 - **Fix:** After Horizon startup, use the host stack reservation only if the exported resource manager lies in writable SDK data and the initialized page bounds and guard match the legacy layout.
 - **Found on:** Minecraft: Story Mode - The Complete Adventure 1.0.0.
+
+### Every pool placement read the pages' protections from the kernel's text (Android)
+
+- **Symptom:** (GANUPI, Android) single long frames in a game that makes memory pools while it plays: 83 placements of 5 ms or more in 11 minutes of Captain Tsubasa 2, 748 ms of 1,536 placements spent on reading protections.
+- **Cause:** before a pool's memory takes the place of the guest's pages, the host must know which protection each page has, to put it back. It read `/proc/self/maps`, whose text is made anew on each read; the snapshot kept since then only helps where nothing changed, and a game's pages change all the time. The per-range query of newer kernels (`PROCMAP_QUERY`) is refused to apps by Android's SELinux rules.
+- **Fix:** the host writes down what its own `mmap`, `munmap`, `mprotect` and `mremap` calls left, one byte a page of the guest block (`vka_protmap.h`), and answers from it. A call that is still running makes its pages unknown (two threads may end in either order), and an unknown page is read from the text as before. The table is compared with the whole text on the maps thread at the start and once a minute; a difference turns it off for the run with a `[RED]` line. `DM_VK_MAPS=1,shadow=0` (live) goes without it.
+- **Found on:** [Captain Tsubasa 2: World Fighters](../../dm/games/01009720213B0000/README.md#memory), Lenovo TB323FU, 2026-12-21: 748 to 100 ms for the same 1,536 placements; one read of the text for 64 answers, 38 before.
+- **Check:** `make -C dm/host/tests android-protmap` (on the device: a model, and real calls of four threads against `/proc/self/maps`; without the count of running calls it finds about 2,000 wrong pages).

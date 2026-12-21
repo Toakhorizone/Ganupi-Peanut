@@ -29,6 +29,11 @@ int main(void) {
     CHECK(!vkpg_low_mem(1024, VKPG_MIN_AVAIL_MB) && !vkpg_low_mem(6000, VKPG_MIN_AVAIL_MB), "enough memory goes on (the reports start at 6-8 GB)");
     CHECK(!vkpg_low_mem(100, 0), "floor 0 = off");
     CHECK(!vkpg_low_mem(0, VKPG_MIN_AVAIL_MB), "not known = goes on");
+    // GANUPI: the step's threads: 4, and every core but one with 8 cores and 16 GB; never more than there are slots
+    CHECK(vkpg_threads(8, 15241) == 7, "8 cores, 16 GB: %d", vkpg_threads(8, 15241));
+    CHECK(vkpg_threads(8, 11500) == 4 && vkpg_threads(8, 7400) == 4 && vkpg_threads(6, 15241) == 4, "less RAM or fewer cores keep 4");
+    CHECK(vkpg_threads(0, 15241) == 4 && vkpg_threads(-1, 15241) == 4 && vkpg_threads(8, 0) == 4, "not known = 4");
+    CHECK(vkpg_threads(9, 23000) == VKPG_SLOTS && vkpg_threads(12, 23000) == VKPG_SLOTS, "a slot for each thread");
     printf("t_android_psoguard: %s\n", fails ? "FAILED" : "all passed");
     return fails != 0;
 }

@@ -722,6 +722,15 @@ $(B)/t_android_pend_race: t_android_pend_race.c $(VKA)/vka_pend.h | $(B)
 android-pend-race: $(B)/t_android_pend_race
 	$(B)/t_android_pend_race
 # PEANUTS end
+# GANUPI begin: the guest block's page protections as the host's own memory calls set them (vka_protmap.h; vka_mem.c prot_runs): threads whose calls cross, against a model
+# and, on Linux and Android, against /proc/self/maps. Built with run; android-protmap builds and runs it
+run: $(B)/t_android_protmap
+$(B)/t_android_protmap: t_android_protmap.c $(VKA)/vka_protmap.h | $(B)
+	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=undefined -pthread -o $@ t_android_protmap.c
+.PHONY: android-protmap
+android-protmap: $(B)/t_android_protmap
+	$(B)/t_android_protmap
+# GANUPI end
 # PEANUTS begin: the resolution scale's arithmetic (vka_resscale.h; vka_tex.c vka_resscale.inc, DM_RES_SCALE): the factor, image sizes, rectangles, the table of
 # shapes kept at 1x and the scan of a module for the translator's scale code. Built with run; android-resscale builds and runs it
 run: $(B)/t_android_resscale
@@ -872,6 +881,14 @@ android-warmnote: $(B)/t_android_warmnote
 # PEANUTS end
 $(B)/t_android_fpenv: t_android_fpenv.c $(VKA)/vka_fpenv.h | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -I.. -o $@ t_android_fpenv.c
+# GANUPI: the clock gates' quick way (../clkgate.h) through the real gate, ../entry.S as the Android build assembles it. It needs an arm64 Android device, so it is built with the
+# NDK (NDK_CLANG = its clang) and is not part of `run`: make android-clkgate NDK_CLANG=<ndk>/toolchains/llvm/prebuilt/<host>/bin/clang, with a device on adb
+$(B)/t_android_clkgate: t_android_clkgate.c ../clkgate.h ../entry.S ../../../android/host/macho_asm_to_elf.py | $(B)
+	python3 ../../../android/host/macho_asm_to_elf.py ../entry.S $(B)/clkgate_entry.S
+	$(NDK_CLANG) --target=aarch64-linux-android31 -O1 -g -Wall -Werror -Wno-unused-function -I.. -o $@ t_android_clkgate.c $(B)/clkgate_entry.S
+.PHONY: android-clkgate
+android-clkgate: $(B)/t_android_clkgate
+	adb push $(B)/t_android_clkgate /data/local/tmp/ && adb shell /data/local/tmp/t_android_clkgate
 # PEANUTS: the EGL attribute lists of the Android GL layer (vka_glattr.h; vka_gl.c)
 $(B)/t_android_glattr: t_android_glattr.c $(VKA)/vka_glattr.h | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -I.. -o $@ t_android_glattr.c

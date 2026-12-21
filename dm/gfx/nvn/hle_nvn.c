@@ -472,7 +472,9 @@ static void shp_remove(int i) {   // caller holds g_shp_mu, inside shp_wbegin / 
         atomic_store_explicit(&g_shp_hi[k], atomic_load_explicit(&g_shp_hi[k + 1], memory_order_relaxed), memory_order_relaxed); g_shp[k] = g_shp[k + 1]; }
     atomic_store_explicit(&g_shp_n, n - 1, memory_order_relaxed);
 }
+static shpm_t g_shp_map;   // GANUPI: where such pools have been (nvn_shpcache.h)
 static void shp_add(const pool_t *o, uint64_t gen) {   // nvnMemoryPoolInitialize: a pool with storage and SHADER_CODE
+    shpm_add(&g_shp_map, (uint64_t)(uintptr_t)o->mem, (uint64_t)(uintptr_t)o->mem + o->size);
     pthread_mutex_lock(&g_shp_mu); shp_wbegin();
     int n = atomic_load_explicit(&g_shp_n, memory_order_relaxed);
     for (int i = 0; i < n; i++) if (g_shp[i].p == o) { shp_remove(i); n--; break; }   // initialized again without a Finalize
@@ -556,7 +558,8 @@ static void shp_bind_slow(int k, uint64_t a, uint64_t n) {
     uint64_t pa, pn;
     if (shp_use(k, a, n, &pa, &pn) == 2 && !g_shp_place) mtl_pool_need((const void *)(uintptr_t)pa, pn, "a command naming an address in a shader-code pool");
 }
-static inline void shp_bind(int k, uint64_t a, uint64_t n) { if (a && __builtin_expect(atomic_load_explicit(&g_shp_n, memory_order_relaxed) != 0, 0)) shp_bind_slow(k, a, n); }
+static inline void shp_bind(int k, uint64_t a, uint64_t n) {
+    if (a && __builtin_expect(atomic_load_explicit(&g_shp_n, memory_order_relaxed) != 0, 0) && !shpm_none(&g_shp_map, a, n)) shp_bind_slow(k, a, n); }   // GANUPI: shpm_none
 static void shp_report(uint64_t presents) {
     if (!(presents == 60 || presents == 300 || (presents && presents % 1800 == 0))) return;
     { char fb[420]; if (dm_gfx_fileback_line(fb, sizeof fb)) LOG("[nvn] file-backed pools at present %llu: %s", (unsigned long long)presents, fb); }   // (DM_MEM_FILEBACK; the per-pool lines stop at 8, then every 64th)
@@ -1805,15 +1808,14 @@ NVN(nvnCommandBufferSetDepthRange, void, NVNcommandBuffer *c, float n, float f) 
 static pthread_mutex_t g_psi_mu = PTHREAD_MUTEX_INITIALIZER;
 static prog_snap_t **g_psi; static size_t g_psi_cap, g_psi_n;   // open addressing by the copy's hash
 enum { PSI_CAP = 1u << 20 };   // copies kept at most (168 MB); past it a record carries its copy, as before
-static uint64_t psi_hash(const prog_snap_t *s) { const uint8_t *b = (const uint8_t *)s; uint64_t h = 1469598103934665603ull; for (size_t i = 0; i < sizeof *s; i++) h = (h ^ b[i]) * 1099511628211ull; return h; }
 static const prog_t *prog_intern(const prog_t *g, const uint8_t (*key)[8], uint8_t ok) {
     prog_snap_t s; memset(&s, 0, sizeof s);   // (the padding too: the copy's bytes are its identity)
     if (nvn_prog_snap(&s, g, key, ok) != &s.p) return g;   // no initialized program: as is
-    uint64_t h = psi_hash(&s); const prog_t *out = NULL;
+    uint64_t h = nvn_prog_snap_hash(&s); const prog_t *out = NULL;
     pthread_mutex_lock(&g_psi_mu);
     if (g_psi_n * 2 >= g_psi_cap && g_psi_n < PSI_CAP) {   // grow to keep the table at most half full
         size_t nc = g_psi_cap ? g_psi_cap * 2 : 4096; prog_snap_t **nt = calloc(nc, sizeof *nt);
-        if (nt) { for (size_t i = 0; i < g_psi_cap; i++) if (g_psi[i]) { size_t j = psi_hash(g_psi[i]) & (nc - 1); while (nt[j]) j = (j + 1) & (nc - 1); nt[j] = g_psi[i]; }
+        if (nt) { for (size_t i = 0; i < g_psi_cap; i++) if (g_psi[i]) { size_t j = nvn_prog_snap_hash(g_psi[i]) & (nc - 1); while (nt[j]) j = (j + 1) & (nc - 1); nt[j] = g_psi[i]; }
                   free(g_psi); g_psi = nt; g_psi_cap = nc; }
     }
     if (g_psi_cap && g_psi_n * 2 < g_psi_cap) {
@@ -3796,11 +3798,7 @@ static int write_region_bl(const tex_t *t, unsigned level, unsigned layer, const
     uint64_t off_hi = nvn_bl_offset(x0 + (uint32_t)wb - 1, y0 + (uint32_t)hb - 1, 0, lb, rows, th, td) + 1;
     if (off_hi < off_lo || base + off_hi > t->L.size) return -1;
     dm_guest_write_prepare(t->mem + base + off_lo, (size_t)(off_hi - off_lo));
-    for (size_t y = 0; y < hb; y++)
-        for (size_t x = 0; x < wb;) {   // 16-byte runs are contiguous within a GOB
-            uint32_t bx = x0 + (uint32_t)x; size_t n = 16 - bx % 16; if (n > wb - x) n = wb - x;
-            memcpy(t->mem + base + nvn_bl_offset(bx, y0 + (uint32_t)y, 0, lb, rows, th, td), src + y * row + x, n); x += n;
-        }
+    nvn_swizzle_rect(t->mem + base, x0, y0, (uint32_t)wb, (uint32_t)hb, lb, th, td, src, row);   // GANUPI: a GOB at a time (was nvn_bl_offset and a memcpy for every 16 bytes)
     return 0;
 }
 static void write_texels(const tex_t *t, const view_t *v, const NVNcopyRegion *r, const uint8_t *src, size_t row, size_t img) {

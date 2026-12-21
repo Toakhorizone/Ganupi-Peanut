@@ -4,6 +4,7 @@
 #include "hle.h"
 #include <stdatomic.h>
 #include "sa_align.h"
+#include "clkgate.h"   // GANUPI: the quick way for reads of the system counter
 
 // ---------- Side table ----------
 #define OM_SIZE (1u << 18)
@@ -52,16 +53,52 @@ static int detclock_cfg(void) {
     static int c = -1; if (c < 0) { const char *e = getenv("DM_DETCLOCK"); g_gdet_step = e ? strtoull(e, 0, 0) : 0; c = g_gdet_step > 0; }
     return c;
 }
-static uint64_t wall_guest_ns(void) { return atomic_load(&g_gfz) ? atomic_load(&g_gfrozen) : now_ns() - atomic_load(&g_glag); }
+// GANUPI begin: what the guest clock counts. Where the device's counter runs at the console's 19.2 MHz, the guest clock is that counter less a constant, in its own ticks, so that
+// the gate can read it in place (clkgate.h) and every other reader of the guest clock agrees with it; elsewhere, and with DM_CLOCK_FAST=0 at the start, now_ns() in ns as before.
+// It starts where CLOCK_MONOTONIC stands. The counter runs on in deep sleep, where that clock stops, but an app in the background has its guest clock frozen before the device sleeps.
+// g_gfrozen and g_glag are in these units
+static pthread_once_t g_clk_once = PTHREAD_ONCE_INIT; static int g_clk_tick; static uint64_t g_clk_base;
+static uint64_t clk_counter(void) {
+#if defined(__aarch64__)
+    uint64_t v; __asm__ volatile("isb\n mrs %0, cntvct_el0" : "=r"(v)); return v;
+#else
+    return 0;
+#endif
+}
+static void clk_init(void) {
+#if defined(__ANDROID__) && defined(__aarch64__)
+    uint64_t f; __asm__("mrs %0, cntfrq_el0" : "=r"(f));
+    const char *e = getenv("DM_CLOCK_FAST"); int on = !e || !*e || atoi(e);
+    if (f == 19200000 && on) { g_clk_base = clk_counter() - now_ns() * 12 / 625; g_clk_tick = 1; }
+    LOG("guest clock: %s (device counter %.2f MHz%s)", g_clk_tick ? "the device's counter, read in place by the clock gates" : "CLOCK_MONOTONIC", (double)f / 1e6, on ? "" : ", DM_CLOCK_FAST=0");
+#endif
+}
+static uint64_t clk_now(void) { pthread_once(&g_clk_once, clk_init); return g_clk_tick ? clk_counter() - g_clk_base : now_ns(); }
+static uint64_t clk_ns(uint64_t u) { return g_clk_tick ? u * 625 / 12 : u; }
+static uint64_t wall_guest_clk(void) { return atomic_load(&g_gfz) ? atomic_load(&g_gfrozen) : clk_now() - atomic_load(&g_glag); }
+static uint64_t wall_guest_ns(void) { return clk_ns(wall_guest_clk()); }
+// The gate's word (clkgate.h) after a change of the clock's state; call with g_gfz_mu held. off: DM_CLOCK_FAST=0 from the live control
+static int g_clk_off;
+static void clk_word_set(void) {
+    clk_now();
+    int quick = g_clk_tick && !g_clk_off && !detclock_cfg() && !dm_sdk_ounce() && !atomic_load(&g_gfz);
+    atomic_store(&dm_clk_word, quick ? clk_gate_word(g_clk_base + atomic_load(&g_glag)) : 0);
+}
+// GANUPI end
 uint64_t guest_ns(void) { return atomic_load(&g_gdet_on) ? atomic_load(&g_gdet) : wall_guest_ns(); }
 // The system counter on that clock: 19.2 MHz on the Switch, 31.25 MHz (32 ns a tick) on the Switch 2, whose SDK reads cntpct_el0 and converts with that rate
 // (nn::os::GetSystemTickFrequency answers 0x1dcd650, sdk 20.5.19 Ounce). Read at 19.2 MHz, every tick span a Switch 2 game measured came out 1.63 times too short, and the
 // same clock's GPU timestamps 1.63 times too late: Donkey Kong Bananza's frame-rate controller took its frame for seconds long and held it at 20 fps (present interval 3)
-uint64_t guest_ticks(void) { return dm_sdk_ounce() ? guest_ns() / 32 : guest_ns() * 12 / 625; }
+uint64_t guest_ticks(void) {
+    if (g_clk_tick && !dm_sdk_ounce() && !atomic_load(&g_gdet_on)) return wall_guest_clk();   // GANUPI: in ticks already, the same count the gate reads
+    return dm_sdk_ounce() ? guest_ns() / 32 : guest_ns() * 12 / 625;
+}
+static void clk_live(void);   // GANUPI: below
 int dm_detclock_enabled(void) { return detclock_cfg() && atomic_load(&g_gdet_on); }
 void dm_guest_frame_tick(void) {
     crash_watch_frame();
-    atomic_fetch_add(&g_guest_frame, 1);
+    uint64_t fn = atomic_fetch_add(&g_guest_frame, 1);
+    if (fn == 0 || !(fn & 63)) clk_live();   // GANUPI
     if (!detclock_cfg()) return;
     if (!atomic_load(&g_gdet_on)) {
         atomic_store(&g_gdet, wall_guest_ns()); atomic_store(&g_gdet_on, 1);
@@ -70,8 +107,9 @@ void dm_guest_frame_tick(void) {
     if (!atomic_load(&g_gfz)) { atomic_fetch_add(&g_gdet, g_gdet_step); dm_guest_clock_advanced(); }
 }
 static void guest_clock_freeze_apply(int on) {
-    if (on && !atomic_load(&g_gfz)) { atomic_store(&g_gfrozen, now_ns() - atomic_load(&g_glag)); atomic_store(&g_gfz, 1); }
-    else if (!on && atomic_load(&g_gfz)) { atomic_store(&g_glag, now_ns() - atomic_load(&g_gfrozen)); atomic_store(&g_gfz, 0); }
+    // GANUPI: clk_now() for now_ns() (above), and the gate's word: off before the clock stops, back once it runs
+    if (on && !atomic_load(&g_gfz)) { atomic_store(&dm_clk_word, 0); atomic_store(&g_gfrozen, clk_now() - atomic_load(&g_glag)); atomic_store(&g_gfz, 1); }
+    else if (!on && atomic_load(&g_gfz)) { atomic_store(&g_glag, clk_now() - atomic_load(&g_gfrozen)); atomic_store(&g_gfz, 0); clk_word_set(); }
 }
 // Freezing has several unrelated reasons (0 freeze tick for testing / loading screen, 1 App in background, 2 system keyboard up): freeze if any holds, release only when all are lifted --
 // otherwise "switch to background and back while the keyboard is up" would be released early by the unfreeze on returning to foreground
@@ -96,6 +134,12 @@ void guest_clock_freeze_for(int reason, int on) {
     pthread_mutex_unlock(&g_gfz_mu);
 }
 void guest_clock_freeze(int on) { guest_clock_freeze_for(0, on); }
+// GANUPI: on the first present and every 64th: the gate's word for the first time, and DM_CLOCK_FAST from the live control (0: the long way over the same clock, to compare)
+static void clk_live(void) {
+    const char *e = getenv("DM_CLOCK_FAST"); int off = e && *e && !atoi(e);
+    if (atomic_load(&g_guest_frame) > 1 && off == g_clk_off) return;
+    pthread_mutex_lock(&g_gfz_mu); g_clk_off = off; clk_word_set(); pthread_mutex_unlock(&g_gfz_mu);
+}
 // The suspended application (Android: the game paused by the user or on its return, and in the background; nxhost_lifecycle). The clock freeze above stops only the threads
 // that read the clock: guest sleeps and timed waits run on host time, so a thread looping on a timed wait, a sleep, a yield or a spin gate went on waking hundreds of times a
 // second with the game frozen, which burns power for nothing. Horizon suspends the whole process; here each guest thread stops at its next SVC (hle.c gate_dispatch), spin

@@ -119,6 +119,34 @@ static int move(const nvn_texdesc *d, unsigned level, unsigned layer, uint8_t *b
     return 0;
 }
 
+// GANUPI: see nvn_deswizzle.h. The same GOB walk as move(): a movie's frame (WriteTexels of a whole 1080p plane) went through nvn_bl_offset and a memcpy of a run-time length for every
+// 16 bytes, 17 % of a core in Burnout Paradise's 720p movies
+void nvn_swizzle_rect(uint8_t *bl, uint32_t x0, uint32_t y0, uint32_t wb, uint32_t hb, uint32_t row_bytes, unsigned th, unsigned td, const uint8_t *src, size_t pitch) {
+    static const uint16_t kox1[4] = {0, 32, 256, 288}, koy1[8] = {0, 16, 64, 80, 128, 144, 192, 208};   // as in move()
+    static const uint16_t kox2[4] = {0, 64, 256, 320}, koy2[8] = {0, 16, 32, 48, 128, 144, 160, 176};
+    const uint16_t *kox = nvn_gob_switch2 ? kox2 : kox1, *koy = nvn_gob_switch2 ? koy2 : koy1;
+    uint32_t bh = 1u << th, x1 = x0 + wb, y1 = y0 + hb;
+    uint64_t block = 512ull << (th + td), gobs_x = ((uint64_t)row_bytes + 63) >> 6;
+    for (uint32_t band = y0 & ~7u; band < y1; band += 8) {
+        uint32_t k0 = band < y0 ? y0 - band : 0, k1 = y1 - band < 8 ? y1 - band : 8;   // the band's rows k0..k1-1 are in the rectangle
+        uint8_t *gob = bl + (uint64_t)(band >> (3 + th)) * gobs_x * block + (uint64_t)((band & (8 * bh - 1)) >> 3) * 512 + (uint64_t)(x0 >> 6) * block;
+        const uint8_t *from = src + (size_t)(band + k0 - y0) * pitch;   // the source row of k0
+        for (uint32_t gx = x0 & ~63u; gx < x1; gx += 64, gob += block) {
+            if (gx >= x0 && x1 - gx >= 64 && k1 - k0 == 8) {   // a whole GOB
+                const uint8_t *px = from + (gx - x0);
+                for (int k = 0; k < 8; k++, px += pitch) { uint8_t *s = gob + koy[k]; for (int q = 0; q < 4; q++) memcpy(s + kox[q], px + q * 16, 16); }
+                continue;
+            }
+            for (uint32_t q = 0; q < 4; q++) {
+                uint32_t a = gx + q * 16, b = a + 16; if (a < x0) a = x0; if (b > x1) b = x1; if (a >= b) continue;   // this 16-byte piece's bytes that the rectangle has
+                uint8_t *st = gob + kox[q] + (a & 15); const uint8_t *px = from + (a - x0);
+                if (b - a == 16) for (uint32_t k = k0; k < k1; k++, px += pitch) memcpy(st + koy[k], px, 16);
+                else             for (uint32_t k = k0; k < k1; k++, px += pitch) memcpy(st + koy[k], px, b - a);
+            }
+        }
+    }
+}
+
 int nvn_deswizzle(const nvn_texdesc *d, unsigned level, unsigned layer, const void *src, void *dst, size_t dst_pitch) {
     return move(d, level, layer, (uint8_t *)src, (uint8_t *)dst, dst_pitch, 1, 0, UINT32_MAX);
 }

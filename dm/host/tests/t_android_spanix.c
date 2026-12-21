@@ -2,7 +2,8 @@
 // (appends, the coalescing of an opaque write or an inline update into the newest place, commits, parts, the compaction of done writes), with every lookup made both
 // ways after each change: the linear scans vka_tex.c made before and the walks over the index's candidates it makes now. The overlay's bytes, the upload's
 // content and cap, vka_tex_gw_since and vka_tex_gw_tbuf_pending must be the same, and the overlay (newest first) refuses only where a byte map says an opaque
-// write or a hazardous copy still shows; then sparse indexes asked for ranges wider than their cells, and the covered ranges
+// write or a hazardous copy still shows; then sparse indexes asked for ranges wider than their cells, and the covered ranges. GANUPI: the overlay over the entries no newer
+// one covers (GWIX_TOP) beside the overlay over every entry, and a constants run (a few KiB rewritten over and over) whose overlays must stay short
 #include <stdio.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -21,16 +22,26 @@ enum { GW_COPY, GW_FILL, GW_UPDATE, GW_OPAQUE };
 typedef struct { uint64_t lo, hi, src, seq, fence; uint32_t kind, value; uint8_t *data; uint8_t queued; } gw_t;
 #define MEM (4u << 20)
 static uint8_t mem[MEM];   // guest memory: what a copy reads at its source
-static gw_t *g_gw; static int g_ngw, g_gwcap; static uint64_t g_gwseq = 1, done;
+static gw_t *g_gw; static int g_ngw, g_gwcap; static uint64_t g_gwseq = 1, done; static int g_gw_tb;   // g_gw_tb: the storage texel buffers' stores kept, counted as vka_tex.c counts them
 
 // The indexes as vka_tex.c keeps them
-enum { GWIX_ALL, GWIX_TB, GWIX_N };
-static vksx g_gwix[GWIX_N] = {{.shift = 12, .max_cells = 64}, {.shift = 12, .max_cells = 64}};
+enum { GWIX_ALL, GWIX_TB, GWIX_TOP, GWIX_N };
+static vksx g_gwix[GWIX_N] = {{.shift = 12, .max_cells = 64}, {.shift = 12, .max_cells = 64}, {.shift = 12, .max_cells = 64}};
 static uint64_t *g_gwbits[2];
 static vksx_cover g_gwcov;
-static int gwix_in(const gw_t *w, int k) { return k == GWIX_ALL || (w->kind == GW_OPAQUE && w->value); }
+static int gwix_in(const gw_t *w, int k) { return k != GWIX_TB || (w->kind == GW_OPAQUE && w->value); }
+static int gwix_hidden(const void *ctx, uint32_t p, uint64_t *lo, uint64_t *hi) {
+    const gw_t *w = ctx, *x = &g_gw[p];
+    *lo = x->lo; *hi = x->hi;
+    return x < w && x->lo >= w->lo && x->hi <= w->hi && (!w->fence || (x->fence && x->fence <= w->fence));
+}
 static void gwix_unindex_from(int from) { for (int j = from; j < g_ngw; j++) for (int k = 0; k < GWIX_N; k++) if (gwix_in(&g_gw[j], k)) vksx_remove(&g_gwix[k], (uint32_t)j, g_gw[j].lo, g_gw[j].hi); }
-static void gwix_index_from(int from) { for (int j = from; j < g_ngw; j++) for (int k = 0; k < GWIX_N; k++) if (gwix_in(&g_gw[j], k)) vksx_insert(&g_gwix[k], (uint32_t)j, g_gw[j].lo, g_gw[j].hi); }
+static void gwix_index_from(int from) {
+    for (int j = from; j < g_ngw; j++) for (int k = 0; k < GWIX_N; k++) if (gwix_in(&g_gw[j], k)) {
+        if (k == GWIX_TOP) vksx_hide(&g_gwix[k], g_gw[j].lo, g_gw[j].hi, gwix_hidden, &g_gw[j]);
+        vksx_insert(&g_gwix[k], (uint32_t)j, g_gw[j].lo, g_gw[j].hi);
+    }
+}
 static const uint64_t *gwix_query(int k, int depth, uint64_t a, uint64_t b) { vksx_query(&g_gwix[k], a, b, (uint32_t)g_ngw, g_gwbits[depth]); return g_gwbits[depth]; }
 static void gw_grow(void) {
     if (g_ngw < g_gwcap) return;
@@ -44,7 +55,7 @@ static void gw_add(int kind, uint64_t dst, uint64_t n, uint64_t src, uint32_t va
     if (kind == GW_OPAQUE)
         for (int i = g_ngw - 1; i >= 0 && i >= g_ngw - 16 && !g_gw[i].fence; i--) if (g_gw[i].kind == GW_OPAQUE && g_gw[i].lo == dst && g_gw[i].hi == dst + n) {
             gwix_unindex_from(i);
-            gw_t w = g_gw[i]; memmove(&g_gw[i], &g_gw[i + 1], (size_t)(g_ngw - 1 - i) * sizeof *g_gw); w.seq = g_gwseq++; w.value |= value; g_gw[g_ngw - 1] = w;
+            gw_t w = g_gw[i]; memmove(&g_gw[i], &g_gw[i + 1], (size_t)(g_ngw - 1 - i) * sizeof *g_gw); w.seq = g_gwseq++; if (value && !w.value) g_gw_tb++; w.value |= value; g_gw[g_ngw - 1] = w;
             gwix_index_from(i); return; }
     if (kind == GW_UPDATE)
         for (int i = g_ngw - 1; i >= 0 && i >= g_ngw - 16 && !g_gw[i].fence; i--) {
@@ -60,12 +71,15 @@ static void gw_add(int kind, uint64_t dst, uint64_t n, uint64_t src, uint32_t va
     uint8_t *cp = NULL; if (kind == GW_UPDATE) { cp = malloc(n); memcpy(cp, data, n); }
     g_gw[g_ngw++] = (gw_t){dst, dst + n, src, g_gwseq++, 0, (uint32_t)kind, value, cp};
     gwix_index_from(g_ngw - 1);
+    if (kind == GW_OPAQUE && value) g_gw_tb++;
 }
 static void commit(uint64_t fence) { for (int i = g_ngw - 1; i >= 0 && !g_gw[i].fence; i--) g_gw[i].fence = fence; }
 static void part(void) { for (int i = g_ngw - 1; i >= 0 && !g_gw[i].fence && !g_gw[i].queued; i--) g_gw[i].queued = 1; }
+// vka_tex.c gml_entry: a raw store log's range, an opaque write that comes in done, over writes that may not be
+static void logged(uint64_t lo, uint64_t hi, uint64_t fence) { gw_grow(); g_gw[g_ngw++] = (gw_t){lo, hi, 0, g_gwseq++, fence, GW_OPAQUE, 0, NULL, 0}; gwix_index_from(g_ngw - 1); }
 static void retire(void) {   // vka_tex_prepare: the done writes leave
     int k = 0;
-    for (int i = 0; i < g_ngw; i++) { gw_t *w = &g_gw[i]; if (!w->fence || w->fence > done) { g_gw[k++] = *w; continue; } free(w->data); }
+    for (int i = 0; i < g_ngw; i++) { gw_t *w = &g_gw[i]; if (!w->fence || w->fence > done) { g_gw[k++] = *w; continue; } if (w->kind == GW_OPAQUE && w->value) g_gw_tb--; free(w->data); }
     if (k != g_ngw) { g_ngw = k; for (int x = 0; x < GWIX_N; x++) vksx_clear(&g_gwix[x]); gwix_index_from(0); }
 }
 
@@ -168,12 +182,13 @@ static void gw_put(const gw_t *w, uint8_t *c, uint64_t a, uint64_t lo, uint64_t 
     else if (w->kind == GW_FILL) { for (uint64_t k = lo; k < hi; k++) { uint32_t v = w->value; c[k - a] = ((const uint8_t *)&v)[(k - w->lo) & 3]; } }
     else if (w->kind == GW_UPDATE) memcpy(c + (lo - a), w->data + (lo - w->lo), hi - lo);
 }
-static int overlay_new(uint64_t a, uint64_t n, uint8_t *c) {
+static uint64_t g_steps;
+static int overlay_by(int ix, uint64_t a, uint64_t n, uint8_t *c) {
     uint64_t b = a + n; int ok = 1;
-    const uint64_t *cand = gwix_query(GWIX_ALL, 0, a, b);
+    const uint64_t *cand = gwix_query(ix, 0, a, b);
     g_gwcov.n = 0;
     for (int i = vksx_prev(cand, g_ngw - 1); i >= 0; i = vksx_prev(cand, i - 1)) {
-        const gw_t *w = &g_gw[i];
+        const gw_t *w = &g_gw[i]; g_steps++;
         if ((w->fence && w->fence <= done) || w->hi <= a || w->lo >= b) continue;
         uint64_t lo = w->lo > a ? w->lo : a, hi = w->hi < b ? w->hi : b;
         if (vksx_covers(&g_gwcov, lo, hi)) continue;
@@ -192,6 +207,7 @@ static int overlay_new(uint64_t a, uint64_t n, uint8_t *c) {
     }
     return ok;
 }
+static int overlay_new(uint64_t a, uint64_t n, uint8_t *c) { return overlay_by(GWIX_TOP, a, n, c); }
 static uint8_t *content_new(uint64_t a, uint64_t n, uint64_t *seen) {
     uint64_t b = a + n, cap = g_gwseq - 1; uint8_t *c = NULL;
     const uint64_t *cand = gwix_query(GWIX_ALL, 0, a, b);
@@ -234,9 +250,30 @@ static void span(uint64_t *lo, uint64_t *hi, int hot) {
     *lo = base; *hi = base + n < MEM ? base + n : MEM;
 }
 
+// GANUPI: constants as Ori and the Will of the Wisps writes them: a few KiB of blocks rewritten all through a frame with three frames pending, read back draw after draw
+static void constants(void) {
+    static uint8_t d[256], o1[8192], o2[8192]; uint64_t fence = 0, top = 0, all = 0; done = 0;
+    for (int frame = 0; frame < 60; frame++) {
+        for (int draw = 0; draw < 700; draw++) {
+            uint64_t blk = below(40), n = 64 * (1 + below(4)), at = (1u << 20) + 256 * blk; for (int k = 0; k < 256; k++) d[k] = (uint8_t)rnd();
+            gw_add(GW_UPDATE, at, n, 0, 0, d);
+            if (draw % 140 == 139) { commit(++fence); }
+            uint64_t a = (1u << 20) + 256 * below(40), sz = below(2) ? 256 : 8192;
+            memset(o1, 0xAA, sizeof o1); memset(o2, 0xAA, sizeof o2);
+            g_steps = 0; int r1 = overlay_by(GWIX_ALL, a, sz, o1); all += g_steps; g_steps = 0; int r2 = overlay_by(GWIX_TOP, a, sz, o2); top += g_steps;
+            CHECK(r1 == r2 && !memcmp(o1, o2, sizeof o1), "constants differ at %#llx+%#llx", (unsigned long long)a, (unsigned long long)sz);
+        }
+        if (fence > 15) { done = fence - 15; retire(); }
+    }
+    CHECK(top * 5 < all, "the overlay still walks covered writes: %llu steps, %llu over every entry", (unsigned long long)top, (unsigned long long)all);
+    printf("t_android_spanix: constants: %llu steps over the uncovered writes, %llu over every one\n", (unsigned long long)top, (unsigned long long)all);
+    for (int i = 0; i < g_ngw; i++) free(g_gw[i].data);
+    g_ngw = 0; for (int x = 0; x < GWIX_N; x++) vksx_clear(&g_gwix[x]);
+}
+
 static void gw_runs(void) {
     for (int i = 0; i < MEM; i++) mem[i] = (uint8_t)(i * 31 + 7);
-    long checks = 0, refused = 0, covered_early = 0, accepted_now = 0;
+    long any_tb = 0, no_tb = 0, checks = 0, refused = 0, covered_early = 0, accepted_now = 0;
     for (int round = 0; round < 24; round++) {
         uint64_t fence = 0; done = 0;
         for (int step = 0; step < 700; step++) {
@@ -259,6 +296,7 @@ static void gw_runs(void) {
             case 14: commit(++fence); break;
             case 15: part(); break;
             case 16: case 17: if (done < fence) done++; retire(); break;
+            case 18: if (done && (!g_ngw || g_gw[g_ngw - 1].fence)) { if (below(2) && g_ngw) { const gw_t *w = &g_gw[below(g_ngw)]; lo = w->lo; hi = w->hi; } else span(&lo, &hi, hot); logged(lo, hi, done); } break;
             default: break;
             }
             for (int q = 0; q < 4; q++) {
@@ -276,6 +314,7 @@ static void gw_runs(void) {
                 if (r2) { memset(o1, 0xAA, n); overlay_all(a, n, o1); CHECK(!memcmp(o1, o2, n), "overlay bytes differ from every write applied at %#llx+%#llx", (unsigned long long)a, (unsigned long long)n); }
                 covered_early += r2 && g_gwcov.n == 1 && vksx_covers(&g_gwcov, a, b);
                 CHECK(overlay_new(a, n, NULL) == r2, "overlay answer without bytes");
+                memset(o1, 0xAA, n); CHECK(overlay_by(GWIX_ALL, a, n, o1) == r2 && (!r2 || !memcmp(o1, o2, n)), "overlay over the uncovered entries differs from every entry's at %#llx+%#llx", (unsigned long long)a, (unsigned long long)n);
                 refused += !r2; accepted_now += r2 && !r1;
                 free(o1); free(o2);
                 uint64_t s1, s2; uint8_t *c1 = content_old(a, n, &s1), *c2 = content_new(a, n, &s2);
@@ -285,14 +324,17 @@ static void gw_runs(void) {
                 CHECK(since_old(a, n, seq) == since_new(a, n, seq), "gw_since differs");
                 CHECK(tbuf_old(a, n) == tbuf_new(a, n), "tbuf_pending differs");
                 CHECK(tbuf_old(0, UINT64_MAX) == tbuf_new(0, UINT64_MAX), "tbuf_pending (all of memory) differs");
+                CHECK(tbuf_old(0, UINT64_MAX) == (g_gw_tb != 0), "tbuf_pending (all of memory) differs from the count %d", g_gw_tb); any_tb += g_gw_tb != 0; no_tb += !g_gw_tb;
                 checks++;
             }
         }
         for (int i = 0; i < g_ngw; i++) free(g_gw[i].data);
-        g_ngw = 0; for (int x = 0; x < GWIX_N; x++) vksx_clear(&g_gwix[x]);
+        g_ngw = 0; g_gw_tb = 0; for (int x = 0; x < GWIX_N; x++) vksx_clear(&g_gwix[x]);
     }
+    CHECK(any_tb > 1000 && no_tb > 100, "too few cases of the count: %ld with a store kept, %ld without", any_tb, no_tb);
     CHECK(checks > 60000 && refused > 1000 && covered_early > 1000 && accepted_now > 100, "too few cases: %ld checks, %ld refused, %ld covered early, %ld known only newest first", checks, refused, covered_early, accepted_now);
     printf("t_android_spanix: %ld lookups both ways (%ld refused, %ld overlays stopped once covered, %ld known only newest first)\n", checks, refused, covered_early, accepted_now);
+    constants();
     for (int x = 0; x < GWIX_N; x++) vksx_free(&g_gwix[x]);
     free(g_gw); free(g_gwbits[0]); free(g_gwbits[1]); free(g_gwcov.r);
 }
@@ -336,8 +378,37 @@ static void cover(void) {
     }
 }
 
+// GANUPI: spans sorted by start and searched back from a write's end by the largest end so far (vksx_reach; vka_tex_prepare's images under the done GPU writes): the spans it
+// meets against all of them, over random sets with many small spans, a few huge ones and spans at one address; and the steps it takes against the largest size's
+static int reach_cmp(const void *a, const void *b) { const uint64_t *x = a, *y = b; return x[0] < y[0] ? -1 : x[0] > y[0]; }
+static void reach(void) {
+    enum { N = 4000 }; static uint64_t v[N][2], e[N]; uint64_t steps = 0, wide = 0, found = 0;
+    for (int run = 0; run < 60; run++) {
+        int n = run < 3 ? run : 1 + (int)(rnd() % N); uint64_t big = 0;
+        for (int i = 0; i < n; i++) {
+            v[i][0] = 0x4000000000ull + (rnd() % (1u << 16)) * 4096; v[i][1] = rnd() % 200 ? 256 + rnd() % 65536 : (1 + rnd() % 32) << 20;
+            if (!(rnd() % 50)) v[i][1] = 0;
+            if (i && !(rnd() % 20)) v[i][0] = v[i - 1][0];
+            if (v[i][1] > big) big = v[i][1];
+        }
+        qsort(v, (size_t)n, sizeof *v, reach_cmp);
+        for (int i = 0; i < n; i++) e[i] = vksx_reach(i ? e[i - 1] : 0, v[i][0], v[i][1]);
+        for (int q = 0; q < 300; q++) {
+            uint64_t lo = 0x4000000000ull - 65536 + (rnd() % ((1u << 16) + 64)) * 4096 + rnd() % 4096, hi = lo + 1 + rnd() % 8192; int all = 0, met = 0;
+            for (int i = 0; i < n; i++) all += v[i][0] < hi && v[i][0] + v[i][1] > lo;
+            int from = 0; while (from < n && v[from][0] < hi) from++;
+            for (int j = from - 1; j >= 0 && e[j] > lo; j--) { steps++; met += v[j][0] + v[j][1] > lo; }
+            for (int j = from - 1; j >= 0 && v[j][0] + big > lo; j--) wide++;
+            found += (uint64_t)all; CHECK(all == met, "reach: run %d query %d: %d spans met of %d", run, q, met, all);
+        }
+    }
+    CHECK(vksx_reach(5, UINT64_MAX - 2, 10) == UINT64_MAX && vksx_reach(0, 0, 0) == 0, "reach: the ends of the address space");
+    CHECK(found > 1000 && steps < wide, "reach: %llu found, %llu steps against %llu", (unsigned long long)found, (unsigned long long)steps, (unsigned long long)wide);
+    printf("reach: %llu spans met in %llu steps, %llu by the largest size\n", (unsigned long long)found, (unsigned long long)steps, (unsigned long long)wide);
+}
 int main(void) {
     gw_runs();
+    reach();
     sparse_wide();
     cover();
     if (fails) { printf("t_android_spanix: %d failures\n", fails); return 1; }

@@ -1881,7 +1881,7 @@ void vka_pso_async_line(char *out, size_t n) {
 // The parts are compiled for the state most draws have (the base modules, one sample, no alpha test, filled polygons, no depth clamp, the depth mode of the last run):
 // a draw with another state misses as before (queued, skipped until made). Super Mario Odyssey sets 26,874 programs while it boots and draws with about 300 of them
 // in its first minute and a half: compiled as they were set, in order, the first run's draws waited behind them (14,156 skipped against 1,507), hence the list.
-// Switches (restart): DM_VK_PSO_PREP=0 no preparing step, DM_VK_PSO_PREP_THREADS (default 4) its threads, DM_VK_PSO_PREFETCH=0 no background compiles of the
+// Switches (restart): DM_VK_PSO_PREP=0 no preparing step, DM_VK_PSO_PREP_THREADS (default 4, or every core but one with 8 cores and 16 GB: vkpg_threads) its threads, DM_VK_PSO_PREFETCH=0 no background compiles of the
 // programs the game sets, DM_VK_PSO_LINK_NOW=0 no fetch and link on the frame path
 // A program: its stage keys as nvnProgramSetShaders makes them (prog_key), and the state its shader parts are keyed by when a draw asked for other than the usual
 // (all zero, samples 1: what a program set by the game or listed by the profile is prepared with). 64 bytes in the learned programs' file
@@ -1912,13 +1912,16 @@ static _Atomic uint64_t g_mr_unlisted, g_mr_state, g_mr_listed, g_pfill_n, g_pfi
 // The whole lists are prepared only where memory allows: the driver keeps a parts cache in memory once read (Super Mario Odyssey's 251 MB of parts: 460 MB more
 // at the end of the same route on the AYN Thor). Under 10000 MiB of RAM only the programs whose draws missed are learned and
 // prepared, not the profile's lists nor every program the game sets. DM_VK_PSO_PREP=2: the whole lists whatever the memory
-static int prep_full(void) {
-    static _Atomic int v = -1; int r = atomic_load(&v);
-    if (r >= 0) return r;
+static uint64_t mem_total_mb(void) {   // GANUPI: out of prep_full, for the step's threads too
     FILE *f = fopen("/proc/meminfo", "r"); char line[128]; uint64_t kb = 0;
     while (f && fgets(line, sizeof line, f)) if (!strncmp(line, "MemTotal:", 9)) { kb = strtoull(line + 9, NULL, 10); break; }
     if (f) fclose(f);
-    r = VKA_ENV("DM_VK_PSO_PREP", 1) >= 2 || (kb >> 10) >= (uint64_t)10000;
+    return kb >> 10;
+}
+static int prep_full(void) {
+    static _Atomic int v = -1; int r = atomic_load(&v);
+    if (r >= 0) return r;
+    r = VKA_ENV("DM_VK_PSO_PREP", 1) >= 2 || mem_total_mb() >= (uint64_t)10000;
     atomic_store(&v, r);
     return r;
 }
@@ -2268,7 +2271,7 @@ static void pp_prepare(void) {
     g_pp_total = (uint32_t)(g_npairs - g_pp_base_pairs) + (uint32_t)(g_nlearn - g_pp_base_learn);
     if (!g_pp_total) return;
     pg_open();
-    int nt = VKA_ENV("DM_VK_PSO_PREP_THREADS", 4); nt = nt < 1 ? 1 : nt > PP_MAXT ? PP_MAXT : nt;
+    int nt = VKA_ENV("DM_VK_PSO_PREP_THREADS", vkpg_threads((int)sysconf(_SC_NPROCESSORS_ONLN), mem_total_mb())); nt = nt < 1 ? 1 : nt > PP_MAXT ? PP_MAXT : nt;
     uint64_t t0 = now_ns(), last = t0;
     VLOG("preparing shaders: the shader parts of %u programs (%u of the profile, %u set by the game in earlier runs) on %d threads, before the game starts", g_pp_total,
          (unsigned)(g_npairs - g_pp_base_pairs), (unsigned)(g_nlearn - g_pp_base_learn), nt);

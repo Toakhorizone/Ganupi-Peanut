@@ -35,4 +35,8 @@ static inline size_t vkpg_absorb(const vkpg_inflight *f, uint64_t *list, size_t 
 }
 // 1 = stop the step: MemAvailable (MiB; 0 = not known) is under the floor (0 = no check)
 static inline int vkpg_low_mem(uint64_t avail_mb, uint64_t floor_mb) { return floor_mb && avail_mb && avail_mb < floor_mb; }
+// GANUPI: the step's threads when DM_VK_PSO_PREP_THREADS says nothing: 4, and every core but one on a phone with 8 or more cores and 16 GB of RAM. The game does not run
+// yet, so the other cores only idle. Less RAM keeps 4: one heavy program can take several GB, and more threads can be in one at a time. ncpu, total_mb: 0 = not known
+enum { VKPG_THREADS = 4, VKPG_WIDE_MB = 14000 };   // (MemTotal of a 16 GB phone: 15241 MiB on a Lenovo TB323FU)
+static inline int vkpg_threads(int ncpu, uint64_t total_mb) { return ncpu < 8 || total_mb < VKPG_WIDE_MB ? VKPG_THREADS : ncpu - 1 < VKPG_SLOTS ? ncpu - 1 : VKPG_SLOTS; }
 #endif

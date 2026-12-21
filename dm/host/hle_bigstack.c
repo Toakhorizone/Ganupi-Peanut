@@ -29,7 +29,7 @@ static void bs_init(void) { if (pthread_key_create(&g_bs_key, bs_free)) die("big
 uintptr_t dm_bigstack_top(uintptr_t sp);
 uintptr_t dm_bigstack_top(uintptr_t sp) {
     if (!dm_guest_as_contains(sp)) return 0;
-    pthread_once(&g_bs_once, bs_init);
+    if (!atomic_load_explicit(&g_bs_ready, memory_order_acquire)) pthread_once(&g_bs_once, bs_init);   // GANUPI: asked once a graphics command, so without the call
     uint8_t *top = pthread_getspecific(g_bs_key);
     if (!top) {
         uint8_t *m = mmap(NULL, BS_SIZE + BS_GUARD, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
