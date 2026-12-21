@@ -51,6 +51,9 @@ public final class StatsCapJvmTest {
         // a game with a profile fps_target starts at it unless the player set the main screen's cap (fps_target is column 41)
         Profile tgt = line("0100000000000004", "target 30", "", "", "", "", "");
         tgt.fpsTarget = 30;
+        check(FrameRateCaps.settingsLower(60, 30) && FrameRateCaps.settingsLower(0, 30) && FrameRateCaps.settingsLower(30, 20), "a lower cap set in Settings holds a game with a default of its own");
+        check(!FrameRateCaps.settingsLower(60, null) && !FrameRateCaps.settingsLower(60, -1) && !FrameRateCaps.settingsLower(60, 0), "Settings unset, on Default or on The game's own: the game's default");
+        check(!FrameRateCaps.settingsLower(30, 60) && !FrameRateCaps.settingsLower(30, 30) && !FrameRateCaps.settingsLower(FrameRateCaps.GAME_OWNED, 30), "Settings never raises a game's default");
         check(FrameRateCaps.targetDefault(tgt, null) == -1, "no main screen cap set: the profile's fps_target (-1, passed as nothing)");
         check(FrameRateCaps.targetDefault(tgt, -1) == -1, "main screen on Default: the profile's fps_target");
         check(FrameRateCaps.targetDefault(tgt, 60) == 60, "a main screen cap the player set still applies");

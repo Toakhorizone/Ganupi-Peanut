@@ -107,9 +107,10 @@ class DefaultLimit(unittest.TestCase):
         pace = body(prefs, 'static int paceCap(Context c, String titleId)')
         self.assertIn('boolean owned = FrameRateCaps.ownedBefore(p);', pace)
         self.assertIn('int defaultCap = owned ? FrameRateCaps.defaultLimit(p) :', pace)
+        self.assertIn('if (settingsCap(c, titleId)) own = fpsCap(c);', pace, "a lower cap set in Settings holds a game with a default of its own")
         self.assertNotIn('GAME_OWNED : of(c)', pace, 'Game owned is no default')
         act = (SRC / 'GameActivity.java').read_text(encoding='utf-8')
-        self.assertIn('if (Prefs.chosenFpsCap(this, id) || FrameRateCaps.ownedBefore(prof)) { int pace = Prefs.paceCap(this, id); env.add("DM_FPS_LIMIT=" + limitRate(pace)); }', act,
+        self.assertIn('if (Prefs.chosenFpsCap(this, id) || Prefs.settingsCap(this, id) || FrameRateCaps.ownedBefore(prof)) { int pace = Prefs.paceCap(this, id); env.add("DM_FPS_LIMIT=" + limitRate(pace)); }', act,
                       'the default limit is passed at the start: an opt-in profile has no limit of its own')
         self.assertIn('List<String> to = Prefs.chosenFpsCap(this, id) ? unknownNotes : quietNotes;', act, 'a default 60 without its variant: the log line, no toast')
         self.assertIn('for (String n : quietNotes) Native.note(n);', act)

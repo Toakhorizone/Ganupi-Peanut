@@ -35,6 +35,9 @@ Playable on Turnip: boots to the title screen, plays the opening movie, and runs
   profile recommends it on Turnip (`recommend driver.id=18`). The crowd filling in late was the pipelines made in the background one at a time on Turnip (17,334
   draws skipped in the first match, the longest wait 1.5 s); the next start makes the run's list ahead and the second match skipped 302 (longest 0.2 s).
   `present_interval display`: the menus and the Adventure map ask for 30 fps; at 60 the game's clock stayed 1.00 of real time.
+- **No 30 fps cap** (GANUPI, 2026-12-21, Lenovo TB323FU): the match steps a fixed amount a frame. Held at 30 by the host's limiter (`DM_FPS_LIMIT=30`), a serve toss
+  that is not hit took 2.23 s, three times of three, against 1.10 s at 60: half speed. So the profile has no `fps_limit`, and 30 in Settings leaves the game at 60.
+  A cap needs the game's own step found first.
 - A player saw the crowd vanish now and then during a match (2026-12-18, not yet reproduced). Two things to try, one at a time: Game settings › Game options › **Crowd flicker fix** (`DM_VK_NO_OCCLUSION`: the engine culls by samples-passed reports, which have read 0 on Turnip for what was in view, as with Crisis Core's Behemoth), then Background pipelines off (with them on a compute pipeline still being made, the `cs_audience` compute among them, has its dispatches skipped: `DM_VK_CS_ASYNC`). Which one helps decides whether this becomes a recommendation.
 - **The crowd's sprites** (GANUPI, 2026-12-19, Lenovo TB323FU, Turnip v27.0.0-R4): each spectator group is drawn into its own small target (40x40 to 128x128:
   colour sRGB, normals, D16 depth), and the `cs_audience` compute (`307f0d94a75f3a2b`) measures each sprite's covered box (alpha at least 0.5) for the billboards; an

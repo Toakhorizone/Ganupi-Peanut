@@ -266,7 +266,7 @@ final class Prefs {
      *  screen's default can be one) is 20 fps here, where it was 30 */
     static int paceOf(int v) { return v <= 0 || v >= 60 ? 0 : v >= 45 ? 45 : v >= 40 ? 40 : v >= 30 ? 30 : 20; }
     static String paceLabel(int v) { return v == FrameRateCaps.GAME_OWNED ? "Game owned" : (v <= 0 ? 60 : v) + " fps" + (v > 60 ? " (experimental)" : ""); }   // saved 0 remains 60
-    /** A limited game's cap as saved, without capOf (which turns 45 and 40 into 30 for the other games): its own, else its profile's fps_limit, else the main screen's default, as one of PACE_CAPS */
+    /** A limited game's cap as saved, without capOf (which turns 45 and 40 into 30 for the other games): its own, else its profile's fps_limit or a lower cap set in Settings (settingsCap), else the main screen's default, as one of PACE_CAPS */
     static int paceCap(Context c, String titleId) {
         migrateFpsCap(c, titleId);
         int pl = profileLimit(titleId);
@@ -276,9 +276,24 @@ final class Prefs {
         // (Game owned among them); before the profile's limit and the main screen's (FrameRateCaps.defaultLimit)
         boolean owned = FrameRateCaps.ownedBefore(p);
         int defaultCap = owned ? FrameRateCaps.defaultLimit(p) : of(c).getInt("fps_cap", -1);
-        int v = FrameRateCaps.normalize(of(c).getInt(gameKey("fps_cap", titleId), r != null ? r : pl > 0 && !owned ? pl : defaultCap), paceMax(titleId));
+        int own = pl > 0 && !owned ? pl : defaultCap;
+        if (settingsCap(c, titleId)) own = fpsCap(c);   // GANUPI: a lower cap the player set in Settings holds these games too
+        int v = FrameRateCaps.normalize(of(c).getInt(gameKey("fps_cap", titleId), r != null ? r : own), paceMax(titleId));
         if (p != null && !p.fpsModes.isEmpty()) return p.fpsMode(v);
         return v > 0 && p != null && v < p.fpsLimitMin ? p.fpsLimitMin : v;
+    }
+    /** GANUPI: whether a limited game with a default of its own (its profile's fps_limit, or FrameRateCaps.defaultLimit), and with no cap of its own or recommended one, starts at
+     *  the lower cap the player set in Settings (FrameRateCaps.settingsLower) */
+    static boolean settingsCap(Context c, String titleId) {
+        return !ownFpsCap(c, titleId) && recCap(c, titleId) == null && settingsLowers(c, titleId);
+    }
+    /** Settings' cap is below the game's own default and the game has it (a game whose fps_modes leave the rate out stays at 60) */
+    static boolean settingsLowers(Context c, String titleId) {
+        Profile p = Profile.of(titleId);
+        if (!FrameRateCaps.limited(p) || !p.fpsModes.isEmpty() && p.fpsMode(paceOf(fpsCap(c))) == 0) return false;
+        boolean owned = FrameRateCaps.ownedBefore(p);
+        int pl = profileLimit(titleId);
+        return (owned || pl > 0) && FrameRateCaps.settingsLower(owned ? FrameRateCaps.defaultLimit(p) : pl, of(c).contains("fps_cap") ? fpsCap(c) : null);
     }
     /** The recommended frame rate cap as the launcher stores it (Recommend.cap), null for none */
     static Integer recCap(Context c, String titleId) { return Recommend.cap(rec(c, titleId, Recommend.FPS_CAP), limited(titleId)); }

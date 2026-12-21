@@ -63,7 +63,7 @@ Not every game shows every row. A row appears only when the game's profile has t
   - Before a game's first run, the caps the app cannot confirm yet show greyed with "unknown until the first run". The app knows them up front where the game's profile or its prepared code names the game's frame limiter (an Unreal Engine game, for example); the others open up once the game has run for about 30 seconds.
 - **When to toggle:** a lower cap leaves the GPU and CPU less to do; use it when the game cannot hold its rate anyway and swings between values.
 - **What to expect:** 40 and 45 are not offered for most games because a game that steps its logic by its present interval runs at the wrong speed there; a stored 40 or 45 reads as 30.
-- **Default:** follows Settings, then the game's profile (for example 60 or 30).
+- **Default:** follows Settings, then the game's profile (for example 60 or 30). A game with a frame limit of its own starts at the lower of the two, so 30 in Settings also holds a game whose own limit is 60. A game that picks its own frame rate keeps it.
 
 ### Hold 60 fps
 - Only for a game with fixed steps per frame. **Off:** the game drops to 30 fps when it cannot keep 60, as on the console. **On:** the game always runs its 60 fps mode, so it never drops to 30; the frame rate is less even and the game runs a little slower while under 60.
