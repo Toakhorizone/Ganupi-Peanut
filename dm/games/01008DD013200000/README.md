@@ -16,6 +16,7 @@ Played on an AYN Thor (Adreno 740, Turnip 27.0.0-R2), 2026-11-30, about 8 minute
   - **Long sessions (2026-12-08, the registry lock on, a fresh pipeline cache each):** a new game, its opening movie (1080p AVC through the host's movie decoder: 570 packets in, 561 frames out) and about 30 minutes of continuous play into the forest on each driver, the second session from the first one's save. No crash, no Vulkan error or device loss, 0 audio underruns. Qualcomm's driver, 31 minutes: 55 fps median (10 % of seconds under 37), 12 % of frames dropped. Turnip 27.0.0-R2, 30 minutes: 60 fps median, 1.7 % dropped. Frames over 100 ms after the first two minutes: 15 and 11, the longest 720 and 503 ms: most with the game's main thread busy (area loads), the others in pipeline creation from the fresh cache or the replay thread. Memory: the host's footprint rose from 1.3-1.5 GB to 2.1-2.4 GB in the first area and then held (peak 2.37 and 2.65 GB); on Turnip the game process's total PSS (`dumpsys meminfo`, every 3 minutes) held at 3.58-3.67 GB from minute 6 to the end, 1.1-1.4 GB of it swapped.
   - **Play:** the opening to the first area with Ku, about 6 minutes a run, on both drivers: no crash, no GPU hang, no shader missing. Turnip: 60 fps, none dropped (p95 17.5 ms). Qualcomm's driver: about 54 fps (p50 18.5 / p95 23 ms), bound by the replay thread's recording (18.3 ms a frame for about 600 draws and 92 render passes; GPU about 11 ms). The stripes on Ku's mother and the spider as the shot after "We named her Ku" fades in are the game's own dithered fade: both drivers draw them.
   - **Saves (Qualcomm's driver):** a checkpoint save made after Ku's fall in Inkwater Marsh loaded at its place. Six minutes of play from it into the caves reached new checkpoints: the game wrote `saveFile0.uberstate` again and three more of its own backups. After a force-stop and a new start, the slot loaded at the new checkpoint.
+- **Lenovo TB323FU:** Snapdragon 8 Elite Gen 5 (Adreno 840), 3040x1904, 2026-12-21, Ganupi Native 1.3.0: Fill the screen ([Fill the screen](#fill-the-screen)) and 60 fps in the first scene of Inkwater Marsh ([Frame rate](#frame-rate)), short runs of a few minutes, no crash.
 - **AYN Thor:** Snapdragon 8 Gen 2 (Adreno 740), Android 13, Turnip 27.0.0-R2, 2026-11-30, about 8 minutes (Status) and the frame rate caps ([Frame rate](#frame-rate)), before the registry lock.
 
 ## Frame rate
@@ -23,6 +24,28 @@ Played on an AYN Thor (Adreno 740, Turnip 27.0.0-R2), 2026-11-30, about 8 minute
 Unity steps the game by the time that passed (a fixed loop plus delta time; this `main` has the 120 fps path of the Xbox Series build). The profile paces the display (`present_interval display`) and offers caps from 30 to 120 fps, 60 by default, 90 and 120 experimental. A 30 cap steadies the forest, where the Thor holds 36-45 fps.
 
 Measured on the AYN Thor (Snapdragon 8 Gen 2), Android 13, Turnip 27.0.0-R2, 2026-11-30, in a new game with a short walk from the start on the log. Rendered fps: 20.0 at 20, 29.9 at 30, 59.3 at 60, 90-119 at 120; 40, 45 and 90 were not run. Game speed held at 30, 60 and 120: Ori walked the same distance. At 20 Ori walked about half the distance, so 20 is not offered (`fps_limit_min 30`). Loading follows the frame rate: from launch to the title took about 5 times as long at 30 and 7 times at 20. The panel ran at 118.5 to 120 Hz, so 90 and 120 were shown.
+
+<!-- GANUPI --> The replay thread's search through the pending GPU writes was the limit: the game makes about 1,600 inline uniform updates a frame into a few KiB, and each read of a uniform buffer walked all of them (`peanuts-docs/reference/frame-rate.md`, "Pending GPU writes looked up by scanning the whole list"). Measured on the Lenovo TB323FU (Adreno 840, Turnip 27.0.0-R4, its CPU held at 55 % of its clock by the tablet), 2026-12-21, standing still in the first scene of Inkwater Marsh, about 725 draws, 1x shown at 1916x1200, a 60 cap:
+
+| | fps | Replay CPU a frame | All of the game's threads (100 % = one core) |
+|---|---|---|---|
+| Before (`DM_VK_GW_TOP=0`) | 48.4 | 20.6 ms | 295 % |
+| Only the writes no newer one covers | 60.0 | 8.1 ms | 162 % |
+| And no walk to ask whether a texel buffer store is pending | 60.0 | 5.5 ms | 149 % |
+| And quick reads of the clock, the shader pool map and an eight-byte program hash | 60.0 | 5.7 ms | 142-144 % |
+| And the default gates of epoch 3 (`baseline 3`) | 60.0 | 4.4-5.3 ms | 118-131 % |
+
+The first two rows are one run switched live, the others later builds in the same place, 10 s or more each. In the last build `DM_VK_UB_INC` alone took the replay's CPU from 5.1 to 4.7 ms. Not measured in the forest or on another device.
+
+A resolution scale of 2x held 60 fps there too, but drew purple lines over the water at the lower edge in every picture taken; 1x and one picture at 1.5x were right. The cause was not looked for.
+
+## Fill the screen
+
+<!-- GANUPI --> Game settings › Display offers **Fill the screen** on 1.2.1 through 57 `aspect_plan` rows. The engine's display size (`main+0x231c0`, 1920x1080) takes the width for the screen's shape, and so do the swapchain's own 1920s, which a screen wider than 16:9 needs. The game's bars (`MaintainAspectRatio.LateUpdate`, `main+0x37bc380`) hold the camera between 16:9 and 2.389; the lower limit becomes 0.5. The game then moves its menus and its HUD for the shape with its own helpers. The Options screen has none, so on a taller screen its left column was cut: code in the padding after `.text`, reached from `OptionsScreen.RegisterCallbacks`, makes that screen smaller by shape / (16:9) and keeps its lower edge on the screen's.
+
+Seen on the Lenovo TB323FU (3040x1904, `WindowCrop` 1724x1080), 2026-12-21: the title, the main menu, the save slots, Options (opened from the title and from the pause menu, and opened twice), Achievements, the prologue, a cutscene, Inkwater Marsh with its HUD, the pause menu, the map, Spirit Shards, Inventory and Spirit Trials, all full screen, text whole and round shapes right. A 20:9 picture (2400x1080) was shown on the same tablet: Options and Inkwater Marsh are right and show more of the scene at the sides. The ability wheel and later areas were not seen.
+
+A thin brighter line at the top and right edges (about 8 and 4 px of 3040x1904) belongs to the 0.75x resolution scale, not to Fill: the unpatched 16:9 picture has it too, and at 1x it is gone. In the first scene of Inkwater Marsh both ran alike (50-54 fps at 0.75x, 51-56 at 1x; GPU busy about 4 ms): the replay's CPU recording, about 19 ms a frame, was the limit there, before the change under [Frame rate](#frame-rate).
 
 ## Builds
 

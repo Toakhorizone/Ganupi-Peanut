@@ -35,6 +35,10 @@ app_pool	0xCD500000
 # the NPDM declares 0 MB of system resource: IsVirtualAddressMemoryEnabled is false, as on Horizon (Big Brain Academy: Brain vs. Brain sets a heap only then)
 sys_resource	0x0
 
+# GANUPI: the default gates of epoch 3 and below, looked at on the tablet (Adreno 840, Turnip v27 R4, 2026-12-21: README.md): the uniform shadows built from the one before
+# (DM_VK_UB_INC) take 0.4 ms a frame off the replay thread
+baseline	3
+
 # ---- After the rewrite ----
 # used memory for the current rewritten modules (main 133.2 MB, sdk 20.1, subsdk0 7.9; dm/games/profile_guess.py mem_used), more than the default 64 MB: with 64 MB the heap request plus the modules exceeds the pool and SetHeapSize fails (as Cuphead)
 mem_used	0x9d6c000
@@ -57,3 +61,70 @@ fps_limit_min	30
 # (SIGSEGV at libllvm-qgl.so+0x463e84 at its pipeline's creation, build de2cf4e254 on an Adreno 750, every run). Its subgroup operations as one-invocation subgroups compile;
 # on Turnip the title scene with and without them differs only as two runs of the animated scene do. The key applies on Qualcomm's driver only
 subgroup_one_lane	336c494e5c50933f
+
+# ---- Picture shape ----
+# GANUPI 2026-12-21: Fill the screen. The engine's display size (main+0x231c0, docked and the console's own screen) is 1920x1080 and the game takes its render sizes and
+# camera aspect from it: the width becomes the width for the shape. The other five are the swapchain's 1920 (SetResolution's limit, the back buffer and its textures), which
+# a screen wider than 16:9 needs.
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	width_orr	m0x23200	e80f1932
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	width_orr	m0x2328c	e80f1932
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	width_orr	m0xc9f4	e80f1932
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	width_orr	m0x23320	e20f1932
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	width_orr	m0x3b774	e10f1932
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	width_orr	m0x3b808	e10f1932
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	width_orr	m0x3b9c8	e10f1932
+# The game's own bars: MaintainAspectRatio.LateUpdate (main+0x37bc380) keeps the camera's rect between 16:9 and 2.389. The lower limit (a load of 16/9) becomes 0.5, so no
+# shape taller than 16:9 gets bars. The game's own layout helpers (ScalePositionForAspectRatio, ScaleWidthForAspectRatio) then place the menus and the HUD for the shape.
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_02102c1e	m0x37bc3f4	027948bd
+# The Options screen has no such helper: on a taller screen its left column was cut. OptionsScreen.RegisterCallbacks (main+0x33edb10, called by Show and ShowImmediate)
+# branches to code in the zero padding after .text (main+0x4b49400): below 16:9 it scales the screen's transform by shape / (16:9) once and moves it down by the half height
+# that leaves free (4.25 world units of half height), so the list's lower edge stays on the screen's. At 16:9 and wider it changes nothing.
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_3c6e5d14	m0x33edb10	f657bda9
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_fd7bbca9	m0x4b49400	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_fd030091	m0x4b49404	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_e00701a9	m0x4b49408	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_e0031faa	m0x4b4940c	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_48d74397	m0x4b49410	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_e02b00b9	m0x4b49414	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_e0031faa	m0x4b49418	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_59d74397	m0x4b4941c	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_e82b40b9	m0x4b49420	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_080d080b	m0x4b49424	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_096c1c53	m0x4b49428	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_0001221e	m0x4b4942c	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_2101221e	m0x4b49430	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_0018211e	m0x4b49434	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_01102e1e	m0x4b49438	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_0020211e	m0x4b4943c	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_85030054	m0x4b49440	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_e02f00bd	m0x4b49444	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_e00b40f9	m0x4b49448	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_e1031faa	m0x4b4944c	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_70af3597	m0x4b49450	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_e00200b4	m0x4b49454	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_e01b00f9	m0x4b49458	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_e1031faa	m0x4b4945c	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_a0d5fa97	m0x4b49460	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_03102e1e	m0x4b49464	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_0020231e	m0x4b49468	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_21020054	m0x4b4946c	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_e02f40bd	m0x4b49470	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_0140201e	m0x4b49474	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_e01b40f9	m0x4b49478	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_e1031faa	m0x4b4947c	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_d0d5fa97	m0x4b49480	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_e01b40f9	m0x4b49484	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_e1031faa	m0x4b49488	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_69cefa97	m0x4b4948c	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_e32f40bd	m0x4b49490	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_04102e1e	m0x4b49494	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_8338231e	m0x4b49498	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_0430221e	m0x4b4949c	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_6184041f	m0x4b494a0	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_e01b40f9	m0x4b494a4	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_e1031faa	m0x4b494a8	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_99cefa97	m0x4b494ac	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_e00741a9	m0x4b494b0	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_fd7bc4a8	m0x4b494b4	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_f657bda9	m0x4b494b8	00000000
+aspect_plan	11c33c7c2dbd3c5491841f67495c7ee8	code_9691a217	m0x4b494bc	00000000

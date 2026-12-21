@@ -9,15 +9,19 @@ is in one RomFS file, `rom:/42`, Camelot's CRA archive in its 2021 layout (`dm/g
 ## Status
 
 Provisional (GANUPI, 2026-12-20): the profile is the one `build_ipa_from_nsp.py` wrote from the survey, with its name, display version and
-the movie module added. Played on a Lenovo TB323FU (Snapdragon 8 Gen 3, Turnip): boots through the opening movie, menus and character
+the movie module added. Played on a Lenovo TB323FU (Snapdragon 8 Elite Gen 5, Turnip): boots through the opening movie, menus and character
 select, and Hole 1 of Bonny Greens plays at a locked 60 fps (GPU 6-8 ms). One shader preparation of about 1.5 minutes on the first start.
-The picture is 16:9 with bars (no Fill patch yet). A darker, overcast sky seen in one round was not seen again in the next: the sky and its
+**Display › Fill** (GANUPI, 2026-12-21, `aspect_plan` rows in `game.tsv`): the game keeps drawing its 1920x1080, stretched over the screen, and its 3D
+cameras take the screen's shape, so the course and the players have right proportions and the menus and the HUD keep the game's own layout,
+10 % narrower on a 16:10 screen. A darker, overcast sky seen in one round was not seen again in the next: the sky and its
 clouds are built at each course load from the game's own atmosphere tables (a 256x128x32 scattering table, a 128x128 sky cube drawn
 face by face, a 384x540 cloud buffer), and both rounds drew the same passes, so it looks like the game's weather rather than a missing write.
 
 ## Tested on
 
-- Not yet tested.
+- Lenovo TB323FU (Snapdragon 8 Elite Gen 5, Adreno 840, 3040x1904), Turnip 27.0.0-R4, 2026-12-21, Ganupi 1.3.0.14, Fill: opening movie, title, main menu, Golf Mode to Rule Details,
+  Hole 1 of the Rookie Course with its top view, Range Finder, a shot, the CPU's turn and the pause menu, Hole 2 to the green and a putt, 60 fps, GPU 5.2 to 7.1 ms a frame. Not seen with Fill:
+  results, Golf Adventure, Speed Golf and split screen.
 
 ## Builds
 
@@ -35,5 +39,4 @@ face by face, a 384x540 cloud buffer), and both rounds drew the same passes, so 
 
 ## Open
 
-- The first run on a device.
 - Base game `v0` alone is not surveyed.

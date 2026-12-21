@@ -118,6 +118,21 @@ int main(void) {
    assert(asp_plan_apply(&p,image,sizeof image,asp_shape("3040:1904"))==2); memcpy(&a,image+0x300,4); memcpy(&b,image+0x304,4); assert(a==1724.0f && b==3448.0f); }
  assert(asp_plan_parse("a6ce40dc3aedb1becacd2f1ff4515307,width_f32,m0x300,0000803f",bid,&p)==-1);    // 1.0 is not a width
  assert(asp_plan_parse("a6ce40dc3aedb1becacd2f1ff4515307,width_f32,m0x300,0010f044",bid,&p)==-1);    // 1920.5 is not a whole width
+ // GANUPI: n0x places are the first NRO's (Mario Golf: Super Rush 4.0.0, whose main is a boot stub): each image takes its own rows only
+ { const char *g="a6ce40dc3aedb1becacd2f1ff4515307,width_movz,m0x100,08f080d2;a6ce40dc3aedb1becacd2f1ff4515307,width_movz,n0x200,08f08052;a6ce40dc3aedb1becacd2f1ff4515307,width_movz,n0x204,09a08052";
+   assert(asp_plan_parse(g,bid,&p)==3 && asp_plan_of(&p,'m')==1 && p.n==1 && p.row[0].off==0x100);
+   assert(asp_plan_parse(g,bid,&p)==3 && asp_plan_of(&p,'n')==2 && p.row[0].off==0x200 && p.row[1].off==0x204);
+   memset(image,0,sizeof image);put(0x200,0x5280f008);put(0x204,0x5280a009);
+   assert(asp_plan_apply(&p,image,sizeof image,asp_shape("3040:1904"))==2 && get(0x100)==0 && get(0x200)==(0x52800008u|(1724u<<5)) && get(0x204)==(0x52800009u|(1150u<<5)));
+   assert(asp_plan_parse(s,bid,&p)==3 && asp_plan_of(&p,'n')==0);
+   assert(asp_plan_parse("a6ce40dc3aedb1becacd2f1ff4515307,drawzoom_4bb56486c64d8eb6,n0x0,633debb2",bid,&p)==-1); }
+ // GANUPI: shape_movz_ / shape_movk_<r>: the shape's float in a register, over whatever the row expects (190:119 = 0x3fcc5ea8)
+ assert(asp_plan_parse("a6ce40dc3aedb1becacd2f1ff4515307,shape_movz_9,m0x100,00000000;a6ce40dc3aedb1becacd2f1ff4515307,shape_movk_9,m0x104,1f2003d5",bid,&p)==2);
+ memset(image,0,sizeof image);put(0x104,0xd503201fu);
+ assert(asp_plan_apply(&p,image,sizeof image,asp_shape("190:119"))==2 && get(0x100)==(0x52800009u|(0x5ea8u<<5)) && get(0x104)==(0x72a00009u|(0x3fccu<<5)));
+ assert(asp_plan_parse("a6ce40dc3aedb1becacd2f1ff4515307,shape_movz_31,m0x100,00000000",bid,&p)==-1);   // no register
+ assert(asp_plan_parse("a6ce40dc3aedb1becacd2f1ff4515307,shape_movz_,m0x100,00000000",bid,&p)==-1);
+ assert(asp_plan_parse("a6ce40dc3aedb1becacd2f1ff4515307,shape_movk_9,m0x102,00000000",bid,&p)==-1);    // not word-aligned
  return 0;
 }'''
         with tempfile.TemporaryDirectory() as d:
@@ -135,8 +150,8 @@ int main(void) {
             text=tsv.read_text(encoding='utf-8')
             for r in rows:
                 self.assertEqual(len(r),5,f'{tsv}: {r}')
-                self.assertRegex(r[1],r'^[0-9a-f]{32}$');self.assertTrue(r[2] in ('ratio_f32','width_movz','width_u32','width_f32','area_width_u32','area_height_u32','nop','ratio_fmov','ratio_movz','ratio_movk','width_orr') or __import__('re').fullmatch(r'(code|hscale|wscale)_[0-9a-f]{8}|drawzoom_[0-9a-f]{16}',r[2]),r[2])
-                self.assertRegex(r[3],r'^m0x[0-9a-f]+$');self.assertRegex(r[4],r'^[0-9a-f]{8}$')
+                self.assertRegex(r[1],r'^[0-9a-f]{32}$');self.assertTrue(r[2] in ('ratio_f32','width_movz','width_u32','width_f32','area_width_u32','area_height_u32','nop','ratio_fmov','ratio_movz','ratio_movk','width_orr') or __import__('re').fullmatch(r'(code|hscale|wscale)_[0-9a-f]{8}|shape_mov[zk]_([12]?[0-9]|30)|drawzoom_[0-9a-f]{16}',r[2]),r[2])
+                self.assertRegex(r[3],r'^[mn]0x[0-9a-f]+$');self.assertRegex(r[4],r'^[0-9a-f]{8}$')
                 self.assertIn(f'main={r[1]}',text,f'{tsv}: {r[1]} is not one of the profile\'s main builds')
         self.assertGreater(seen,0)
     def test_every_profile_plan_passes_the_loader_parser(self):

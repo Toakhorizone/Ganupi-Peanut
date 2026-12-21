@@ -833,6 +833,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         langNote = lang != null && !lang.equals(GameLanguage.env(Prefs.gameLang(this, id), GameSettings.phoneTag()))   // PEANUTS: #639
                 ? "[nxlaunch] game language: " + lang + " (the game's NACP languages 0x" + Integer.toHexString(langs) + " lack the one asked for)" : null;
         env.addAll(Users.env(Users.list(this), dev.peanuts.users.WhoPlaysActivity.startUser(this, getIntent(), Users.defaultUid(this))));   // PEANUTS: Settings › Users: the users the game's account calls list and its user selector offers (hle_account.c), and the one it starts with: the one Who's playing? picked
+        if (langs == 0 && Profile.of(id) != null) langs = Profile.of(id).nacpLanguages;   // GANUPI: a .nup without the NACP: the profile's (Xenoblade Chronicles 3 stopped at boot on a phone in Indonesian: en-US, which it has no data for)
         return gpuNote;
     }
     private String readinessLine;

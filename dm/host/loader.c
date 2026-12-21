@@ -882,12 +882,16 @@ static uint64_t fpslocker_reserve(module_t *m,uint64_t size) {
 // PEANUTS: aspect rows (game.tsv aspect_plan, aspect_plan.h): the game's own 16:9 number becomes the picture's shape, before code is sealed.
 #include "aspect_plan.h"
 static void aspect_apply_plan(module_t *m) {
-    if (strcmp(m->name,"main") || m->nro) return;
+    int nro=m->nro && !strcmp(m->name,"nro0");   // GANUPI: the game's own code in a boot stub's NRO (n0x rows)
+    if ((strcmp(m->name,"main") || m->nro) && !nro) return;
     const char *spec=getenv("DM_ASPECT_PLAN");if (!spec || !*spec) return;
     double shape=asp_shape(getenv("DM_VK_PICTURE_ASPECT"));if (!shape) return;   // 16:9 or no shape: the game as shipped
-    struct asp_plan p;int n=asp_plan_parse(spec,m->build_id,&p);
+    const char *build=m->build_id;
+    if (nro) { build=NULL;for (int i=0;i<g_nmod;i++) if (!g_mod[i].nro && !strcmp(g_mod[i].name,"main")) build=g_mod[i].build_id;if (!build) return; }   // GANUPI: rows are named by main's build
+    struct asp_plan p;int n=asp_plan_parse(spec,build,&p);
     if (n<0) die("Aspect plan is malformed");
-    if (!n) { LOG("[RED] aspect plan: no rows for main build %s; the %.4f picture keeps the game's 16:9 view",m->build_id,shape);return; }
+    if (!n && !nro) { LOG("[RED] aspect plan: no rows for main build %s; the %.4f picture keeps the game's 16:9 view",m->build_id,shape);return; }
+    if (!(n=asp_plan_of(&p,nro?'n':'m'))) return;   // GANUPI: all of them are in the other image
     uint64_t original=m->fpslocker_code_off?m->fpslocker_code_off:m->size;
     n=asp_plan_apply(&p,m->base,original,shape);
     if (n<0) die("Aspect plan for %s failed its expected-word/bounds/width check (%d); nothing written",m->build_id,n);

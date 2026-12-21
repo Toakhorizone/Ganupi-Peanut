@@ -10,6 +10,9 @@ name	Xenoblade Chronicles 3
 ipa	XenobladeChronicles3.ipa
 app_category	public.app-category.role-playing-games
 pad_layout	full
+# GANUPI: the control data's SupportedLanguageFlag: en-GB ja fr de es it ko zh-Hant zh-Hans. It has no data for en-US and stops at boot with it (main+0x10141ac),
+# and a .nup need not carry the control data that says so
+nacp_languages	0x70de
 
 # ---- Versions ----
 build	v720896	2.2.1	main=82d187fe9ef9be921b8e1b1cddf7bd28	subsdk0=be1ee79a9968a35a6b63fc8f1036a6d4	sdk=e8cdceb1e77a8465fe20f21928e8d296

@@ -162,7 +162,7 @@ SWITCH_BINDING = [
     ('mem_fileback', '', {'what': 'shader-code pools not file-backed by default', 'now': 'game', 'goal': 'host', 'purpose': 'frame rate',
      'why': "a game that makes and finalizes shader-code pools all the time reads each back from flash at its placement (DRAGON BALL FighterZ: 10-34 ms frames); a host that kept short-lived pools anonymous by their lifetime would need no key"}),
     ('pool_giveback', '', {'what': "finalized pools given back on a worker thread", 'now': 'game', 'goal': 'host', 'purpose': 'frame rate',
-     'why': "what the game's thread should not wait for (DRAGON BALL FighterZ: 8-19 ms per give-back on its render thread); off by default until more games are checked with it"}),
+     'why': "what the game's thread should not wait for (DRAGON BALL FighterZ: 8-19 ms per give-back on its render thread; Captain Tsubasa 2: 5-40 ms); off by default until more games are checked with it"}),
     ('mem_map_limit', '', {'what': 'MapPhysicalMemory limited to the application pool', 'now': 'game', 'goal': 'host', 'purpose': 'memory',
      'why': "Horizon's limit, on for every game, now at the larger of the profile's app_pool and the Switch's 3285 MiB (dm/host/map_limit.h, since 0.1.11; DM_MEM_MAP_LIMIT=2 turns it on over a row): the pool a profile chose for address room no longer caps the game's maps, so an `off` row goes once the phone A/B is done"}),
     ('alloc_big_align', '', {'what': "StandardAllocator blocks of 64 KB and more aligned to 64 KB", 'now': 'game', 'goal': 'host', 'purpose': 'memory',
@@ -240,6 +240,8 @@ SWITCH_BINDING = [
      'why': "the docked frame was measured too slow, or too big for the phone's memory, in this game"}),
     ('needs_firmware_fonts', '', {'what': "the Android launcher asks for the firmware's fonts before Play", 'now': 'game', 'goal': 'game', 'purpose': 'runtime',
      'why': "a warning before the start, not what makes the game run: the game is known to stop at boot with Android's fallback font"}),
+    ('nacp_languages', '', {'what': "the languages the game's control data lists, for a game file without control data (Android)", 'now': 'game', 'goal': 'game', 'purpose': 'runtime',   # GANUPI
+     'why': "a fact of the game's release: given a language it has no data for, the game stops at boot"}),
     ('op_mode', '', {'what': 'the operation mode at start', 'now': 'game', 'goal': 'game', 'purpose': 'runtime', 'why': "the game's controls (handheld: the touch screen instead of a gyro pointer)"}),
 ]
 

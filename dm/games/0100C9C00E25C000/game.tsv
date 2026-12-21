@@ -34,3 +34,19 @@ address_space	39
 # ---- Shader split ----
 shader_groups	/.nrr/=nrr
 shader_note	Mario Golf: Super Rush shaders
+
+# ---- Screen shape ----
+# GANUPI: Display > Fill for 4.0.0. The game's code is the NRO main holds (nro0: places n0x..., rows under main's build). The game keeps drawing its own 1920x1080 (1280x720
+# handheld), stretched over the screen, and only its 3D cameras take the screen's shape: every camera reads its aspect once a frame at n0x51e2e8 (ldr s0,[x19,#0x40]), where the
+# rows call 8 words in the free end of the code (n0x824ec0) that return that aspect x shape x 9/16. So the 3D has right proportions, a split screen's views too, and the menus and
+# the HUD keep the game's layout, 10 % narrower on a 3040x1904 screen. A first set made the display 1724 wide (n0x79fcd0 and nine more): the HUD's right side, the markers over
+# the course and the clip boxes of names and scores are worked out from that width and went wrong
+aspect_plan	c83882f4352bc4d9bba8e0907a414c46	code_f61a0c94	n0x51e2e8	604240bd
+aspect_plan	c83882f4352bc4d9bba8e0907a414c46	shape_movz_9	n0x824ec0	00000000
+aspect_plan	c83882f4352bc4d9bba8e0907a414c46	shape_movk_9	n0x824ec4	00000000
+aspect_plan	c83882f4352bc4d9bba8e0907a414c46	code_2101271e	n0x824ec8	00000000
+aspect_plan	c83882f4352bc4d9bba8e0907a414c46	code_604240bd	n0x824ecc	00000000
+aspect_plan	c83882f4352bc4d9bba8e0907a414c46	code_0008211e	n0x824ed0	00000000
+aspect_plan	c83882f4352bc4d9bba8e0907a414c46	code_01502c1e	n0x824ed4	00000000
+aspect_plan	c83882f4352bc4d9bba8e0907a414c46	code_0008211e	n0x824ed8	00000000
+aspect_plan	c83882f4352bc4d9bba8e0907a414c46	code_c0035fd6	n0x824edc	00000000

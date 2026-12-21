@@ -45,6 +45,13 @@ class GameLanguage(unittest.TestCase):
         self.assertEqual([g[0] for g in self.run_on('- en-US 70de', 'en-US x 70de', 'fr-CA x 70de', 'ru x 70de', '- en-US 0', '- en-US 3', 'pl x 70de', '- id-ID 70de', '- id-ID 0')],
                          ['DM_LANG=en-GB', 'DM_LANG=en-GB', 'DM_LANG=fr', 'DM_LANG=en-GB', 'DM_LANG=en-US', 'DM_LANG=en-US', 'DM_LANG=en-GB', 'DM_LANG=en-GB', '-'])   # PEANUTS: #1430: pl from a NACP of the sixteen alone   # PEANUTS: #639 review: a phone language with no console code
 
+    def test_a_game_file_without_a_nacp_uses_the_profiles_languages(self):   # GANUPI: a .nup with no control data: an Indonesian phone gave Xenoblade Chronicles 3 en-US, and it stopped at boot
+        rows = [l.split('\t')[1] for l in (REPO / 'dm/games/010074F013262000/game.tsv').read_text(encoding='utf-8').splitlines() if l.startswith('nacp_languages\t')]
+        self.assertEqual(rows, ['0x70de'])
+        self.assertEqual([g[0] for g in self.run_on(f'- id-ID {rows[0][2:]}', f'- en-US {rows[0][2:]}', f'ja x {rows[0][2:]}')], ['DM_LANG=en-GB', 'DM_LANG=en-GB', 'DM_LANG=ja'])
+        java = REPO / 'android/app/src/main/java/dev/nxnative/android'
+        self.assertIn('if (langs == 0 && Profile.of(id) != null) langs = Profile.of(id).nacpLanguages;', (java / 'GameActivity.java').read_text(encoding='utf-8'))
+
     def test_polish_and_thai_need_a_nacp_past_the_sixteen(self):   # PEANUTS: #1430: a phone in Polish started Super Mario 3D World + Bowser's Fury in Chinese
         self.assertEqual([g[0] for g in self.run_on('- pl-PL 3fff', '- th-TH 3fff', 'pl x 7ffe', '- pl-PL 0', '- pl-PL 1ffff', 'th x 3ffff', '- pl-PL 30000')],
                          ['DM_LANG=en-US', 'DM_LANG=en-US', 'DM_LANG=en-GB', 'DM_LANG=pl', 'DM_LANG=pl', 'DM_LANG=th', 'DM_LANG=pl'])

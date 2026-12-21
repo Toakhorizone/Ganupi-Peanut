@@ -13,9 +13,12 @@
 // with the other rows, so only when Fill is on), hscale_<f32> and wscale_<f32> (GANUPI: a MOVZ or MOVK that builds one half of the float
 // <f32>, its bits as 8 hex digits (c3b40000 for -360.0), a 16:9 layout's height or width, becomes that half of the float scaled to the shape: heights by (16/9) / shape
 // on a taller screen, widths by shape / (16/9) on a wider one, else kept; a MOVZ of the high half alone, with no MOVK for a low half of
-// zeros, takes the nearest high half), drawzoom_<pixel shader key, 16 hex> (GANUPI: no word is written; m0x0 and the vertex shader key's low 8 hex digits: the Vulkan
+// zeros, takes the nearest high half), shape_movz_<r> and shape_movk_<r> (GANUPI: the instruction the row expects, whatever it is, becomes MOVZ W<r>,#low or MOVK W<r>,#high,LSL #16:
+// the halves of the shape's float in a register of the row's choice, for a routine written with code_ rows), drawzoom_<pixel shader key, 16 hex> (GANUPI: no word is written; m0x0 and the vertex shader key's low 8 hex digits: the Vulkan
 // host draws that shader pair's draws with the viewport zoomed about its centre by the shape's extra height or width, for a full-screen effect sized for 16:9,
 // vka_draw.c asp_draw_zoom). All rows are checked before any is written.
+// GANUPI: a place n0x<offset> is in the pack's first NRO (nro0) in place of main: Mario Golf: Super Rush's main is a boot stub that holds the game's code as an NRO, so
+// main's build ID names the NRO too. Each image is patched when it is mapped, with its own rows (asp_plan_of), and the expected words are checked an image at a time.
 #ifndef DM_ASPECT_PLAN_H
 #define DM_ASPECT_PLAN_H
 #include "fpslocker_plan.h"
@@ -25,11 +28,12 @@
 #define ASP_TEXT 32768
 #define ASP_K169 (16.0 / 9.0)
 struct asp_row {
-  char kind;   // 'F' width_f32 (GANUPI), 'z' drawzoom_<key> (GANUPI), 'H' hscale_<f32>, 'W' wscale_<f32> (GANUPI), 'c' code_<word> (GANUPI), 'o' width_orr (GANUPI), 'r' ratio_f32, 'w' width_movz, 'u' width_u32, 'a' area_width_u32, 'h' area_height_u32, 'n' nop, 'f' ratio_fmov, 'l' ratio_movz, 'k' ratio_movk
+  char kind;   // 'F' width_f32 (GANUPI), 'z' drawzoom_<key> (GANUPI), 'H' hscale_<f32>, 'W' wscale_<f32> (GANUPI), 'c' code_<word> (GANUPI), 'o' width_orr (GANUPI), 'L' shape_movz_<r>, 'K' shape_movk_<r> (GANUPI), 'r' ratio_f32, 'w' width_movz, 'u' width_u32, 'a' area_width_u32, 'h' area_height_u32, 'n' nop, 'f' ratio_fmov, 'l' ratio_movz, 'k' ratio_movk
   uint64_t off;
   uint32_t expected;
-  uint32_t lit;   // GANUPI: code_<word>'s word, or hscale_ / wscale_'s float bits
+  uint32_t lit;   // GANUPI: code_<word>'s word, hscale_ / wscale_'s float bits, or shape_mov?_'s register
   uint64_t key;   // GANUPI: drawzoom_'s pixel shader key
+  char mod;       // GANUPI: 'm' main, 'n' the pack's first NRO
 };
 struct asp_plan {
   struct asp_row row[ASP_ROWS];
@@ -88,6 +92,13 @@ static inline int asp_word(const struct asp_row *r, double shape, uint32_t *out)
   }
   if (r->kind == 'c') {   // GANUPI: code_<word>: the row's own word
     *out = r->lit;
+    return 1;
+  }
+  if (r->kind == 'L' || r->kind == 'K') {   // GANUPI: shape_movz_<r> / shape_movk_<r>
+    float f = (float)shape;
+    uint32_t bits;
+    memcpy(&bits, &f, 4);
+    *out = (r->kind == 'L' ? 0x52800000u | ((bits & 0xffff) << 5) : 0x72a00000u | ((bits >> 16) << 5)) | r->lit;
     return 1;
   }
   if (r->kind == 'H' || r->kind == 'W') {   // GANUPI: MOVZ / MOVK Wd,#imm16,LSL #(16 * hw), hw 0 or 1, holding that half of the float lit
@@ -226,15 +237,20 @@ static inline int asp_plan_parse(const char *spec, const char *build, struct asp
       r.lit = (uint32_t)strtoul(f[1] + 7, NULL, 16);   // GANUPI: hscale_ / wscale_<f32>: the float's bits as a number (-360.0f is c3b40000)
       r.kind = f[1][0] == 'h' ? 'H' : 'W';
     }
+    if (!r.kind && (!strncmp(f[1], "shape_movz_", 11) || !strncmp(f[1], "shape_movk_", 11)) && strlen(f[1]) <= 13 && f[1][11] && strspn(f[1] + 11, "0123456789") == strlen(f[1] + 11)) {   // GANUPI
+      r.lit = (uint32_t)atoi(f[1] + 11);
+      r.kind = r.lit > 30 ? 0 : f[1][9] == 'z' ? 'L' : 'K';
+    }
     if (!r.kind && !strncmp(f[1], "drawzoom_", 9) && strlen(f[1]) == 25 && strspn(f[1] + 9, "0123456789abcdef") == 16) {   // GANUPI
       r.key = strtoull(f[1] + 9, NULL, 16);
       r.kind = 'z';
     }
-    if (!r.kind || f[2][0] != 'm' || !fpw_plan_hex(f[2] + 1, &r.off) || !fpw_plan_word(f[3], &r.expected))
+    r.mod = f[2][0];
+    if (!r.kind || (r.mod != 'm' && r.mod != 'n') || !fpw_plan_hex(f[2] + 1, &r.off) || !fpw_plan_word(f[3], &r.expected))
       return -1;
-    if (strchr("wnflkocHW", r.kind) && (r.off & 3))
+    if (strchr("wnflkocHWLK", r.kind) && (r.off & 3))
       return -1;
-    if (r.kind == 'z' && r.off)   // GANUPI: a drawzoom_ row names no site
+    if (r.kind == 'z' && (r.off || r.mod != 'm'))   // GANUPI: a drawzoom_ row names no site
       return -1;
     uint32_t probe;
     if (!asp_word(&r, 21.0 / 9.0, &probe))   // the expected word must be one the kind takes, whatever the build
@@ -247,6 +263,15 @@ static inline int asp_plan_parse(const char *spec, const char *build, struct asp
   }
   *out = plan;
   return (int)plan.n;
+}
+// GANUPI: keeps the rows of one image ('m' main, 'n' the first NRO): their count
+static inline int asp_plan_of(struct asp_plan *p, char mod) {
+  unsigned n = 0;
+  for (unsigned i = 0; i < p->n; i++)
+    if (p->row[i].mod == mod)
+      p->row[n++] = p->row[i];
+  p->n = n;
+  return (int)n;
 }
 // Writes every row's word for the shape: the count, -1 (a site outside the image), -2 (a word that is not the expected one) or
 // -3 (a width the shape cannot take). Nothing is written unless every row passes.

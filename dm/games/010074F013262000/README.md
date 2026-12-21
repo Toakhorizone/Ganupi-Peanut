@@ -24,6 +24,7 @@ On the release list from 0.1.10 (`peanuts/release-titles.txt`, so in the default
 - 2.2.1 (European release), built on the phone by the app: title, New Game and the first battle won, no crash. Present times over 63 s of the battle average 30.10 fps.
 - The European release has British English but not American English. The launcher gives the game a language it has (`[nxlaunch] game language: DM_LANG=en-GB`), from its NACP; before #639 a phone set to US English crashed at boot.
 - Not checked: Qualcomm's own driver, releases other than the European one, DLC, a dual-screen handheld.
+- GANUPI: A `.nup` without the control data (NACP) gave the launcher no languages to check, so a tablet set to Indonesian started it in `en-US` and it stopped within seconds (`CRASH sig=11 addr=0x50 pc=main+0x10141ac`; the app called it `oom-alloc` once and `crash-game-null` twice). The profile's `nacp_languages 0x70de` gives the launcher the list then. Checked on a Lenovo TB323FU (Snapdragon 8 Elite Gen 5, Turnip v27.0.0-R4) with `DM_LANG=en-GB`: title and New Game menu at 30.0 fps, GPU 11 to 14 ms, 2026-12-21.
 
 ### Frame rate (AYN Odin 2, Turnip 27.0.0-R2, 2026-12-01)
 
