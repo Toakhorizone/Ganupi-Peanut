@@ -265,6 +265,7 @@ static void read_layout(module_t *m, const char *dir) {
         else if (!strcmp(key, "DATA_OFF")) m->data_off = v;
         else if (!strcmp(key, "FPS_STATE_OFF")) m->fps_state_off = v;
         else if (!strcmp(key, "FPS_LIMIT_STATE_OFF")) m->fps_limit_state_off = v;
+        else if (!strcmp(key, "RENDER_SCALE")) m->render_scale = v != 0;   // GANUPI
         else if (!strcmp(key, "UE_MALLOC_VT")) m->ue_malloc_vt = v;
         else if (!strcmp(key, "UE_MALLOC_SLOT")) m->ue_malloc_slot = (unsigned)v;
         else if (!strcmp(key, "UE_MALLOC_SELF")) m->ue_malloc_self = v;
@@ -306,10 +307,14 @@ static void read_layout(module_t *m, const char *dir) {
 uint8_t *dm_fps_state;
 uint32_t *dm_fps_limit_state;   // selected host cap, separate from dm_fps_state
 static const char *g_fps_mod;   // the module holding the state page (for the log)
+static unsigned g_fps_rs;       // GANUPI: that module's stubs read the render scale at +0x10
+// GANUPI: 1 = the launcher's Resolution scale below 1x is applied by the game's own render scale: the Android replay leaves the render targets alone (vka_resscale.inc vka_rs_init,
+// which runs at the first submission, after this is written)
+int dm_res_scale_by_game;
 static void install_fps_state(module_t *m) {
     size_t used = 0x40;
     if (m->fps_state_off + used > m->size || m->fps_state_off < m->key_page_off + m->key_page_size) die("%s: frame step state page out of range", m->name);
-    dm_fps_state = m->base + m->fps_state_off; g_fps_mod = m->name;
+    dm_fps_state = m->base + m->fps_state_off; g_fps_mod = m->name; g_fps_rs = m->render_scale;
 }
 
 // The settings in the state page, written when the game starts (main.c, after host loading): on iOS the loading runs at app launch, before the launcher has set DM_FPS_TARGET and
@@ -334,6 +339,15 @@ void dm_fps_state_apply(void) {
     // another factor fixes the size at that fraction (DM_RENDER_SCALE, 0.5 to 1.0). Independent of the frame step: written at target 0 too
     const char *rs = getenv("DM_RENDER_SCALE"); float sc = 1.0f;
     if (rs) { char *end; sc = strtof(rs, &end); if (end == rs || *end || !(sc >= 0.5f && sc <= 1.0f)) { LOG("[RED] DM_RENDER_SCALE=%s: must be 0.5 to 1.0; keeping the game's size", rs); sc = 1.0f; } else LOG("%s: 3D views rendered at %.2f of the game's size (DM_RENDER_SCALE)", g_fps_mod, sc); }
+    // GANUPI begin: the launcher's Resolution scale (DM_RES_SCALE) of 0.5 or 0.75 in a build with a render scale stub: the game sizes its 3D views itself, every pass and shader
+    // constant with them. Made smaller behind the game's back (vka_resscale.inc), its half-size passes stayed at their size beside smaller ones and Breath of the Wild drew
+    // black lines along edges and grass. DM_RENDER_SCALE wins; above 1x the stub takes nothing and the replay scales as before
+    const char *res = getenv("DM_RES_SCALE"); float rsf = res && *res ? strtof(res, NULL) : 1.0f;
+    if (PLAT_ANDROID && !rs && g_fps_rs && (rsf == 0.5f || rsf == 0.75f)) {
+        sc = rsf; dm_res_scale_by_game = 1;
+        LOG("%s: 3D views rendered at %.2f of the game's size by the game's own render scale (DM_RES_SCALE)", g_fps_mod, sc);
+    }
+    // GANUPI end
     memcpy(dm_fps_state + 0x10, &sc, sizeof sc);
     char cap[32]; snprintf(cap, sizeof cap, ", capped at %d fps", t);
     // PEANUTS: Report the active clock mode in the launch log.

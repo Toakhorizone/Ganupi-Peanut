@@ -63,6 +63,7 @@ typedef struct {
     int n_ue_cvar;
     uint64_t fps_state_off;    // frame step state page (patch_nso.py FRAME_STEP: Tears of the Kingdom 1.4.3 and Breath of the Wild 1.9.0 main); 0 = none
     uint64_t fps_limit_state_off;   // selected host limit without an engine frame step
+    unsigned render_scale;     // GANUPI: 1 = the build has a render scale stub (RENDER_SCALE, state +0x10): the game itself can size its 3D views (loader.c dm_fps_state_apply)
     uint64_t fpslocker_code_off, fpslocker_data_off;   // reviewed loader code/data pages; no on-disk ABI
     unsigned fpslocker_active, fpslocker_clock;
     void *fpslocker_plan;

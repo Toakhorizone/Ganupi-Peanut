@@ -37,6 +37,7 @@ static const char *const g_rs_why[RS_WHY_N] = {"its pass has a target that canno
 static const char *const g_rs_short[RS_WHY_N] = {"pass mix", "B2T", "T2B", "storage", "copy kind", "resolve", "fetch mix", "stand-in", "upload"};
 
 static int rs_blit_ok(VkFormat f) { VkFormatFeatureFlags ff = feats(f); return (ff & VK_FORMAT_FEATURE_BLIT_SRC_BIT) && (ff & VK_FORMAT_FEATURE_BLIT_DST_BIT); }
+extern int dm_res_scale_by_game __attribute__((weak));   // GANUPI: the host (loader.c): the game scales its own 3D views; absent in tools that link the replay alone
 // The device's start (vka_dev.c vka_init_once, once V.pd is there): the factor, and which depth formats can be blitted, said in every run so the first log of a device
 // tells whether a depth target keeps its content when it changes scale
 void vka_rs_init(void) {
@@ -52,6 +53,7 @@ void vka_rs_init(void) {
     const char *e = getenv("DM_RES_SCALE"); uint32_t q = vkrs_parse(e);
     if (e && *e && q == VKRS_ONE && strtod(e, NULL) != 1.0) VRED("res scale: DM_RES_SCALE=%s is not one of 0.5, 0.75, 1, 1.25, 1.5, 2: off", e);
     if (q == VKRS_ONE) return;
+    if (&dm_res_scale_by_game && dm_res_scale_by_game) { VLOG("res scale: DM_RES_SCALE=%s is applied by the game's own render scale: render targets stay at the size the game asks for", e); return; }   // GANUPI
     vka_rs_q = q;
     VLOG("res scale: x%.2f (DM_RES_SCALE=%s): render targets are made at %u/4 of the size the game asks for (a 1920x1080 target: %ux%u), from their first use as a target; restart only",
          q / 4.0, e, q, vkrs_dim(1920, q), vkrs_dim(1080, q));
