@@ -96,9 +96,14 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
     private android.content.BroadcastReceiver peanutsCtl;   // PEANUTS: the adb control's live game commands (dev.peanuts.ctl.GameLink)
     private final dev.peanuts.display.RotationWatch rotationWatch = new dev.peanuts.display.RotationWatch(this, ui, Native::motionRotation);   // PEANUTS: the display rotation the host maps the phone's motion sensors with, every turn (#811)
 
+    /** GANUPI: a choice of this game's own made in the in-game panel (the Performance tab: its frame rate cap, console mode, upscaler, ...) makes its Graphics profile
+     *  Custom at once, as on its page; Settings stays as it is. Held here: the preferences keep listeners weakly */
+    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener gfxOwn = (p, key) -> { if (GfxProfile.gameOf(key) != null) GfxProfile.owned(this, titleId()); };
+
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         activeInstance = this;
+        Prefs.of(this).registerOnSharedPreferenceChangeListener(gfxOwn);
         GfxProfile.owned(this, titleId());   // GANUPI: a Global game with choices of its own (its in-game panel's last time) is This game from now on
         dev.peanuts.ui.GameControls.host(controlsHost = peanutsControls());   // PEANUTS: the stats page's console mode and frame rate cap pop-ups
         peanutsCtl = dev.peanuts.ctl.GameLink.register(this);   // PEANUTS: the same controls for the adb control's game command, from the launcher's process
@@ -828,12 +833,12 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         int picSize = Prefs.pictureSize(this, id);   // the in-game panel's Picture size; 100 (the default) is not passed
         if (picSize < PictureFit.SIZE_MAX) env.add("DM_VK_PICTURE_SIZE=" + picSize);
         int langs = gameLanguages(getIntent().getStringExtra("game"));   // the game's NACP languages: a language it lacks becomes one it has, as on the console   // PEANUTS: #639
+        if (langs == 0 && Profile.of(id) != null) langs = Profile.of(id).nacpLanguages;   // GANUPI: a .nup without the NACP: the profile's (Xenoblade Chronicles 3 stopped at boot on a phone in Indonesian: en-US, which it has no data for)
         String lang = GameLanguage.env(Prefs.gameLang(this, id), GameSettings.phoneTag(), langs);   // Game settings › Game language: the phone's by default (a DM_LANG line of the user's wins)
         if (lang != null) env.add(lang);
         langNote = lang != null && !lang.equals(GameLanguage.env(Prefs.gameLang(this, id), GameSettings.phoneTag()))   // PEANUTS: #639
                 ? "[nxlaunch] game language: " + lang + " (the game's NACP languages 0x" + Integer.toHexString(langs) + " lack the one asked for)" : null;
         env.addAll(Users.env(Users.list(this), dev.peanuts.users.WhoPlaysActivity.startUser(this, getIntent(), Users.defaultUid(this))));   // PEANUTS: Settings › Users: the users the game's account calls list and its user selector offers (hle_account.c), and the one it starts with: the one Who's playing? picked
-        if (langs == 0 && Profile.of(id) != null) langs = Profile.of(id).nacpLanguages;   // GANUPI: a .nup without the NACP: the profile's (Xenoblade Chronicles 3 stopped at boot on a phone in Indonesian: en-US, which it has no data for)
         return gpuNote;
     }
     private String readinessLine;
@@ -1281,7 +1286,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
     int runPictureSize() { return runPictureSize; }
 
     /**
-     * The in-game panel's Picture rows: Fit / Stretch and the picture size, kept for this game's next start and sent to the running game as live control lines
+     * The in-game panel's Picture rows: Fit / Stretch and the picture size, kept for every game's next start and sent to the running game as live control lines
      * (DM_CTL, read within 100 ms and applied at the next present: vka_present.c), while the touch mapping takes the same rectangle at once (PictureFit.rect).
      * Without a live control file only the next start changes.
      */
@@ -1314,9 +1319,9 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         String id = titleId();
         int sz = PictureFit.size(sizePct);
         zoom = zoom && !stretch;
-        Prefs.stretch(this, id, stretch);
-        Prefs.zoom(this, id, zoom);
-        Prefs.pictureSize(this, id, sz);
+        if (stretch != Prefs.stretch(this, id)) GfxProfile.everyGame(this, "stretch", stretch);   // GANUPI: for every game (owner 2026-12-21), only what changed
+        if (zoom != Prefs.zoom(this, id)) Prefs.zoom(this, id, zoom);
+        if (sz != Prefs.pictureSize(this, id)) GfxProfile.everyGame(this, "picture_size", sz);
         if (!live()) return;
         try (java.io.FileWriter w = new java.io.FileWriter(runCtl, true)) {
             w.write("env DM_VK_STRETCH=" + (stretch ? 1 : 0) + "\nenv DM_VK_ZOOM=" + (zoom ? 1 : 0) + "\nenv DM_VK_PICTURE_SIZE=" + sz + "\n");
@@ -1816,7 +1821,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
             }
             @Override public boolean heldForHeat() { return GameActivity.heldForHeat(); }   // PEANUTS
             @Override public String frameGen() {   // PEANUTS: the stats page's frame generation pill and pop-up, the in-game panel's settings (Lsfg)
-                if (!BuildConfig.NX_LSFG || !Lsfg.privateCopy(act).isFile()) return null;
+                if (!BuildConfig.NX_LSFG || !Lsfg.ready(act)) return null;   // GANUPI: ready: Snapdragon's needs no Lossless.dll
                 return !Lsfg.on(act, titleId()) ? "FG off" : Lsfg.target(act) > 0 ? "FG " + Lsfg.target(act) : "FG " + Lsfg.multiplier(act) + "\u00D7";
             }
             @Override public float frameGenShown() { float[] r = new float[6]; return Native.fps(r) && r[3] == 1 ? r[1] : Float.NaN; }

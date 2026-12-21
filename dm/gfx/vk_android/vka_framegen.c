@@ -16,6 +16,7 @@
 #include <math.h>
 #ifdef NX_LSFG
 #include "lsfg/lsfg.h"
+#include "vka_fg_qcom.h"   // GANUPI: Snapdragon frame generation
 #include "vka_fg_pace.h"   // PEANUTS(upstream-candidate): closed-loop pacing math
 #endif
 
@@ -34,6 +35,12 @@ static void settings_init(void) {
     e = getenv("DM_LSFG");
     atomic_compare_exchange_strong(&g_on, &exp, e && atoi(e) ? 1 : 0);
 }
+
+// GANUPI: DM_FG_ENGINE=0 (default) LSFG, the user's own Lossless.dll; 1 Snapdragon frame generation (vka_fg_qcom.c), no file needed, a Snapdragon 8 Elite Gen 5 only.
+// Changed while running by nxhost_framegen_engine (the in-game settings) and DM_CTL. Everything else, DM_LSFG* too, is the same for both
+static _Atomic int g_engine = -1;
+static int engine_now(void) { int e = atomic_load(&g_engine); if (e < 0) { const char *s = getenv("DM_FG_ENGINE"); e = s && atoi(s) == 1; atomic_store(&g_engine, e); } return e; }
+void nxhost_framegen_engine(int engine) { if (atomic_exchange(&g_engine, engine == 1) != (engine == 1)) VLOG("frame generation: made by %s", engine == 1 ? "Snapdragon's motion engine" : "LSFG"); }
 
 // PEANUTS: let window display policy observe initialized requested FG state independently of rendering warm-up.
 int nxhost_framegen_enabled(void) { settings_init(); return atomic_load(&g_on) > 0; }
@@ -67,6 +74,7 @@ static struct {
     int state;                         // 0 not tried, 1 ready (modules loaded), -1 unavailable
     lsfg_modules mods;
     lsfg_chain *chain; VkExtent2D ext; int flow;
+    int engine, qbad; qfg_chain *q; struct { VkCommandBuffer cb; VkFence fence; int submitted; } qr[NFG];   // GANUPI: the engine the chain is of; q in chain's place, its second submissions; qbad: not available in this run
     vka_img *out[LSFG_MAX_GENERATIONS]; VkImageView out_view[LSFG_MAX_GENERATIONS];
     VkCommandPool pool; struct { VkCommandBuffer cb; VkFence fence; vka_img *held; int submitted; } fr[NFG]; unsigned fi;
     lsfg_pacer pacer; uint64_t count; uint32_t warm_streak; size_t prev_ng;   // PEANUTS(upstream-candidate): prev_ng
@@ -93,6 +101,11 @@ static int device_ok(void) {
 }
 
 static int load(void) {
+    if (F.engine == 1) {   // GANUPI
+        if (!F.qbad && !qfg_soc()) { F.qbad = 1; reason("%s", "needs a Snapdragon 8 Elite Gen 5"); VRED("snapdragon frame generation: not this processor"); }
+        if (F.qbad) atomic_store(&g_state, -1);
+        return !F.qbad;
+    }
     if (F.state) return F.state > 0;
     if (!device_ok()) return 0;
     const char *path = getenv("DM_LSFG_DLL");
@@ -106,10 +119,11 @@ static int load(void) {
 }
 
 static void teardown(void) {
-    if (!F.chain && !F.out[0]) return;
+    if (!F.chain && !F.q && !F.out[0]) return;   // GANUPI: q
     vka_queue_idle();   // (a CPU wait: a gate holding the queue opens, vka_dev.c)
     for (int i = 0; i < NFG; i++) if (F.fr[i].held) { vka_tex_drop(F.fr[i].held); F.fr[i].held = NULL; }
-    lsfg_chain_free(F.chain); F.chain = NULL;
+    if (F.chain) lsfg_chain_free(F.chain);
+    F.chain = NULL; qfg_free(F.q); F.q = NULL;   // GANUPI: q
     for (int i = 0; i < LSFG_MAX_GENERATIONS; i++) {
         if (F.out_view[i]) vk.vkDestroyImageView(V.dev, F.out_view[i], NULL);
         F.out_view[i] = VK_NULL_HANDLE;
@@ -170,6 +184,13 @@ static int rebuild_now(VkExtent2D e, int flow) {
     VkImage imgs[LSFG_MAX_GENERATIONS];
     for (int i = 0; i < LSFG_MAX_GENERATIONS; i++) { if (!(F.out[i] = out_new(e, i, &F.out_view[i]))) { teardown(); return 0; } imgs[i] = F.out[i]->img; }
     uint64_t t0 = now_ns();
+    if (F.engine == 1) {   // GANUPI
+        F.q = qfg_new(e, flow, F.out_view);
+        if (!F.q) { teardown(); return 0; }
+        F.ext = e; F.flow = flow;
+        VLOG("frame generation: Snapdragon's motion engine ready in %.1f ms", (now_ns() - t0) / 1e6);
+        return 1;
+    }
     F.chain = lsfg_chain_new(&F.mods, e, flow ? flow / 100.0f : 1.0f, imgs, F.out_view);
     if (!F.chain) { teardown(); return 0; }
     F.ext = e; F.flow = flow;
@@ -185,7 +206,8 @@ static float half_f(uint16_t h) {
     return s ? -v : v;
 }
 static void fg_dump(unsigned k, uint64_t count, size_t ng) {
-    lsfg_dbg_img im[16]; int n = lsfg_chain_debug_images(F.chain, im, 12);
+    lsfg_dbg_img im[16]; _Static_assert(sizeof(qfg_dbg_img) == sizeof(lsfg_dbg_img), "the same fields");
+    int n = F.q ? qfg_debug_images(F.q, (qfg_dbg_img *)im, 12) : lsfg_chain_debug_images(F.chain, im, 12);   // GANUPI: q
     for (size_t g = 0; g < ng && n < 16; g++) { static const char *gn[3] = {"gen0", "gen1", "gen2"}; im[n++] = (lsfg_dbg_img){F.out[g]->img, F.ext, VK_FORMAT_R8G8B8A8_UNORM, gn[g]}; }
     VkDeviceSize off[16], tot = 0;
     for (int i = 0; i < n; i++) { int bpp = im[i].fmt == VK_FORMAT_R8_UNORM ? 1 : im[i].fmt == VK_FORMAT_R16G16B16A16_SFLOAT ? 8 : 4; off[i] = tot; tot += ((VkDeviceSize)im[i].ext.width * im[i].ext.height * bpp + 255) & ~(VkDeviceSize)255; }
@@ -238,6 +260,35 @@ static void fg_dump(unsigned k, uint64_t count, size_t ng) {
     if (mem) vk.vkFreeMemory(V.dev, mem, NULL);
 }
 
+// GANUPI: the second half of a game frame with Snapdragon's engine: OpenGL ES reads the small pictures once the first submission is done (a CPU wait of the present thread,
+// which waits for that game frame before it shows it anyway), then the generated frames go to the queue before the presents that read them. The frames made (0 on a failure)
+static size_t qfg_second(unsigned k, uint64_t count, size_t ng) {
+    vka_gate_host_stall(1);
+    VkResult r = F.fr[k].submitted ? vk.vkWaitForFences(V.dev, 1, &F.fr[k].fence, VK_TRUE, 1000000000ull) : VK_NOT_READY;
+    int ok = r == VK_SUCCESS && qfg_motion(F.q, count);
+    if (r == VK_SUCCESS && !ok) { F.qbad = 1; reason("%s", qfg_why()); }   // (load() says so from the next frame on)
+    vka_gate_host_stall(0);
+    if (r == VK_ERROR_DEVICE_LOST) vka_device_lost("vkWaitForFences on a frame generation submission");
+    if (!ok) return 0;
+    if (!F.qr[k].cb) {
+        VkCommandBufferAllocateInfo ai = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, .commandPool = F.pool, .level = VK_COMMAND_BUFFER_LEVEL_PRIMARY, .commandBufferCount = 1};
+        VkFenceCreateInfo fi = {VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
+        if (vk.vkAllocateCommandBuffers(V.dev, &ai, &F.qr[k].cb) || vk.vkCreateFence(V.dev, &fi, NULL, &F.qr[k].fence)) return 0;
+    }
+    if (F.qr[k].submitted) { if (vk.vkWaitForFences(V.dev, 1, &F.qr[k].fence, VK_TRUE, 1000000000ull)) return 0; F.qr[k].submitted = 0; }
+    vk.vkResetFences(V.dev, 1, &F.qr[k].fence);
+    VkCommandBuffer cb = F.qr[k].cb; vk.vkResetCommandBuffer(cb, 0);
+    VkCommandBufferBeginInfo bi = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT};
+    vk.vkBeginCommandBuffer(cb, &bi); vka_barrier(cb);
+    for (size_t g = 0; g < ng; g++) qfg_generate(F.q, cb, count, ng, g);
+    vka_barrier(cb); vk.vkEndCommandBuffer(cb);
+    VkSubmitInfo si = {VK_STRUCTURE_TYPE_SUBMIT_INFO, .commandBufferCount = 1, .pCommandBuffers = &cb};
+    pthread_mutex_lock(&V.qmu); r = vk.vkQueueSubmit(V.q, 1, &si, F.qr[k].fence); pthread_mutex_unlock(&V.qmu);
+    F.qr[k].submitted = r == VK_SUCCESS;
+    if (r == VK_ERROR_DEVICE_LOST) vka_device_lost("a frame generation submission");
+    return r ? 0 : ng;
+}
+
 int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence, int format,
                  double acq_s, double game_wait_s, vka_img **gen, double *hold, double *out_period) {   // PEANUTS(upstream-candidate)
     settings_init();
@@ -245,11 +296,12 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
     if (vka_hung()) return 0;
     int on = atomic_load(&g_on) > 0, mult = atomic_load(&g_mult), target = atomic_load(&g_target), flow = atomic_load(&g_flow);
     if (!on) {
-        if (F.chain) { teardown(); VLOG("frame generation off"); }
+        if (F.chain || F.q) { teardown(); VLOG("frame generation off"); }   // GANUPI: q
         if (F.state >= 0) { atomic_store(&g_state, 0); reason("%s", "off"); }
         vka_fps_fg(F.state < 0 ? -1 : 0, 1);
         return 0;
     }
+    if (F.engine != engine_now()) { teardown(); F.engine = engine_now(); }   // GANUPI
     if (!load()) { vka_fps_fg(-1, 1); return 0; }
     // The game's frame period is never shorter than the host's frame limit allows (hle_fpslock.c): a game that asks for interval 1 (16.7 ms) but is held to 30 fps has two
     // refreshes of a 60 Hz panel a frame, room for one generated frame, and its output rate is 60, not 120. Donkey Kong Bananza's presents ride the host's tick
@@ -284,8 +336,9 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
     if (wv) { static int told; if (!told++) VLOG("frame generation: window texture serial %llu (NVN format %#x, VkFormat %d) shares an image of VkFormat %d (owner serial %llu): copied in its own format",
                                                 (unsigned long long)serial, format, wv, im->f.vk, (unsigned long long)im->serial); }
     VkExtent2D e = {(uint32_t)cw, (uint32_t)ch};
-    if (!F.chain || F.ext.width != e.width || F.ext.height != e.height || F.flow != flow) {
-        if (!rebuild(e, flow)) { vka_tex_drop(im); unavailable("%s", "the frame generation chain could not be made (see the [RED] lines)"); vka_fps_fg(-1, 1); return 0; }
+    if ((!F.chain && !F.q) || F.ext.width != e.width || F.ext.height != e.height || F.flow != flow) {
+        if (!rebuild(e, flow) && F.engine == 1) { vka_tex_drop(im); F.qbad = 1; reason("%s", qfg_why()); atomic_store(&g_state, -1); vka_fps_fg(-1, 1); return 0; }   // GANUPI
+        if (!F.q && !F.chain) { vka_tex_drop(im); unavailable("%s", "the frame generation chain could not be made (see the [RED] lines)"); vka_fps_fg(-1, 1); return 0; }
     }
     F.pacer.decoupled = &nxhost_fps_decoupled && nxhost_fps_decoupled();   // the game's speed follows its measured rate (hle_fpslock.c sead_rate), not only held by the limiter
     F.pacer.min_base = (float)VKA_ENV("DM_LSFG_MIN_FPS", 30);   // its floor (live)
@@ -325,16 +378,19 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
     VkCommandBuffer cb = F.fr[k].cb; vk.vkResetCommandBuffer(cb, 0);
     VkCommandBufferBeginInfo bi = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT};
     vk.vkBeginCommandBuffer(cb, &bi);
+    VkImage input = F.q ? qfg_input(F.q, count) : lsfg_chain_input(F.chain, count);   // GANUPI: q
+    if (F.q) qfg_first(F.q, cb);   // GANUPI
     vka_barrier(cb);   // the replay's writes to the window texture, and the presents still reading the outputs (earlier submissions)
     if (wv) {   // the same rectangle as the blit (1:1, no flip), without the read in the image's format
         VkImageCopy c = {{VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {cx, cy, 0}, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {0, 0, 0}, {(uint32_t)cw, (uint32_t)ch, 1}};
-        vk.vkCmdCopyImage(cb, im->img, VK_IMAGE_LAYOUT_GENERAL, lsfg_chain_input(F.chain, count), VK_IMAGE_LAYOUT_GENERAL, 1, &c);
+        vk.vkCmdCopyImage(cb, im->img, VK_IMAGE_LAYOUT_GENERAL, input, VK_IMAGE_LAYOUT_GENERAL, 1, &c);
     } else {
         VkImageBlit b = {{VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {{cx, cy, 0}, {cx + cw, cy + ch, 1}}, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {{0, 0, 0}, {cw, ch, 1}}};
-        vk.vkCmdBlitImage(cb, im->img, VK_IMAGE_LAYOUT_GENERAL, lsfg_chain_input(F.chain, count), VK_IMAGE_LAYOUT_GENERAL, 1, &b, VK_FILTER_NEAREST);
+        vk.vkCmdBlitImage(cb, im->img, VK_IMAGE_LAYOUT_GENERAL, input, VK_IMAGE_LAYOUT_GENERAL, 1, &b, VK_FILTER_NEAREST);
     }
-    if (warm) lsfg_chain_shared(F.chain, cb, count);
-    for (size_t g = 0; g < ng; g++) lsfg_chain_generate(F.chain, cb, count, ng, g);
+    if (F.q) qfg_shared(F.q, cb, count);   // GANUPI: every frame (0.1 ms); the generated frames follow in qfg_second
+    if (!F.q && warm) lsfg_chain_shared(F.chain, cb, count);
+    for (size_t g = 0; !F.q && g < ng; g++) lsfg_chain_generate(F.chain, cb, count, ng, g);
     vka_barrier(cb);   // the outputs for the presents after this
     vk.vkEndCommandBuffer(cb);
     VkPipelineStageFlags st = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
@@ -353,6 +409,7 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
     }
     { static int last, left; int d = VKA_ENV("DM_LSFG_DUMP", 0);   // (see fg_dump)
       if (d != last) { last = d; left = d > 0 ? d : 0; }
+      if (F.q && ng) ng = qfg_second(k, count, ng);   // GANUPI
       if (left > 0 && ng) { left--; fg_dump(k, count, ng); } }
     for (size_t g = 0; g < ng; g++) gen[g] = F.out[g];
     F.prev_ng = ng;   // PEANUTS(upstream-candidate)

@@ -144,10 +144,11 @@ the game's next start. If the game's build does not have the 60 fps part yet, th
 
 Yes, both.
 
-**Frame generation** (Settings › Graphics) adds frames between the game's own. It needs your own `Lossless.dll` from Lossless Scaling, which is
+**Frame generation** (Settings › Graphics) adds frames between the game's own. On a Snapdragon 8 Elite Gen 5 the processor makes them
+(**Made by**: **Snapdragon**) and nothing else is needed. Elsewhere it needs your own `Lossless.dll` from Lossless Scaling, which is
 never part of the app. The app looks for it in `Documents/Emulation/bios`, `Switch2`, `Download` and its own files; **Pick Lossless.dll**
-chooses it by hand. In the same sheet: **Frame generation (LSFG)** turns it on, **Target frame rate** is **Fixed**, **60**, **90** or **120**,
-**Frames per game frame** (with **Fixed**) is **2x**, **3x** or **4x**, and **Motion estimation resolution (lower is faster)** goes from 25%
+chooses it by hand. In the same sheet: **Add frames between the game's own** turns it on, **Target frame rate** is **Fixed**, **60**, **90** or **120**,
+**Frames per game frame** (with **Fixed**) is **2x**, **3x** or **4x**, and **Motion estimation resolution** (lower is faster) goes from 25%
 to 100%. The quick menu's **Performance** tab has the same rows while you play.
 
 **Upscaler** (Settings › Graphics, and the game's **Graphics** area) is how the game's picture is scaled up to the screen: **Nearest neighbor**,

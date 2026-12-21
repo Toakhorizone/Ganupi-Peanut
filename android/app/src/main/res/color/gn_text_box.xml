@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- GANUPI: the words of a check box or a radio button (themes.xml textColorPrimaryDisableOnly): the theme's text colour, faint when it cannot be chosen -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_enabled="false" android:alpha="0.45" android:color="@color/bn_text" />
+    <item android:color="@color/bn_text" />
+</selector>

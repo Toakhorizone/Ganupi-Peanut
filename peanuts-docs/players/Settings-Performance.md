@@ -23,7 +23,7 @@ Not every game shows every row. A row appears only when the game's profile has t
   - Bilinear (fastest, softest)
   - FSR 1 (sharp, fast; the list warns it is too bright on Qualcomm's driver in some games)
   - Native (sharpest, slowest): the game's own network
-  - SGSR 1 (sharp, fast, one pass)
+  - SGSR 1 (sharp, fast, one pass), Qualcomm's; named **Snapdragon Super Resolution** on a Snapdragon 8 Elite Gen 5
 - **When to toggle:** if the picture is too soft, try SGSR 1 or FSR 1; if the frame rate is too low, try Bilinear or Nearest neighbor.
 - **What to expect:** the row appears only for a game whose network the app can replace (it is learned the first time the game runs) and not at all for a game with Resolution presets unless Tester settings are on. Changes apply from the next frame in the in-game panel.
 - **Default:** SGSR 1.
@@ -103,10 +103,10 @@ Folded on a phone; tap **Show**. These are for testers; the defaults are the tes
 
 ## Frame generation
 
-- **What it does:** adds generated frames between the game's frames, using Lossless Scaling's frame generation (LSFG). It needs a `Lossless.dll` you already own: the app looks in `Documents/Emulation/bios`, `Switch2` and `Download` on the phone's storage and copies the first it finds, or you pick one with **Pick Lossless.dll**. Without a usable file the overlay says LSFG is unavailable.
-- **Settings:** on / off; **Target frame rate** (Fixed, 60, 90, 120); **Frames per game frame** (2x, 3x, 4x, with Fixed); **Motion estimation resolution** (25, 50, 75, 100 %; lower is faster). The in-game panel applies changes from the next frame.
+- **What it does:** adds generated frames between the game's frames. On a Snapdragon 8 Elite Gen 5 the processor's own motion engine makes them and no file is needed (**Made by**: **Snapdragon**, the choice there; other processors do not show this row). **Lossless Scaling** (LSFG), the only one elsewhere, needs a `Lossless.dll` you already own: the app looks in `Documents/Emulation/bios`, `Switch2` and `Download` on the phone's storage and copies the first it finds, or you pick one with **Pick Lossless.dll**. Without a usable file the overlay says LSFG is unavailable.
+- **Settings:** on / off; **Target frame rate** (Fixed, 60, 90, 120: a game that already runs at the target gets no extra frames, so a 60 fps game needs 120); **Frames per game frame** (2x, 3x, 4x, with Fixed); **Motion estimation resolution** (25, 50, 75, 100 %; lower is faster). The in-game panel applies changes from the next frame.
 - **Per game:** on / off can be set for one game on its page ([Speed](#frame-generation-for-this-game)); a game without its own follows Settings. The in-game panel's switch changes the running game's own on / off; its other choices change the ones for every game.
-- **What to expect:** the game's own frame is shown last, so the picture is one game frame behind. The app also makes no more generated frames than the screen's refresh leaves room for. A game that is limited by the GPU gets no free frames from it: how much it costs on a phone is **not measured yet** in this wiki.
+- **What to expect:** the game's own frame is shown last, so the picture is one game frame behind. The app also makes no more generated frames than the screen's refresh leaves room for. A game that is limited by the GPU gets no free frames from it. With the device's own screen off (a screen mirror that turns it off) Android shows none of the extra frames. Snapdragon's cost on a Snapdragon 8 Elite Gen 5: about 35 MB of memory (Burnout Paradise Remastered, 60 to 120 fps), and the GPU busy 25 % of the time instead of 14 % on an opening screen of Monster Hunter Rise (30 to 60 fps); Lossless Scaling's is **not measured yet** in this wiki.
 - **Default:** off; motion estimation 50 %.
 
 ## Overlay

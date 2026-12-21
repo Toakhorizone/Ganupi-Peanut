@@ -25,6 +25,8 @@ final class GameUpscaler {
      *  New choices go at the end: the stored choice is an index into this list */
     static final String[] MODES = {"Nearest neighbor (fastest, blocky)", "Bilinear (fastest, softest)", "FSR 1 (sharp, fast; too bright on Qualcomm's driver in some games)", "Native (sharpest, slowest)", "SGSR 1 (sharp, fast, one pass)",
             "NIS (NVIDIA Image Scaling: sharp, smooth edges, up to 2x)"};   // GANUPI: NIS (5)
+    // GANUPI: Snapdragon Game Super Resolution 1 runs on every GPU; on the Snapdragon 8 Elite Gen 5 it carries its maker's name, as frame generation does there
+    static { if (Lsfg.snapdragonChip()) MODES[4] = "Snapdragon Super Resolution (SGSR 1: sharp, fast, one pass)"; }
     static final int[] NDSR = {3, 1, 2, 0, 4, 4};   // GANUPI: NIS's game-internal step is SGSR 1's
     static final int MODE_DEFAULT = 4;   // SGSR 1 (FSR 1 is too bright on Qualcomm's driver in Ocarina of Time: open, peanuts-docs/reference/shaders.md)
     static final int MODE_FSR = 2;

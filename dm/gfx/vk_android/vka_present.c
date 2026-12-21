@@ -469,6 +469,26 @@ static void onepass_draw(VkCommandBuffer cb, uint32_t idx, VkPipeline pipe, VkPi
     vka_img_barrier(cb, g_simg[idx], VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
 }
 
+// GANUPI: a scaler's pass into frame k's intermediate image (fsr_mid: RGBA8, the letterbox's size, no turn) in place of the swapchain image, for the CRT look over an
+// upscaler (crt_up_copy): nis_copy and sgsr_copy take PRES_MID as their swapchain image. The image is left ready to sample
+#define PRES_MID UINT32_MAX
+static void mid_draw(VkCommandBuffer cb, unsigned k, VkPipeline pipe, VkPipelineLayout lay, VkDescriptorSet set, const void *pc, uint32_t pcsize) {
+    VkViewport v = {0, 0, (float)g_fsr.mw[k], (float)g_fsr.mh[k], 0, 1}; VkRect2D sc = {{0, 0}, {g_fsr.mw[k], g_fsr.mh[k]}};
+    vka_img_barrier(cb, g_fsr.mid[k], VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+    VkRenderingAttachmentInfo ca = {VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO, .imageView = g_fsr.view[k], .imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+        .loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE, .storeOp = VK_ATTACHMENT_STORE_OP_STORE};
+    VkRenderingInfo ri = {VK_STRUCTURE_TYPE_RENDERING_INFO, .renderArea = sc, .layerCount = 1, .colorAttachmentCount = 1, .pColorAttachments = &ca};
+    vk.vkCmdBeginRendering(cb, &ri);
+    rk.vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
+    rk.vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, lay, 0, 1, &set, 0, NULL);
+    rk.vkCmdPushConstants(cb, lay, VK_SHADER_STAGE_FRAGMENT_BIT, 0, pcsize, pc);
+    rk.vkCmdSetViewport(cb, 0, 1, &v);
+    rk.vkCmdSetScissor(cb, 0, 1, &sc);
+    rk.vkCmdDraw(cb, 3, 1, 0, 0);
+    vk.vkCmdEndRendering(cb);
+    vka_img_barrier(cb, g_fsr.mid[k], VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+}
+
 // ---------- The CRT look: the picture drawn into the letterbox as a CRT shows it (vka_present_crt.h, crt/crt.frag) ---------- PEANUTS
 // DM_VK_CRT (live; the launcher's Display › CRT filter): 0 off, 1 scanlines, 2 a flat CRT (scanlines, an aperture-grille mask, a light vignette), 3 a curved CRT,
 // 4 a handheld LCD's dot matrix, 5 an LCD's subpixel columns (LCD3x) (DM_VK_CRT_LINES is then their rows of cells).
@@ -505,6 +525,8 @@ static int crt_ready(VkFormat fmt) {
     VLOG("CRT look on (DM_VK_CRT=%d)", crt_mode());
     return 1;
 }
+// GANUPI: the CRT look's own pass, over any view (in layout sl) read at uv.xy + l * uv.zw for the letterbox's l in 0..1: crt_copy's, or crt_up_copy's intermediate image
+static void crt_draw(VkCommandBuffer cb, unsigned k, uint32_t idx, VkImageView src, VkImageLayout sl, const float uv[4], int dx, int dy, int dw, int dh);
 // The texture's crop [cx, cx + cw) x [cy, cy + ch) drawn with the CRT look into [dx, dx + dw) x [dy, dy + dh) of swapchain image idx (the display as the user sees it, turned
 // by g_pre as fsr_copy's RCAS pass turns it), the rest black. 0 = nothing recorded (the texture has no view to sample): the caller scales the picture as before
 static int crt_copy(VkCommandBuffer cb, unsigned k, uint32_t idx, vka_img *im, int cx, int cy, int cw, int ch, int dx, int dy, int dw, int dh) {
@@ -512,7 +534,13 @@ static int crt_copy(VkCommandBuffer cb, unsigned k, uint32_t idx, vka_img *im, i
     VkImageView src = vka_view(im, g_pfmt ? g_pfmt : raw_unorm_twin(im->f.vk), VK_IMAGE_VIEW_TYPE_2D, VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1, vka_swap_rb() ? &swz_rb : NULL);
     if (!src) { VRED_ONCE("CRT: window texture serial %llu (format %#x) has no view to sample: shown without it", (unsigned long long)im->serial, im->d.format); return 0; }
     vka_barrier(cb);   // the replay's writes to the window texture (earlier submissions, in submission order)
-    VkDescriptorImageInfo ii = {g_crt.samp, src, VK_IMAGE_LAYOUT_GENERAL};
+    float tw = (float)im->w, th = (float)im->h, uv[4] = {cx / tw, cy / th, cw / tw, ch / th};
+    if (vka_present_origin_ll()) { uv[1] = (cy + ch) / th; uv[3] = -uv[3]; }   // lower-left origin: the window texture is stored bottom-up (PEANUTS: the window's origin, vka_present_origin_ll)
+    crt_draw(cb, k, idx, src, VK_IMAGE_LAYOUT_GENERAL, uv, dx, dy, dw, dh);
+    return 1;
+}
+static void crt_draw(VkCommandBuffer cb, unsigned k, uint32_t idx, VkImageView src, VkImageLayout sl, const float uv[4], int dx, int dy, int dw, int dh) {   // GANUPI
+    VkDescriptorImageInfo ii = {g_crt.samp, src, sl};
     VkWriteDescriptorSet w = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstSet = g_crt.set[k], .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &ii};
     vk.vkUpdateDescriptorSets(V.dev, 1, &w, 0, NULL);
     int m[6]; VkViewport v; letterbox_turn(dx, dy, dw, dh, &v, m);   // the swapchain pixel q to the letterbox's: as fsr_copy's RCAS pass
@@ -524,21 +552,19 @@ static int crt_copy(VkCommandBuffer cb, unsigned k, uint32_t idx, vka_img *im, i
     if (lines > dh / 3.0f) lines = dh / 3.0f;
     if (lines < 1) lines = 1;
     float mask_pitch = dw >= 2400 || dh >= 1400 ? 4.0f : 3.0f;   // one red, green and blue stripe over 3 pixels, 4 on a dense screen
-    float tw = (float)im->w, th = (float)im->h, uv[4] = {cx / tw, cy / th, cw / tw, ch / th};
-    if (vka_present_origin_ll()) { uv[1] = (cy + ch) / th; uv[3] = -uv[3]; }   // lower-left origin: the window texture is stored bottom-up (PEANUTS: the window's origin, vka_present_origin_ll)
     uint32_t pc[20];
     memcpy(&pc[0], m, sizeof m);
     float f[14] = {(float)dw, (float)dh, uv[0], uv[1], uv[2], uv[3], lines, L[1], L[2], L[3], L[4], L[5], mask_pitch, L[6]};
     memcpy(&pc[6], f, sizeof f);
     onepass_draw(cb, idx, g_crt.pipe, g_crt.lay, g_crt.set[k], pc, sizeof pc, &v);
-    return 1;
 }
 
 // ---------- SGSR 1: the picture scaled up into the letterbox with Qualcomm's Snapdragon Game Super Resolution 1 (vka_present_sgsr.h, sgsr/sgsr_present.frag) ---------- PEANUTS
 // DM_VK_PRESENT_SGSR=1 (live; the launcher's Upscaler "SGSR 1") replaces the blit, the rotated copy or FSR when the picture is scaled up: one full-screen pass (a bilinear
-// sample, and on edges four gathers), its own sharpening, no intermediate image. Below the CRT look, above FSR. Qualcomm's shader is BSD-3-Clause (the notice in the source)
+// sample, and on edges four gathers), its own sharpening, no intermediate image. Under the CRT look (crt_up_copy), above FSR. Qualcomm's shader is BSD-3-Clause (the notice in the source)
 static struct { int state; VkFormat fmt; VkPipeline pipe; VkPipelineLayout lay; VkDescriptorSetLayout dsl; VkDescriptorPool pool; VkDescriptorSet set[NFRAME]; VkSampler samp; } g_sgp;
 static int sgsr_wanted(void) { return VKA_ENV("DM_VK_PRESENT_SGSR", 0) != 0; }
+static VkPipeline mid_pipe(int nis);   // GANUPI: the scaler's pipeline for the intermediate image (below)
 // The layout, sets and sampler once, the pipeline per swapchain format: 1 = ready. A failure is logged once and leaves the present's own scaling
 static int sgsr_ready(VkFormat fmt) {
     if (g_sgp.state > 0 && g_sgp.fmt == fmt) return 1;
@@ -578,14 +604,15 @@ static int sgsr_copy(VkCommandBuffer cb, unsigned k, uint32_t idx, vka_img *im, 
     VkDescriptorImageInfo ii = {g_sgp.samp, src, VK_IMAGE_LAYOUT_GENERAL};
     VkWriteDescriptorSet w = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstSet = g_sgp.set[k], .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &ii};
     vk.vkUpdateDescriptorSets(V.dev, 1, &w, 0, NULL);
-    int m[6]; VkViewport v; letterbox_turn(dx, dy, dw, dh, &v, m);
+    int m[6] = {1, 0, 0, 1, 0, 0}; VkViewport v; if (idx != PRES_MID) letterbox_turn(dx, dy, dw, dh, &v, m);   // GANUPI: PRES_MID: no turn
     float tw = (float)im->w, th = (float)im->h, uv[4] = {cx / tw, cy / th, cw / tw, ch / th};
     if (vka_present_origin_ll()) { uv[1] = (cy + ch) / th; uv[3] = -uv[3]; }   // lower-left origin: the window texture is stored bottom-up (PEANUTS: vka_present_origin_ll)
     uint32_t pc[20];
     memcpy(&pc[0], m, sizeof m);
     float f[14] = {(float)dw, (float)dh, uv[0], uv[1], uv[2], uv[3], 1.0f / tw, 1.0f / th, tw, th, 0, 0, 0, 0};
     memcpy(&pc[6], f, sizeof f);
-    onepass_draw(cb, idx, g_sgp.pipe, g_sgp.lay, g_sgp.set[k], pc, sizeof pc, &v);
+    if (idx == PRES_MID) mid_draw(cb, k, mid_pipe(0), g_sgp.lay, g_sgp.set[k], pc, sizeof pc);   // GANUPI
+    else onepass_draw(cb, idx, g_sgp.pipe, g_sgp.lay, g_sgp.set[k], pc, sizeof pc, &v);
     return 1;
 }
 // PEANUTS end
@@ -654,14 +681,42 @@ static int nis_copy(VkCommandBuffer cb, unsigned k, uint32_t idx, vka_img *im, i
     VkDescriptorImageInfo ii = {g_nis.samp, src, VK_IMAGE_LAYOUT_GENERAL};
     VkWriteDescriptorSet w = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstSet = g_nis.set[k], .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &ii};
     vk.vkUpdateDescriptorSets(V.dev, 1, &w, 0, NULL);
-    int m[6]; VkViewport v; letterbox_turn(dx, dy, dw, dh, &v, m);
+    int m[6] = {1, 0, 0, 1, 0, 0}; VkViewport v; if (idx != PRES_MID) letterbox_turn(dx, dy, dw, dh, &v, m);   // GANUPI: PRES_MID: no turn
     float tw = (float)im->w, th = (float)im->h, uv[4] = {cx / tw, cy / th, cw / tw, ch / th};
     if (vka_present_origin_ll()) { uv[1] = (cy + ch) / th; uv[3] = -uv[3]; }   // lower-left origin: the window texture is stored bottom-up
     uint32_t pc[20];
     memcpy(&pc[0], m, sizeof m);
     float f[14] = {(float)dw, (float)dh, uv[0], uv[1], uv[2], uv[3], 1.0f / tw, 1.0f / th, tw, th, 0, 0, 0, 0};
     memcpy(&pc[6], f, sizeof f);
-    onepass_draw(cb, idx, g_nis.pipe, g_nis.lay, g_nis.set[k], pc, sizeof pc, &v);
+    if (idx == PRES_MID) mid_draw(cb, k, mid_pipe(1), g_nis.lay, g_nis.set[k], pc, sizeof pc);   // GANUPI
+    else onepass_draw(cb, idx, g_nis.pipe, g_nis.lay, g_nis.set[k], pc, sizeof pc, &v);
+    return 1;
+}
+
+// ---------- The CRT look over an upscaler ---------- GANUPI
+// With the CRT filter on and Upscaler NIS or SGSR 1, the picture is first scaled up to the letterbox's size with that upscaler, into the intermediate image FSR has (fsr_mid:
+// the two never run in one present), and the CRT look reads that one pixel for pixel: one pass more than the look alone, which reads the game's picture bilinearly. Only for a
+// picture scaled up. DM_VK_CRT_UP=0 (live) leaves the look alone, as before
+static VkPipeline g_mid_pipe[2];   // SGSR 1, NIS for VK_FORMAT_R8G8B8A8_UNORM, when the swapchain has another format
+static VkPipeline mid_pipe(int nis) {
+    if (g_swap_fmt == VK_FORMAT_R8G8B8A8_UNORM) return nis ? g_nis.pipe : g_sgp.pipe;
+    return g_mid_pipe[nis];
+}
+static int crt_up_wanted(void) { return crt_mode() && sgsr_wanted() && VKA_ENV("DM_VK_CRT_UP", 1); }
+static int crt_up_ready(int nis) {
+    if (!(nis ? nis_ready(g_swap_fmt) : sgsr_ready(g_swap_fmt))) return 0;
+    if (g_swap_fmt == VK_FORMAT_R8G8B8A8_UNORM || g_mid_pipe[nis]) return 1;
+    static int failed[2]; if (failed[nis]) return 0;
+    g_mid_pipe[nis] = nis ? fsr_pipe_lay(vka_nis_present_frag, sizeof vka_nis_present_frag, VK_FORMAT_R8G8B8A8_UNORM, g_nis.lay, "NIS under CRT")
+                          : fsr_pipe_lay(vka_sgsr_present_frag, sizeof vka_sgsr_present_frag, VK_FORMAT_R8G8B8A8_UNORM, g_sgp.lay, "SGSR 1 under CRT");
+    return !(failed[nis] = !g_mid_pipe[nis]);
+}
+// As crt_copy: 0 = nothing recorded, the caller draws the look alone
+static int crt_up_copy(VkCommandBuffer cb, unsigned k, uint32_t idx, vka_img *im, int cx, int cy, int cw, int ch, int dx, int dy, int dw, int dh, int nis) {
+    if (!crt_up_ready(nis) || !fsr_mid(k, (uint32_t)dw, (uint32_t)dh)) return 0;
+    if (!(nis ? nis_copy(cb, k, PRES_MID, im, cx, cy, cw, ch, 0, 0, dw, dh) : sgsr_copy(cb, k, PRES_MID, im, cx, cy, cw, ch, 0, 0, dw, dh))) return 0;
+    crt_draw(cb, k, idx, g_fsr.view[k], VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, (const float[4]){0, 0, 1, 1}, dx, dy, dw, dh);
+    static int told; if (!told++) VLOG("CRT look over %s: picture %dx%d -> %dx%d", nis ? "NIS" : "SGSR 1", cw, ch, dw, dh);
     return 1;
 }
 
@@ -1031,7 +1086,7 @@ static int present_one(const pq_item *it) {
     int rb = atomic_load_explicit(&vka_rb_on, memory_order_relaxed);
     if (rb) vka_rb_poll(g_fr[k].fence, rb_fw);
     if (g_fr[k].held) { vka_tex_drop(g_fr[k].held); g_fr[k].held = NULL; }
-    if (g_fsr.mid[k] && !fsr_wanted()) fsr_free(k);   // FSR switched off live: frame k's fence is signalled, so its intermediate image is no longer read
+    if (g_fsr.mid[k] && !fsr_wanted() && !crt_up_wanted()) fsr_free(k);   // FSR (GANUPI: or the CRT look over an upscaler) switched off live: frame k's fence is signalled, so its intermediate image is no longer read
     uint32_t idx; uint64_t t0 = now_ns();
     VkResult r = vk.vkAcquireNextImageKHR(V.dev, g_swap, 1000000000ull, g_fr[k].acq, VK_NULL_HANDLE, &idx);
     uint64_t acq_dt = now_ns() - t0;
@@ -1093,7 +1148,9 @@ static int present_one(const pq_item *it) {
     if (!crt && sgsr_wanted() && im && !sgsr && (dw > cw || dh > ch) && !g_sgsr_failed) { static int told; if (!told++) VLOG("SGSR 1 wanted but not used: picture %dx%d -> %dx%d, usage %#x, linear filter %d, attachment view %d", cw, ch, dw, dh,
                                                                                 (unsigned)im->usage, (fp.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT) != 0, g_sview[idx] != VK_NULL_HANDLE); }
     int nis = sgsr && nis_wanted() && dw <= 2 * cw && dh <= 2 * ch;   // GANUPI: NIS where NVScaler works (up to 2x), SGSR 1 beyond
-    if (crt && crt_ready(g_swap_fmt) && crt_copy(cb, k, idx, im, cx, cy, cw, ch, dx, dy, dw, dh)) {
+    int crtup = crt && crt_up_wanted() && (dw > cw || dh > ch);   // GANUPI: the upscaler first, then the CRT look
+    if (crt && crt_ready(g_swap_fmt) && ((crtup && crt_up_copy(cb, k, idx, im, cx, cy, cw, ch, dx, dy, dw, dh, nis_wanted() && dw <= 2 * cw && dh <= 2 * ch))
+                                         || crt_copy(cb, k, idx, im, cx, cy, cw, ch, dx, dy, dw, dh))) {
         blit = -1;
     } else if (nis && nis_ready(g_swap_fmt) && nis_copy(cb, k, idx, im, cx, cy, cw, ch, dx, dy, dw, dh)) {   // GANUPI
         blit = -1;
@@ -1197,20 +1254,24 @@ static int present_one(const pq_item *it) {
         // as in vka_fg_frame: a game on the host's 120 Hz tick held to 60 fps declares 8.3 ms, went out untimed and landed 1 and 3 refreshes apart. The lines below
         // remain for frame generation, for periods that are no whole number of refreshes, and until the grid is measured
         uint64_t grid = 0;
-        if (!g_fg_on && it->ticket && g_panel.period && VKA_ENV("DM_VK_PRESENT_GRID", 1)) {
+        // PEANUTS(upstream-candidate): honor the compositor queue deadline, not merely a future desired-present timestamp.
+        uint64_t lead = VKA_ENV("DM_VK_PRESENT_DEADLINE", 1) ? atomic_load_explicit(&g_presentation_deadline, memory_order_relaxed) : 0;
+        // GANUPI: DM_VK_FG_GRID (live, default 1): with frame generation, images held for two refreshes or more (30 to 60 fps on a 120 Hz panel) go on the grid too. A generated
+        // frame's time was "now", which the compositor cannot show for another 11 ms or so: the game's frame, one hold after that "now", came one refresh behind it instead of
+        // two (8 and 25 ms in turn), or in the same one, and one of the two was dropped. Images held for one refresh (60 to 120) follow each other in the queue as before
+        int fgg = g_fg_on && g_refresh_ns && period > g_refresh_ns * 3 / 2 && VKA_ENV("DM_VK_FG_GRID", 1);
+        if ((g_fg_on ? fgg : it->ticket != 0) && g_panel.period && VKA_ENV("DM_VK_PRESENT_GRID", 1)) {
             int nxhost_fps_limit_get(void) __attribute__((weak));
             int lim = &nxhost_fps_limit_get ? nxhost_fps_limit_get() : 0, late = 0; uint64_t per = period;
-            if (lim > 0 && per < 1000000000ull / (uint64_t)lim) per = 1000000000ull / (uint64_t)lim;
-            // PEANUTS(upstream-candidate): honor the compositor queue deadline, not merely a future desired-present timestamp.
-            uint64_t lead = VKA_ENV("DM_VK_PRESENT_DEADLINE", 1) ? atomic_load_explicit(&g_presentation_deadline, memory_order_relaxed) : 0;
+            if (!g_fg_on && lim > 0 && per < 1000000000ull / (uint64_t)lim) per = 1000000000ull / (uint64_t)lim;   // (GANUPI: the limit is the game's own frames')
             grid = vkgrid_next_deadline(&g_grid, g_panel.last, g_panel.period, per, now_ns(), lead, &late);
-            if (grid) { want = grid - g_panel.period / 2; g_last_desired = 0; atomic_fetch_add_explicit(&g_grid_timed, 1, memory_order_relaxed); if (late) atomic_fetch_add_explicit(&g_grid_late, 1, memory_order_relaxed); }
+            if (grid) { want = grid - g_panel.period / 2; g_last_desired = 0; if (it->ticket) atomic_fetch_add_explicit(&g_grid_timed, 1, memory_order_relaxed); if (late) atomic_fetch_add_explicit(&g_grid_late, 1, memory_order_relaxed); }
         } else g_grid.last = 0;
         if (it->ticket) atomic_fetch_add_explicit(&g_grid_presents, 1, memory_order_relaxed);
         if (grid) { }   // PEANUTS: timed above
         else
         if (g_refresh_ns && (period > g_refresh_ns * 3 / 2 || g_fg_on)) {   // hold each image for its present period: the panel refreshes faster than the game presents
-            uint64_t now = now_ns(); want = g_last_desired ? g_last_desired + period : now;
+            uint64_t now = now_ns() + (fgg ? lead : 0); want = g_last_desired ? g_last_desired + period : now;   // GANUPI: fgg: from the first time it can be shown
             if (want < now) want = now;
             g_last_desired = want; want -= g_refresh_ns / 2;
         } else g_last_desired = 0;

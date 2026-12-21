@@ -692,7 +692,7 @@ final class SidePanel extends FrameLayout {
                 : "Applies at the next start (the same setting as Game settings › Game resolution).");
     }
 
-    /** Picture: Fit / Stretch and the size (GameActivity.picture: live through DM_CTL, kept for this game), then the position on this screen (TouchControls) */
+    /** Picture: Fit / Stretch and the size (GameActivity.picture: live through DM_CTL, for every game), then the position on this screen (TouchControls) */
     private void picture() {
         head("Picture");
         GameActivity ga = act instanceof GameActivity ? (GameActivity) act : null;
@@ -728,8 +728,8 @@ final class SidePanel extends FrameLayout {
         };
         fit.setOnCheckedChangeListener((g, id) -> {
             if (canFill) {
-                if (id == ID_FIT + 2) Prefs.aspect(act, game(), ScreenShape.CHOICE);
-                else if (GameSettings.filling(act, game())) Prefs.noFill(act, game());   // GANUPI: also over Settings' Fill
+                if (id == ID_FIT + 2) Prefs.fillEveryGame(act, true);   // GANUPI: this tab is every game's (owner 2026-12-21)
+                else if (GameSettings.filling(act, game())) Prefs.fillEveryGame(act, false);
                 fillNote.run();
             }
             send.run();
@@ -746,7 +746,7 @@ final class SidePanel extends FrameLayout {
         box.addView(ss);
         if (canFill) note("Fill makes the game draw for this screen's shape, so nothing is stretched and there are no bars: from the next start."
                 + (Profile.of(game()).aspectUntested ? " Untested on this game: it may look wrong or not start; pick Fit to go back." : ""));   // PEANUTS
-        note(dev.peanuts.smooth.DevView.panel(act, live ? "Fit keeps the game's shape, Stretch fills the screen; below 100 % the picture is smaller, with black around it. Applies now, kept for this game."
+        note(dev.peanuts.smooth.DevView.panel(act, live ? "Fit keeps the game's shape, Stretch fills the screen; below 100 % the picture is smaller, with black around it. Applies now, for every game."
                 : "Applies at the next start (this run takes no live changes: DM_CTL is off)."));   // PEANUTS: Developer view off: player words (DevView.panel)
         rows.position(box);
     }
@@ -926,7 +926,7 @@ final class SidePanel extends FrameLayout {
             if (cap >= 0 && now > 0) { Prefs.ownRate(act, game(), own); Prefs.hostRates(act, game(), rates); }   // remember native-rate-only titles for Game settings; PEANUTS: and the rates it holds
             String s = cap < 0 ? "This build has no frame rate cap."
                     : now <= 0 ? "Starting…"
-                    : own ? "This game picks its own frame rate."
+                    : own ? "This game sets its own frame rate. Held lower it would play in slow motion, so there is no cap to pick."
                     : "Now " + now + " fps" + (cap > 0 ? ", capped at " + cap : ", the game's own") + "." + (f.length > 4 && f[4].equals("1") ? " " + Prefs.HEAT_TEXT : "");   // PEANUTS: held for heat
             fpsNow.setText(dev.peanuts.smooth.DevView.panel(act, s));   // PEANUTS: Developer view off: player words
         }

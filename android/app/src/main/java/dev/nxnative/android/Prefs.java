@@ -123,6 +123,8 @@ final class Prefs {
     static boolean fillAll(Context c) { return ScreenShape.CHOICE.equals(of(c).getString(ASPECT_ALL, ScreenShape.CHOICE)); }
     /** GANUPI: the game drawn as shipped (no Fill): its own choice says so only where Settings' Display would fill it */
     static void noFill(Context c, String titleId) { put(c, gameKey("aspect", titleId), fillAll(c) ? SHIPPED : null); }
+    /** GANUPI: the in-game panel's Fill, or Fit / Stretch after it, for every game that can fill (a game that cannot never comes here: its Fit and Stretch leave Fill on) */
+    static void fillEveryGame(Context c, boolean on) { GfxProfile.everyGame(c, "aspect", on ? ScreenShape.CHOICE : SHIPPED); }
     static boolean stretch(Context c) { return of(c).getBoolean("stretch", false); }
     static int displayDefault(Context c) { return fillAll(c) ? 2 : stretch(c) ? 1 : 0; }
     static void displayDefault(Context c, int w) {
@@ -134,9 +136,8 @@ final class Prefs {
     /** GANUPI: Game settings › Display › Zoom to fill (per game): the picture fills the screen with nothing stretched, its overflow cut off (DM_VK_ZOOM=1) */
     static boolean zoom(Context c, String titleId) { return of(c).getBoolean(gameKey("zoom", titleId), false); }
     static void zoom(Context c, String titleId, boolean on) { of(c).edit().putBoolean(gameKey("zoom", titleId), on).commit(); }
-    /** The in-game panel's Picture size (per game): the picture's share of its fitted or stretched size, PictureFit.SIZE_MIN..100 % (DM_VK_PICTURE_SIZE; 100, the default, is not passed) */
-    static int pictureSize(Context c, String titleId) { return PictureFit.size(of(c).getInt(gameKey("picture_size", titleId), PictureFit.SIZE_MAX)); }
-    static void pictureSize(Context c, String titleId, int pct) { of(c).edit().putInt(gameKey("picture_size", titleId), PictureFit.size(pct)).commit(); }
+    /** The in-game panel's Picture size (GANUPI: for every game): the picture's share of its fitted or stretched size, PictureFit.SIZE_MIN..100 % (DM_VK_PICTURE_SIZE; 100, the default, is not passed) */
+    static int pictureSize(Context c, String titleId) { return PictureFit.size(of(c).getInt(gameKey("picture_size", titleId), of(c).getInt("picture_size", PictureFit.SIZE_MAX))); }   // GANUPI: every game's when it has none
 
     /** The in-game panel's own size and text size (PanelLook: 0 Small, 1 Normal, 2 Large), for every game */
     static int panelSize(Context c) { return PanelLook.of(of(c).getInt("panel_size", PanelLook.NORMAL)); }

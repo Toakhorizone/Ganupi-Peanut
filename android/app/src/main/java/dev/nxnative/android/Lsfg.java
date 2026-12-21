@@ -43,6 +43,15 @@ final class Lsfg {
      *  generated frame). The old Auto (0) was the full size: read as 100 */
     static int flow(Context c) { int v = prefs(c).getInt("lsfg_flow", 50); return v <= 0 ? 100 : v; }
 
+    /** GANUPI: what makes the frames. Snapdragon: the GPU's motion engine and the app's own shaders (dm/gfx/vk_android/vka_fg_qcom.c), no file needed; offered only on a
+     *  Snapdragon 8 Elite Gen 5, where it is the default. Elsewhere there is Lossless Scaling's alone, as before */
+    static final int LOSSLESS = 0, SNAPDRAGON = 1;
+    static boolean snapdragonChip() { return android.os.Build.VERSION.SDK_INT >= 31 && android.os.Build.SOC_MODEL.startsWith("SM8850"); }
+    static int engine(Context c) { return snapdragonChip() ? prefs(c).getInt("fg_engine", SNAPDRAGON) : LOSSLESS; }
+    static boolean snapdragon(Context c) { return engine(c) == SNAPDRAGON; }
+    /** Everything it needs is there */
+    static boolean ready(Context c) { return snapdragon(c) || privateCopy(c).isFile(); }
+
     /** Where the DLL in use came from (for the main screen and the log) */
     static String note = "";
 
@@ -102,6 +111,7 @@ final class Lsfg {
     static void env(Context c, String titleId, List<String> env) {
         File dll = find(c);
         if (dll != null) env.add("DM_LSFG_DLL=" + dll.getPath());
+        env.add("DM_FG_ENGINE=" + engine(c));   // GANUPI
         env.add("DM_LSFG=" + (on(c, titleId) ? 1 : 0));
         env.add("DM_LSFG_MULT=" + multiplier(c));
         env.add("DM_LSFG_TARGET=" + target(c));
@@ -122,12 +132,76 @@ final class Lsfg {
         return g;
     }
 
-    /** The settings rows (main screen dialog and the in-game panel); apply runs after each change (in game: Native.frameGenSet). titleId: the game whose own on / off the
-     *  switch keeps (the in-game panel), null for Settings'. Returns the status line (null without LSFG in this build) */
+    private static int at(int[] values, int v) { for (int i = 0; i < values.length; i++) if (values[i] == v) return i; return 0; }
+    private static void keep(Context c, String key, int v) { prefs(c).edit().putInt(key, v).commit(); }
+    static final int[] ENGINES = {SNAPDRAGON, LOSSLESS};
+    static final String[] TARGET_NAMES = {"Fixed", "60", "90", "120"}, MULT_NAMES = {"2x", "3x", "4x"}, FLOW_NAMES = {"25%", "50%", "75%", "100%"};
+    private static final String[] TARGET_NOTES = {
+            "The same number of frames for each game frame, whatever the game's rate.",
+            "Lifts a 30 fps game to 60. A game that already runs at 60 gets no extra frames.",
+            "Fills a slower game up to 90 fps.",
+            "Lifts a 60 fps game to 120, on a screen that shows 120 Hz."};
+    private static final String[] MULT_NOTES = {"One added frame for each game frame.", "Two added frames for each game frame.", "Three added frames for each game frame."};
+
+    /**
+     * GANUPI: Settings' dialog, from the app's own blocks: a switch row, then each choice as one track under its heading with a line on what it does. The plain radio
+     * buttons it had were black on Dark and stood against each other (owner 2026-12-21). pick opens the file picker for Lossless.dll
+     */
+    static void sheet(Context c, dev.peanuts.ui.Sheet.Body box, String dllNote, Runnable pick) {
+        if (!BuildConfig.NX_LSFG) { box.text(dev.peanuts.smooth.DevView.panel(c, "Not in this build (built with -PnxLsfg=false).")); return; }
+        dev.peanuts.ui.Sheet.Body opts = new dev.peanuts.ui.Sheet.Body(c), dll = new dev.peanuts.ui.Sheet.Body(c), fixed = new dev.peanuts.ui.Sheet.Body(c);
+        Runnable vis = () -> {   // only what counts: the choices with frame generation on, the file for Lossless Scaling, the frames per game frame without a target
+            opts.setVisibility(on(c) ? View.VISIBLE : View.GONE);
+            dll.setVisibility(snapdragon(c) ? View.GONE : View.VISIBLE);
+            fixed.setVisibility(target(c) == 0 ? View.VISIBLE : View.GONE);
+        };
+        Ui.Setting sw = new Ui.Setting(c, "", "Add frames between the game's own", null).toggle(c, on(c), (b, v) -> { on(c, null, v); vis.run(); })
+                .value("Motion looks smoother. The picture comes one game frame later.");
+        sw.tile.setVisibility(View.GONE);
+        sw.view.getChildAt(1).setPadding(0, 0, Ui.dp(c, 8), 0);   // the words on the dialog's edge, where the tile was
+        box.row(sw.view);
+        if (snapdragonChip()) {   // only on this processor
+            opts.group(dev.peanuts.ui.Sheet.heading(c, "Made by"));
+            opts.under(dev.peanuts.ui.Sheet.tabs(c, new String[]{"Snapdragon", "Lossless Scaling"}, at(ENGINES, engine(c)), i -> { keep(c, "fg_engine", ENGINES[i]); vis.run(); }));
+            opts.note("Snapdragon uses this processor's own motion engine and needs no file. Lossless Scaling needs your own Lossless.dll.");
+        }
+        if (!snapdragonChip()) dll.group(dev.peanuts.ui.Sheet.heading(c, "Lossless Scaling, with your own Lossless.dll"));
+        dll.note(dllNote);
+        android.widget.Button file = Ui.button(c, "Pick Lossless.dll", Ui.Kind.TONAL, v -> pick.run());
+        file.setLayoutParams(Ui.wrap());
+        dll.add(file, 10);
+        dll.note("Ported from Eden (GPL-3.0-or-later). Lossless.dll is yours; it is never part of the app.");
+        opts.add(dll, dev.peanuts.ui.Sheet.NOTE);
+        TextView[] note = new TextView[2];
+        opts.group(dev.peanuts.ui.Sheet.heading(c, "Target frame rate"));
+        opts.under(dev.peanuts.ui.Sheet.tabs(c, TARGET_NAMES, at(TARGETS, target(c)), i -> { keep(c, "lsfg_target", TARGETS[i]); note[0].setText(TARGET_NOTES[i]); vis.run(); }));
+        note[0] = opts.note(TARGET_NOTES[at(TARGETS, target(c))]);
+        fixed.group(dev.peanuts.ui.Sheet.heading(c, "Frames per game frame"));
+        fixed.under(dev.peanuts.ui.Sheet.tabs(c, MULT_NAMES, at(MULTS, multiplier(c)), i -> { keep(c, "lsfg_mult", MULTS[i]); note[1].setText(MULT_NOTES[i]); }));
+        note[1] = fixed.note(MULT_NOTES[at(MULTS, multiplier(c))]);
+        opts.group(fixed);
+        opts.group(dev.peanuts.ui.Sheet.heading(c, "Motion estimation resolution"));
+        opts.under(dev.peanuts.ui.Sheet.tabs(c, FLOW_NAMES, at(FLOWS, flow(c)), i -> keep(c, "lsfg_flow", FLOWS[i])));
+        opts.note("Lower is faster and lighter, higher follows small things better. 50% suits most games.");
+        box.group(opts);
+        vis.run();
+    }
+
+    private static TextView label(Context c, String s) {
+        TextView t = new TextView(c);
+        t.setText(s);
+        t.setPadding(0, Ui.dp(c, 10), 0, Ui.dp(c, 4));
+        return t;
+    }
+
+    /** The in-game panel's rows (its Performance tab, the bottom screen's pop-up); apply runs after each change (Native.frameGenSet). titleId: the game whose own on / off
+     *  the switch keeps. Returns the "Now:" line (null without LSFG in this build) */
     static TextView rows(Context c, LinearLayout box, String status, String titleId, Runnable apply) {
-        TextView head = new TextView(c);
-        head.setText("Frame generation (Lossless Scaling, your own Lossless.dll)");
-        head.setPadding(0, 24, 0, 0);
+        TextView head = new TextView(c);   // GANUPI: a section's heading, as SidePanel.head
+        head.setText("Frame generation");
+        head.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        head.setTextSize(15);
+        head.setPadding(0, Ui.dp(c, 18), 0, 0);
         box.addView(head);
         if (!BuildConfig.NX_LSFG) { TextView t = new TextView(c); t.setText(dev.peanuts.smooth.DevView.panel(c, "Not in this build (built with -PnxLsfg=false)."));   /* PEANUTS: Developer view off: player words */ box.addView(t); return null; }
         // The options only where they apply: everything below the switch only with frame generation on; the frames per game frame only with a fixed rate (with a
@@ -136,23 +210,32 @@ final class Lsfg {
         opts.setOrientation(LinearLayout.VERTICAL); fixed.setOrientation(LinearLayout.VERTICAL);
         Runnable vis = () -> { opts.setVisibility(on(c, titleId) ? View.VISIBLE : View.GONE); fixed.setVisibility(target(c) == 0 ? View.VISIBLE : View.GONE); };
         CheckBox on = new CheckBox(c);
-        on.setText("Frame generation (LSFG)");
+        on.setText("Add frames between the game's own");
         on.setChecked(on(c, titleId));
         on.setOnCheckedChangeListener((b, v) -> { on(c, titleId, v); vis.run(); apply.run(); });
         box.addView(on);
-        if (titleId != null) { TextView own = new TextView(c); own.setText("On or off is kept for this game. The other choices count for every game."); own.setTextSize(12); box.addView(own); }
         TextView st = new TextView(c);
         st.setText(status);
         st.setTextSize(12);
         box.addView(st);
-        TextView l2 = new TextView(c); l2.setText("Target frame rate"); opts.addView(l2);
-        opts.addView(choice(c, TARGETS, target(c), new String[]{"Fixed", "60", "90", "120"}, v -> { prefs(c).edit().putInt("lsfg_target", v).commit(); vis.run(); apply.run(); }));
-        TextView l1 = new TextView(c); l1.setText("Frames per game frame"); fixed.addView(l1);
-        fixed.addView(choice(c, MULTS, multiplier(c), new String[]{"2x", "3x", "4x"}, v -> { prefs(c).edit().putInt("lsfg_mult", v).commit(); apply.run(); }));
+        TextView own = new TextView(c); own.setText("On or off is kept for this game. The other choices count for every game."); own.setTextSize(12); box.addView(own);
+        TextView mode = new TextView(c);
+        if (snapdragonChip()) {   // GANUPI: only on this processor. "Lossless": short enough for the panel's track (PanelPolish.segmented)
+            opts.addView(label(c, "Made by"));
+            opts.addView(choice(c, ENGINES, engine(c), new String[]{"Snapdragon", "Lossless"}, v -> {
+                keep(c, "fg_engine", v);
+                mode.setVisibility(v == SNAPDRAGON ? View.GONE : View.VISIBLE); apply.run();
+            }));
+            mode.setVisibility(snapdragon(c) ? View.GONE : View.VISIBLE);
+        }
+        opts.addView(label(c, "Target frame rate"));
+        opts.addView(choice(c, TARGETS, target(c), TARGET_NAMES, v -> { keep(c, "lsfg_target", v); vis.run(); apply.run(); }));
+        fixed.addView(label(c, "Frames per game frame"));
+        fixed.addView(choice(c, MULTS, multiplier(c), MULT_NAMES, v -> { keep(c, "lsfg_mult", v); apply.run(); }));
         opts.addView(fixed);
-        TextView l3 = new TextView(c); l3.setText("Motion estimation resolution (lower is faster)"); opts.addView(l3);
-        opts.addView(choice(c, FLOWS, flow(c), new String[]{"25%", "50%", "75%", "100%"}, v -> { prefs(c).edit().putInt("lsfg_flow", v).commit(); apply.run(); }));
-        TextView mode = new TextView(c);   // Eden ports only the performance shader set (lossless_dll.h PerformanceShader); the quality set would need its own chain
+        opts.addView(label(c, "Motion estimation resolution (lower is faster)"));
+        opts.addView(choice(c, FLOWS, flow(c), FLOW_NAMES, v -> { keep(c, "lsfg_flow", v); apply.run(); }));
+        // mode: Eden ports only the performance shader set (lossless_dll.h PerformanceShader); the quality set would need its own chain
         mode.setText(dev.peanuts.smooth.DevView.panel(c, "Mode: performance (the only shader set Eden's LSFG uses)"));   // PEANUTS: Developer view off: player words
         mode.setTextSize(12);
         opts.addView(mode);
@@ -164,6 +247,7 @@ final class Lsfg {
     static void push(Context c, String titleId) {
         boolean enabled = on(c, titleId);
         dev.peanuts.display.RunningDisplayMode.beforeFrameGeneration(c, enabled);   // PEANUTS: release the window request before enabling FG
+        Native.frameGenEngine(engine(c));   // GANUPI
         Native.frameGenSet(enabled, multiplier(c), target(c), flow(c));
     }
 }

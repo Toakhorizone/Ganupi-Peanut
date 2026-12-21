@@ -1,0 +1,15 @@
+#version 450
+// GANUPI: Snapdragon frame generation (vka_fg_qcom.c), step 1: the game frame made smaller. mode 0: its luma for the motion engine (R8, half size by default).
+// mode 1: a quarter size YCbCr picture for the search. Four bilinear taps read the 2x2 or 4x4 texels under one output pixel
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(binding = 0) uniform sampler2D src;
+layout(binding = 1) uniform writeonly image2D dst;
+layout(push_constant) uniform P { vec2 inv; int mode; } p;
+void main() {
+    ivec2 q = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(q, imageSize(dst)))) return;
+    vec2 u = (vec2(q) + 0.5) * p.inv, d = 0.25 * p.inv;
+    vec3 c = 0.25 * (textureLod(src, u + vec2(-d.x, -d.y), 0.0).rgb + textureLod(src, u + vec2(d.x, -d.y), 0.0).rgb + textureLod(src, u + vec2(-d.x, d.y), 0.0).rgb + textureLod(src, u + d, 0.0).rgb);
+    float y = dot(c, vec3(0.299, 0.587, 0.114));
+    imageStore(dst, q, p.mode == 0 ? vec4(y) : vec4(y, 0.564 * (c.b - y) + 0.5, 0.713 * (c.r - y) + 0.5, 1.0));
+}

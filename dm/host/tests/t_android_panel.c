@@ -235,6 +235,17 @@ int main(void) {
       uint64_t tg = vkgrid_next(&g, a, THOR, SIXTY, a + 1000, &late); g.last = tg + 100 * THOR;
       CHECK(vkgrid_next(&g, a, THOR, SIXTY, a + THOR, &late) == vkpanel_up(a, THOR, a + THOR + THOR / 2) && late, "a chain too far ahead starts again"); }
 
+    // GANUPI: frame generation, 30 to 60 fps on a 120 Hz panel: the generated and the game's frame handed over back to back every 33.3 ms (a few ms early or late), each held
+    // for two refreshes: after the first pairs every image is two refreshes after the last, and none is asked for before the compositor can show it
+    { vkgrid g = {0}; const uint64_t r = 8333973, a = 1000000000ull, lead = 11333333; uint64_t prev = 0; int late, off = 0, early = 0;
+      for (int i = 0; i < 2000; i++) {
+          uint64_t now = a + 12345 + (uint64_t)i * 4 * r + (uint64_t)(i * 7919 % 3000000);
+          for (int j = 0; j < 2; j++) {
+              uint64_t t = vkgrid_next_deadline(&g, a, r, 16666667, now, lead, &late);
+              early += t < now + lead; off += i > 50 && t - prev != 2 * r; prev = t;
+          } }
+      CHECK(!off && !early, "frame generation 30 to 60 at 120 Hz: %d uneven, %d too early", off, early); }
+
     // local play: two panels measured at 121.80 and 118.76 Hz pace 60 fps at 16.42 and 16.84 ms apart; in local play both stay on the host's 16.667 ms
     { const uint64_t odin3 = 8210181, odin2 = 8420344;
       CHECK(vkpanel_tick(SIXTY, odin3, 1, 0) == 2 * odin3 && vkpanel_tick(SIXTY, odin2, 1, 0) == 2 * odin2, "alone: whole refreshes of each panel");

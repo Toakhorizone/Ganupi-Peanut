@@ -1,0 +1,22 @@
+#version 450
+// GANUPI: Snapdragon frame generation (vka_fg_qcom.c), step 3: single wrong vectors go. The vector of the 3x3 points around (two apart) that is nearest to all the others,
+// averaged with those that agree with it: edges between movements stay, and a movement that changes slowly stays smooth. w: how badly the whole picture fits, from 64
+// points spread over it (every group reads the same ones): 4 to 6 in fast driving, 26 at a cut to another scene (Burnout Paradise), where nothing here is a movement
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(binding = 0) uniform sampler2D src;
+layout(binding = 1) uniform writeonly image2D dst;
+shared float z[64], bad;
+void main() {
+    ivec2 q = ivec2(gl_GlobalInvocationID.xy), n = imageSize(dst);
+    z[gl_LocalInvocationIndex] = min(texelFetch(src, (2 * ivec2(gl_LocalInvocationID.xy) + 1) * n / 16, 0).z, 64.0);
+    barrier();
+    if (gl_LocalInvocationIndex == 0) { float s = 0.0; for (int i = 0; i < 64; i++) s += z[i]; bad = s / 64.0; }
+    barrier();
+    if (any(greaterThanEqual(q, n))) return;
+    vec3 v[9]; float m = 1e9; int w = 4;
+    for (int i = 0; i < 9; i++) v[i] = texelFetch(src, clamp(q + 2 * ivec2(i % 3 - 1, i / 3 - 1), ivec2(0), n - 1), 0).xyz;
+    for (int i = 0; i < 9; i++) { float s = 0.0; for (int k = 0; k < 9; k++) s += abs(v[i].x - v[k].x) + abs(v[i].y - v[k].y); if (s < m) { m = s; w = i; } }
+    vec3 o = vec3(0.0); float c = 0.0;
+    for (int i = 0; i < 9; i++) if (abs(v[i].x - v[w].x) + abs(v[i].y - v[w].y) < 1.5) { o += v[i]; c += 1.0; }
+    imageStore(dst, q, vec4(o / c, bad));
+}

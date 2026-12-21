@@ -89,6 +89,9 @@ DM_DYNAMIC_RESOLUTION	developer	Game			text			both
 DM_EOS_STANDIN	developer	Game			text			both						
 DM_FASTBOOT	developer	Game			text			both						
 DM_FD_LOG	developer	Diagnostics			text			both						
+DM_FG_ENGINE	developer	Performance			text			both						
+DM_FG_QCOM_ANY	developer	Performance			text			both						
+DM_FG_QCOM_CUT	developer	Performance			text			both						
 DM_FIXED_TIME	developer	Game			text			both						
 DM_FONT_DIR	developer	Diagnostics			text			both						
 DM_FORCE_STRICT	developer	Diagnostics			text			both						
@@ -352,6 +355,7 @@ DM_VK_COALESCE_PCT	developer	Graphics			text			both
 DM_VK_COMPILE_TRACE	developer	Diagnostics			text			both						
 DM_VK_CRT	developer	Graphics			text			both						
 DM_VK_CRT_LINES	developer	Graphics			text			both						
+DM_VK_CRT_UP	developer	Graphics			text			both						
 DM_VK_CS_ASYNC	developer	Graphics			text			both						
 DM_VK_CS_ASYNC_RETYPE	developer	Graphics			text			both						
 DM_VK_CS_IMG_ALIAS	developer	Graphics			text			both						
@@ -392,6 +396,7 @@ DM_VK_EVENT_WAIT	developer	Graphics			text			both
 DM_VK_FB_LOOP	developer	Diagnostics			text			both						
 DM_VK_FD_ALIAS	developer	Graphics			text			both						
 DM_VK_FG	internal	Graphics			text			both						prefix in a skip list, not a switch
+DM_VK_FG_GRID	developer	Graphics			text			both						
 DM_VK_FG_REFRESH_CAP	developer	Graphics			text			both						
 DM_VK_FOUT_COMPS	developer	Graphics			text			both						
 DM_VK_FRAME_RATE	developer	Memory			text			both						
@@ -432,12 +437,12 @@ DM_VK_GS_FILL	developer	Graphics			text		1 with Qualcomm's driver, 0 with others
 DM_VK_GS_SPV	internal	Diagnostics			text			both						test harness
 DM_VK_GUEST_FPCR	developer	Diagnostics			text			both						
 DM_VK_GW_SORT_KEEP	developer	Graphics			text			both						
+DM_VK_GW_TOP	developer	Graphics			text			both						
 DM_VK_HANG_EXIT	developer	Graphics			text			both						
 DM_VK_HANG_S	developer	Graphics			text			both						
 DM_VK_HOOKDIR	developer	Diagnostics			text			both						
 DM_VK_I64_ADDR_LOWER	developer	Graphics			text			both						
 DM_VK_I64_SPV_DIR	internal	Diagnostics			text			both						test harness
-DM_VK_GW_TOP	developer	Graphics			text			both						
 DM_VK_IMGMEM	developer	Memory			text			both						
 DM_VK_IMG_DEAD	developer	Memory			text			both						
 DM_VK_IMG_DECL	developer	Graphics			text		0 with Qualcomm's driver, 1 with others	both						
@@ -516,6 +521,7 @@ DM_VK_PRESENT_DEADLINE	developer	Performance			text			both
 DM_VK_PRESENT_GATE_WAIT	developer	Performance			text		30 ms with Turnip, 0 (off) with other drivers	both						
 DM_VK_PRESENT_GRID	developer	Performance			text			both						
 DM_VK_PRESENT_NEAREST	developer	Performance			text			both						
+DM_VK_PRESENT_NIS	developer	Graphics			text			both						
 DM_VK_PRESENT_PREWAIT	developer	Diagnostics			text			both						
 DM_VK_PRESENT_SGSR	developer	Graphics			text			both						
 DM_VK_PRESENT_TL_NO_PREWAIT	developer	Performance			text			both						

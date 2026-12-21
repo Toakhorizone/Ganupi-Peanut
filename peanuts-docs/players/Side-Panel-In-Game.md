@@ -53,16 +53,20 @@ The peanut at the top of the rail: what only Peanuts does, for the running game.
 The live lines refresh once a second while the tab shows.
 
 ### Performance
+A choice made here is the running game's own: its **Graphics profile** becomes **Custom** and Settings stays as it is (frame generation's target, multiplier and resolution excepted, as below).
+
 - **Frame rate cap**: the same choices as on the game page ([Settings: Performance](Settings-Performance.md#frame-rate-cap)), applied now. A game's frame limit list is 60, 45, 40, 30, 20 fps; other games: The game's own, 60, 30, 20, 15 fps.
 - **Full game speed at low frame rates** (games whose speed follows their frame rate) and **Hold 60 fps: never drop to 30, no frame holds**.
 - **Upscaler** (and **FSR sharpness**): for a game whose upscaler the app replaces; applies from the next frame. Hidden for a game with Resolution presets unless Settings > Developer > Tester settings is on.
 - **Dynamic resolution**: a slider from Off to 30 %.
-- **Frame generation**: the on switch, target, multiplier and motion estimation resolution ([Settings: Performance](Settings-Performance.md#frame-generation)). The on switch is kept for this game (the same as the game page's Frame generation); the other choices count for every game.
+- **Frame generation**: the on switch, what makes the frames (Snapdragon or Lossless Scaling, on a Snapdragon 8 Elite Gen 5), target, multiplier and motion estimation resolution ([Settings: Performance](Settings-Performance.md#frame-generation)). The on switch is kept for this game (the same as the game page's Frame generation); the other choices count for every game.
 - The game's own **live** switches, if its profile has any.
 
 The live lines on this tab (the frame rate now) refresh twice a second while it shows.
 
 ### Display
+**Picture**, **Size** and **CRT filter** picked here count for every game and replace the choice a game had of its own; a game's page can still give it its own.
+
 - **Resolution**: the same choice as on the game page. For some games the window changes at once and the 3D picture at the next start; a line says which.
 - **Picture**: **Fit** or **Stretch**, **Size** 50 to 100 % in 5 % steps (the picture shrinks with its shape kept and black around it), and **Position (this screen)**: Top, Centre, Bottom.
 - **Overlay**: the master switch and one switch per item.

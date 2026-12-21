@@ -61,7 +61,7 @@ public final class PanelPolish {
         if (v instanceof ViewGroup && !(v instanceof RadioGroup)) {
             ViewGroup g = (ViewGroup) v;
             for (int i = 0; i < g.getChildCount(); i++) walk(g.getChildAt(i), dp, sp);
-            for (int i = 0; i + 1 < g.getChildCount(); i++) valued(g, i, dp);
+            for (int i = 0; i + 1 < g.getChildCount(); i++) { spaced(g, i, dp); valued(g, i, dp); }
         }
     }
 
@@ -87,7 +87,9 @@ public final class PanelPolish {
             b.setGravity(Gravity.CENTER);
             b.setMaxLines(1);   // not setSingleLine: its horizontal scrolling moves the foreground (SidePanel's focus frame) out of sight
             b.setMinHeight(Math.round(38 * dp));
-            b.setPadding(Math.round(8 * dp), 0, Math.round(8 * dp), 0);
+            int side = Math.round((n == 4 ? 2 : 8) * dp);   // GANUPI: four parts are narrow; with 8 dp a side the overlay's presets read "Minim", "Norma", "Custo"
+            b.setPadding(side, 0, side, 0);
+            if (n == 4) b.setTextSize(TypedValue.COMPLEX_UNIT_PX, b.getTextSize() * 13 / 14);
             b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             b.setTextColor(new ColorStateList(new int[][] {{android.R.attr.state_checked}, {-android.R.attr.state_enabled}, {}}, new int[] {CREAM, 0x66B0B3B8, QUIET}));
             StateListDrawable bg = new StateListDrawable();
@@ -284,6 +286,14 @@ public final class PanelPolish {
             t.setTextColor(0xFF8A8A8A);
             t.setLineSpacing(0, 1.15f);
         }
+    }
+
+    /** GANUPI: room over the plain label of a track of choices ("Style", "Position (this screen)"), which stood against the row before it, and a little under it */
+    private static void spaced(ViewGroup g, int i, float dp) {
+        View v = g.getChildAt(i), next = g.getChildAt(i + 1);
+        if (!(v instanceof TextView) || v instanceof CompoundButton || v instanceof Button || v.isClickable() || DONE.equals(v.getTag())) return;
+        if (!(next instanceof RadioGroup) || !DONE.equals(next.getTag()) || ((RadioGroup) next).getOrientation() != LinearLayout.HORIZONTAL || v.getPaddingTop() >= Math.round(6 * dp)) return;
+        v.setPadding(v.getPaddingLeft(), Math.round(10 * dp), v.getPaddingRight(), Math.round(4 * dp));
     }
 
     /**

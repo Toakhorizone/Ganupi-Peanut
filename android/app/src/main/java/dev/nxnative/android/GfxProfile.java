@@ -95,6 +95,25 @@ final class GfxProfile {
         }
     }
 
+    /**
+     * GANUPI (owner 2026-12-21: the in-game panel's Display tab is to be for every game): v kept as Settings' value of key, and each game's own choice of it
+     * cleared, so every game follows. A game keeps its profile (Custom or Global) and can get its own choice again on its page
+     */
+    static void everyGame(Context c, String key, Object v) {
+        SharedPreferences p = Prefs.of(c);
+        SharedPreferences.Editor e = p.edit();
+        for (java.util.Map.Entry<String, ?> k : p.getAll().entrySet()) {
+            if (!k.getKey().startsWith(key + "@") || k.getKey().length() != key.length() + 17) continue;
+            if (key.equals("aspect") && !ScreenShape.CHOICE.equals(k.getValue()) && !Prefs.SHIPPED.equals(k.getValue())) continue;   // a game's own Aspect ratio (a 4:3 version) stays
+            e.remove(k.getKey());
+        }
+        String all = key.equals("aspect") ? Prefs.ASPECT_ALL : key;
+        if (v instanceof Integer) e.putInt(all, (Integer) v);
+        else if (v instanceof Boolean) e.putBoolean(all, (Boolean) v);
+        else e.putString(all, (String) v);
+        e.commit();
+    }
+
     /** The game's own key a preference key is ("res_scale@<title ID>"): its title ID when it is a graphics setting, else null */
     static String gameOf(String prefKey) {
         if (prefKey == null) return null;

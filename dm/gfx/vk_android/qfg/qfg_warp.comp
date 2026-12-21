@@ -1,0 +1,20 @@
+#version 450
+// GANUPI: Snapdragon frame generation (vka_fg_qcom.c), step 4: the generated frame. Each pixel comes from both game frames, half the movement back and half ahead
+// (t: where between them). Where nothing fits it shows the nearer game frame alone, not a mix of the two; the whole picture does when a quarter of that is its average
+// (a cut to another scene: matches found by chance made a broken frame of both)
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(binding = 0) uniform sampler2D a;
+layout(binding = 1) uniform sampler2D b;
+layout(binding = 2) uniform sampler2D vec;
+layout(binding = 3) uniform writeonly image2D dst;
+layout(push_constant) uniform P { vec2 inv, scale; float t, cut; } p;   // scale: the search's pixels to this frame's texture coordinates
+void main() {
+    ivec2 q = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(q, imageSize(dst)))) return;
+    vec2 u = (vec2(q) + 0.5) * p.inv; vec4 v = textureLod(vec, u, 0.0);
+    vec2 d = v.xy * p.scale;
+    float s = p.cut <= 0.0 ? 0.0 : v.w > 0.25 * p.cut ? 1.0 : clamp(v.z / p.cut - 1.0, 0.0, 1.0), w = mix(p.t, p.t > 0.5 ? 1.0 : 0.0, s);
+    if (v.w > 0.25 * p.cut && p.cut > 0.0) d = vec2(0.0);
+    vec3 c = mix(textureLod(a, u - d * p.t, 0.0).rgb, textureLod(b, u + d * (1.0 - p.t), 0.0).rgb, w);
+    imageStore(dst, q, vec4(c, 1.0));
+}
