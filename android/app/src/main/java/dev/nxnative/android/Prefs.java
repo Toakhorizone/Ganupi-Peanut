@@ -278,6 +278,7 @@ final class Prefs {
         int defaultCap = owned ? FrameRateCaps.defaultLimit(p) : of(c).getInt("fps_cap", -1);
         int own = pl > 0 && !owned ? pl : defaultCap;
         if (settingsCap(c, titleId)) own = fpsCap(c);   // GANUPI: a lower cap the player set in Settings holds these games too
+        else if (settingsMissing(c, titleId)) own = FrameRateCaps.GAME_OWNED;   // GANUPI: and a game without that rate runs at its own
         int v = FrameRateCaps.normalize(of(c).getInt(gameKey("fps_cap", titleId), r != null ? r : own), paceMax(titleId));
         if (p != null && !p.fpsModes.isEmpty()) return p.fpsMode(v);
         return v > 0 && p != null && v < p.fpsLimitMin ? p.fpsLimitMin : v;
@@ -295,6 +296,8 @@ final class Prefs {
         int pl = profileLimit(titleId);
         return (owned || pl > 0) && FrameRateCaps.settingsLower(owned ? FrameRateCaps.defaultLimit(p) : pl, of(c).contains("fps_cap") ? fpsCap(c) : null);
     }
+    /** GANUPI: the cap the player set in Settings is a rate this game does not have (FrameRateCaps.settingsMissing): Game owned */
+    static boolean settingsMissing(Context c, String titleId) { return FrameRateCaps.settingsMissing(Profile.of(titleId), of(c).contains("fps_cap") ? fpsCap(c) : null); }
     /** The recommended frame rate cap as the launcher stores it (Recommend.cap), null for none */
     static Integer recCap(Context c, String titleId) { return Recommend.cap(rec(c, titleId, Recommend.FPS_CAP), limited(titleId)); }
     /** Game settings › Reset to defaults: every choice of the game's own back to the main screen's default (Extra environment's lines stay) */

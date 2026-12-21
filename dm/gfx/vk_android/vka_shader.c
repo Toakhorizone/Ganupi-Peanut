@@ -1107,7 +1107,7 @@ static void rs_scan(vka_shader *s, const vka_shlib *L, const dmsh_vk_entry *e, c
     for (uint32_t k = 0; k < e->bind_count; k++) if (s->b[k].kind == DMSH_VK_KIND_SUPPORT && s->b[k].set == DMSH_VK_SET_DRAW) bind = s->b[k].binding;
     unsigned fl = vkrs_spv_scan(w, nb / 4, bind, &s->rs_fb);
     free(w);
-    s->rs_fetch = (fl & VKRS_SPV_TEX) != 0;
+    s->rs_fetch = (fl & VKRS_SPV_TEX) != 0; s->rs_imgread = (fl & VKRS_SPV_IMGREAD) != 0;   // GANUPI: rs_imgread
     atomic_fetch_add(&vka_rs_sh[0], 1);
     if (fl & VKRS_SPV_TEX) atomic_fetch_add(&vka_rs_sh[1], 1);
     if ((fl & VKRS_SPV_PIXEL) && !(fl & VKRS_SPV_TEX) && atomic_fetch_add(&vka_rs_sh[2], 1) < 16)

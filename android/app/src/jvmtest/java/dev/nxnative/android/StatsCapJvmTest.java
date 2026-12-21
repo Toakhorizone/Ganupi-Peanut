@@ -54,6 +54,13 @@ public final class StatsCapJvmTest {
         check(FrameRateCaps.settingsLower(60, 30) && FrameRateCaps.settingsLower(0, 30) && FrameRateCaps.settingsLower(30, 20), "a lower cap set in Settings holds a game with a default of its own");
         check(!FrameRateCaps.settingsLower(60, null) && !FrameRateCaps.settingsLower(60, -1) && !FrameRateCaps.settingsLower(60, 0), "Settings unset, on Default or on The game's own: the game's default");
         check(!FrameRateCaps.settingsLower(30, 60) && !FrameRateCaps.settingsLower(30, 30) && !FrameRateCaps.settingsLower(FrameRateCaps.GAME_OWNED, 30), "Settings never raises a game's default");
+        Profile only60 = line("0100000000000005", "60 only", "", "", "", "", "");
+        only60.fpsLimit = 60; only60.fpsModes = "60";
+        Profile both = line("0100000000000006", "30 and 60", "", "", "", "", "");
+        both.fpsLimit = 60; both.fpsModes = "30,60";
+        check(FrameRateCaps.settingsMissing(only60, 30) && FrameRateCaps.settingsMissing(only60, 20) && FrameRateCaps.settingsMissing(both, 20), "a rate the game does not have: Game owned");
+        check(!FrameRateCaps.settingsMissing(both, 30) && !FrameRateCaps.settingsMissing(only60, 60) && !FrameRateCaps.settingsMissing(only60, null) && !FrameRateCaps.settingsMissing(only60, -1)
+              && !FrameRateCaps.settingsMissing(tgt, 30) && !FrameRateCaps.settingsMissing(null, 30), "a rate it has, Settings unset or at 60, no fps_modes: as before");
         check(FrameRateCaps.targetDefault(tgt, null) == -1, "no main screen cap set: the profile's fps_target (-1, passed as nothing)");
         check(FrameRateCaps.targetDefault(tgt, -1) == -1, "main screen on Default: the profile's fps_target");
         check(FrameRateCaps.targetDefault(tgt, 60) == 60, "a main screen cap the player set still applies");

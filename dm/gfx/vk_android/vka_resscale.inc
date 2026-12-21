@@ -8,8 +8,8 @@
 // render_scale[1 + i] scales the integer coordinates of a fetch from a plain 2D texture and unscales its size query), which the replay only had filled with 1.0.
 //
 // Which images: only one the GPU fills (content ST_ZERO, never uploaded from the storage), a plain 2D texture with one level, one layer and one sample, of a colour   // PEANUTS: #734
-// format the device can blit (float, normalized or integer: an integer one is blitted nearest, #703) or a depth format, with none of the linear, image (shader storage), sparse or video flags, and not a power-of-two
-// square (shadow maps, cube faces, bakes: scaling those costs memory for nothing on screen; DM_RES_SCALE_POT=1 takes them too). It is scaled at its first use as a
+// format the device can blit (float, normalized or integer: an integer one is blitted nearest, #703) or a depth format, with none of the linear, sparse or video flags and never bound as a shader image (GANUPI: rs_shader_image; the image flag alone left whole games at 1x), and not a power-of-two
+// square (shadow maps, cube faces, bakes: scaling those costs memory for nothing on screen; DM_RES_SCALE_POT=1 takes them too), nor a small one of another shape than the game's picture (GANUPI: vkrs_is_data). It is scaled at its first use as a
 // render target (or as the other side of a copy with a scaled image), never when it is made: a texture that is only ever sampled or uploaded stays as it is.
 //
 // One scale per pass: the targets of a pass are all scaled or all not (vka_draw.c vka_rp_rs). A scaled image that meets a use this slice has no scaled form of is
@@ -31,6 +31,7 @@ vka_rs_stat vka_rs_st;
 _Atomic uint32_t vka_rs_sh[3];
 pthread_mutex_t vka_rs_mu = PTHREAD_MUTEX_INITIALIZER;
 static vkrs_deny g_rs_deny;   // (under g_tmu)
+static uint32_t g_rs_ref[2];   // GANUPI: the largest target that was scaled (under g_tmu): the shape of the game's picture, for vkrs_is_data
 static const char *const g_rs_why[RS_WHY_N] = {"its pass has a target that cannot be scaled", "a buffer is copied into it", "it is copied into a buffer", "a shader writes it as an image",
                                                "a copy with an unscaled image that a blit cannot convert", "a multisample resolve into it", "a shader fetches from it by pixel beside unscaled textures",
                                                "an upscaler stand-in reads or writes it", "its storage is uploaded into it"};
@@ -58,26 +59,53 @@ void vka_rs_init(void) {
     VLOG("res scale: x%.2f (DM_RES_SCALE=%s): render targets are made at %u/4 of the size the game asks for (a 1920x1080 target: %ux%u), from their first use as a target; restart only",
          q / 4.0, e, q, vkrs_dim(1920, q), vkrs_dim(1080, q));
 }
+// GANUPI: a scaled image has memory of its own, so it leaves its image family (vka_imgfam.h). Not one with another description of the same size at the same storage (what is
+// drawn through one is read through the other), nor one of many sizes (a game with dynamic resolution: each would take memory the family shares; Luigi's Mansion 3)
+#define RS_FAMILY_MAX 4
+static int rs_family_no(const vka_img *im) {
+    int same = 0, n = g_ifam.n && im->f.kind <= 2 ? vkif_others(&g_ifam, im->serial, &same) : 0;
+    if (!same && n < RS_FAMILY_MAX) return 0;
+    static int said; if (said++ < 8) VLOG("res scale: %dx%d (VkFormat %d, serial %llu) stays at the size the game asks for: %d other descriptions of its storage, %d of its size", (int)im->d.width, (int)im->d.height, im->f.vk, (unsigned long long)im->serial, n, same);
+    return 1;
+}
 // im may be scaled: what it is and how it is filled, and its shape is not denied. Caller holds g_tmu
 static int rs_can_locked(vka_img *im) {
     if (im->rs_no || !im->inited) return 0;
     const nvn_texdesc *d = &im->d; int no = 0;
     static int pot = -1; if (pot < 0) { const char *e = getenv("DM_RES_SCALE_POT"); pot = e && atoi(e) != 0; }
     uint32_t lim = V.props.limits.maxImageDimension2D;
-    if (im->mode != ST_ZERO || im->from_mem || im->track || im->vtrack || im->wt || im->is_video || im->rs || im->vpool || im->soft || im->base) no = 1;   // not GPU content alone
+    if (im->mode != ST_ZERO || im->from_mem || im->track || im->vtrack || im->wt || im->is_video || im->rs || im->vbind || im->soft || im->base) no = 1;   // not GPU content alone (GANUPI: a sparse pool's memory (vpool) is no reason when the image takes nothing from it: every target of Unreal Engine games is in one)
     else if (d->target != NVN_TEXTURE_TARGET_2D || im->layers != 1 || im->levels != 1 || im->samples != 1 || im->depth != 1 || compressed(&im->f)) no = 1;   // PEANUTS: #734
-    else if (d->flags & (NVN_TEXTURE_FLAGS_LINEAR | NVN_TEXTURE_FLAGS_LINEAR_RENDER_TARGET | NVN_TEXTURE_FLAGS_IMAGE | NVN_TEXTURE_FLAGS_SPARSE | NVN_TEXTURE_FLAGS_VIDEO_DECODE)) no = 1;
+    else if (d->flags & (NVN_TEXTURE_FLAGS_LINEAR | NVN_TEXTURE_FLAGS_LINEAR_RENDER_TARGET | NVN_TEXTURE_FLAGS_SPARSE | NVN_TEXTURE_FLAGS_VIDEO_DECODE)) no = 1;   // (GANUPI: IMAGE alone is no reason: rs_shader_image)
     else if (!pot && d->width == d->height && !(d->width & (d->width - 1))) no = 1;                      // a power-of-two square
+    else if (vkrs_is_data((uint32_t)d->width, (uint32_t)d->height, g_rs_ref[0], g_rs_ref[1])) {   // GANUPI: a simulation's values, not a picture
+        if (!g_rs_ref[0]) return 0;   // (the picture's shape is not known yet: at 1x for now, asked again at its next use as a target)
+        no = 1; static vkrs_deny seen;
+        if (seen.n < 24 && vkrs_deny_add(&seen, (uint32_t)d->width, (uint32_t)d->height, (uint32_t)im->f.vk, 0, 0) == 1)
+            VLOG("res scale: %dx%d (VkFormat %d, serial %llu) stays at the size the game asks for: small and not the shape of the game's picture (%ux%u), so it holds values rather than a picture",
+                 (int)d->width, (int)d->height, im->f.vk, (unsigned long long)im->serial, g_rs_ref[0], g_rs_ref[1]);
+    }
     else if (vkrs_dim((uint32_t)d->width, vka_rs_q) > lim || vkrs_dim((uint32_t)d->height, vka_rs_q) > lim) no = 1;
     else if (im->f.kind <= 2 && !rs_blit_ok(im->f.vk)) no = 1;                                           // a colour format without blits: no scaled copy into or out of it (an integer one blits nearest, #703)   // PEANUTS: #734
+    else if (rs_family_no(im)) no = 1;   // GANUPI
     else if (vkrs_deny_find(&g_rs_deny, (uint32_t)d->width, (uint32_t)d->height, (uint32_t)im->f.vk, (uint32_t)d->flags) >= 0) no = 1;
-    if (!no && (im->usage & VK_IMAGE_USAGE_STORAGE_BIT)) no = 1;   // (remade with storage use since: a shader writes it in the texture's pixels; every swap keeps the use, so it is not asked again either)
+    if (!no && (im->usage & VK_IMAGE_USAGE_STORAGE_BIT) && !(d->flags & NVN_TEXTURE_FLAGS_IMAGE)) no = 1;   // (remade with storage use since: a shader writes it in the texture's pixels; every swap keeps the use, so it is not asked again either)
+    if (no) {   // GANUPI: what keeps an image at 1x, logged once for each shape: a game none of whose targets are scaled had no line saying why
+        static vkrs_deny said;   // (under g_tmu)
+        if (said.n < 40 && vkrs_deny_add(&said, (uint32_t)d->width, (uint32_t)d->height, (uint32_t)im->f.vk, (uint32_t)d->flags, 0) == 1)
+            VLOG("res scale: not scaled: %dx%d (VkFormat %d, serial %llu) flags %#x target %d layers %u levels %u samples %u depth %u; content mode %d from memory %d tracked %d/%d written through %d video %d sparse %d pool %d bound %d soft %d shared base %d; usage %#x",
+                 (int)d->width, (int)d->height, im->f.vk, (unsigned long long)im->serial, (unsigned)d->flags, (int)d->target, (unsigned)im->layers, (unsigned)im->levels, (unsigned)im->samples, (unsigned)im->depth, (int)im->mode, !!im->from_mem,
+                 !!im->track, !!im->vtrack, !!im->wt, !!im->is_video, !!im->rs, !!im->vpool, !!im->vbind, !!im->soft, !!im->base, (unsigned)im->usage);
+    }
     if (no) { im->rs_no = 1; return 0; }   // (none of these changes for an image; a shape denied later is found at the next question)
+    if ((uint64_t)d->width * d->height > (uint64_t)g_rs_ref[0] * g_rs_ref[1]) { g_rs_ref[0] = (uint32_t)d->width; g_rs_ref[1] = (uint32_t)d->height; }   // GANUPI
     return 1;
 }
 static void rs_event(const vka_img *im, int up, int why, uint32_t ow, uint32_t oh, const char *content) {
     uint64_t *n = up ? &vka_rs_st.up : &vka_rs_st.down[why];
-    if ((*n)++ >= 16) return;
+    static vkrs_deny seen;   // GANUPI: a scale-up is logged once for each shape (the first 16 all had the scene's), up to 48
+    if ((*n)++ >= 16 && (!up || seen.n >= 48 || vkrs_deny_find(&seen, (uint32_t)im->d.width, (uint32_t)im->d.height, (uint32_t)im->f.vk, 0) >= 0)) return;
+    if (up) vkrs_deny_add(&seen, (uint32_t)im->d.width, (uint32_t)im->d.height, (uint32_t)im->f.vk, 0, 0);
     char key[40] = ""; if (!up && why == RS_WHY_FETCH_MIX && vka_rs_st.ctx_key) snprintf(key, sizeof key, ", shader %016llx", (unsigned long long)vka_rs_st.ctx_key);
     if (up) VLOG("res scale: up: texture serial %llu %ux%u NVN format %#x (VkFormat %d) flags %#x: image %ux%u -> %ux%u, %.1f MiB, %s (frame %llu)", (unsigned long long)im->serial, im->d.width, im->d.height,
                  im->d.format, im->f.vk, im->d.flags, ow, oh, im->w, im->h, im->bytes / 1048576.0, content, (unsigned long long)vka_frame());
@@ -100,7 +128,8 @@ static int rs_set_locked(vka_img *im, VkCommandBuffer cb, int up, int why, int s
     int locked = 0;
     if (im->holds > self) { if (pthread_mutex_trylock(&vka_rs_mu)) { vka_rs_st.busy++; return -1; } locked = 1; }
     tex_t t = {0}; t.serial = im->serial; t.mem = (uint8_t *)im->mem; t.d = im->d; t.L = im->L;
-    if (im->usage & VK_IMAGE_USAGE_STORAGE_BIT) t.d.flags |= NVN_TEXTURE_FLAGS_IMAGE;   // (down only: made with storage use, or upgraded to it)
+    if (up) t.d.flags &= ~(int)NVN_TEXTURE_FLAGS_IMAGE;   // GANUPI: without storage use, so a binding as a shader image comes through img_storage_upgrade, which makes it 1x again (with the use: im->d keeps the flag)
+    else if (im->usage & VK_IMAGE_USAGE_STORAGE_BIT) t.d.flags |= NVN_TEXTURE_FLAGS_IMAGE;   // (made with storage use, or upgraded to it)
     g_rswant = up; vka_img *n = img_create(&t, &im->f, 0); g_rswant = 0;
     if (!n) { if (locked) pthread_mutex_unlock(&vka_rs_mu);
               static _Atomic int k; if (atomic_fetch_add(&k, 1) < 8) VRED("res scale: texture serial %llu %ux%u format %#x: no image at %s could be made: it stays as it is", (unsigned long long)im->serial, im->d.width, im->d.height, im->d.format, up ? "the scaled size" : "1x");
@@ -144,6 +173,9 @@ static int rs_set_locked(vka_img *im, VkCommandBuffer cb, int up, int why, int s
     rs_event(im, up, why, ow, oh, content);
     return 1;
 }
+// GANUPI: im is bound or registered as a shader image: shaders read and write it in the texture's pixels, so it is never scaled from now on (a scaled one is made 1x by
+// img_storage_upgrade). NVN's IMAGE flag alone only allows such a use: ASTRAL CHAIN sets it on every target it draws into, and none of them was ever scaled. Under g_tmu
+static void rs_shader_image(vka_img *im) { if (vka_rs_on() && !im->rsc) im->rs_no = 1; }
 int vka_tex_rs_can(vka_img *im) { if (!im || im->rs_no) return 0;   // (rs_no is set on the recording thread only, which is the one asking, as rsc in vka_tex_rs_up: a target that cannot be scaled costs a pass no lock)
     pthread_mutex_lock(&g_tmu); int r = rs_can_locked(im); pthread_mutex_unlock(&g_tmu); return r; }
 int vka_tex_rs_up(vka_img *im, VkCommandBuffer cb) {
@@ -171,9 +203,9 @@ void vka_rs_stats(char *b, size_t n, double frames) {
                                 vka_rs_q / 4.0, ni, by / 1048576.0, by * 16.0 / (vka_rs_q * vka_rs_q) / 1048576.0, (s->pass_s - p.pass_s) / frames, (s->pass_1 - p.pass_1) / frames, (s->pass_forced - p.pass_forced) / frames,
                                 (unsigned long long)s->up, (unsigned long long)s->up_no_mem, (unsigned long long)s->busy, (unsigned long long)downs);
     for (int i = 0; i < RS_WHY_N && k < n; i++) k += (size_t)snprintf(b + k, n - k, "%s%s %llu", i ? ", " : "", g_rs_short[i], (unsigned long long)s->down[i]);
-    if (k < n) snprintf(b + k, n - k, "]; work left out %llu; shapes kept at 1x %u; converting copies per frame %.1f; draws and dispatches that fetch by pixel, per frame: all scaled %.1f / none %.1f / mixed %.1f; "
+    if (k < n) snprintf(b + k, n - k, "]; work left out %llu; shapes kept at 1x %u; converting copies per frame %.1f; draws and dispatches that fetch by pixel, per frame: all scaled %.1f / none %.1f / mixed %.1f / each its own %.1f; "
                         "shaders made %u: %u with the fetch helper, %u with a fetch or size query and no helper",
-                        (unsigned long long)s->skip, nd, (s->conv - p.conv) / frames, (s->fd_all - p.fd_all) / frames, (s->fd_none - p.fd_none) / frames, (s->fd_mixed - p.fd_mixed) / frames,
+                        (unsigned long long)s->skip, nd, (s->conv - p.conv) / frames, (s->fd_all - p.fd_all) / frames, (s->fd_none - p.fd_none) / frames, (s->fd_mixed - p.fd_mixed) / frames, (s->fd_each - p.fd_each) / frames,
                         (unsigned)atomic_load(&vka_rs_sh[0]), (unsigned)atomic_load(&vka_rs_sh[1]), (unsigned)atomic_load(&vka_rs_sh[2]));
     p = *s;
 }

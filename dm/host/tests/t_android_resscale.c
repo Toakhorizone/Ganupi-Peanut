@@ -57,6 +57,38 @@ static void t_tile(void) {
     int64_t a = 5, b = 5; vkrs_span(&a, &b, 6); CHECK(b <= a, "an empty span stays empty");
     a = 7; b = 3; vkrs_span(&a, &b, 2); CHECK(b <= a, "a negative span stays empty");
 }
+// GANUPI begin: a scissor or a clear holds every pixel a viewport of the same rectangle touches: no pixel a draw fills is left out of the clear, none beyond that is taken
+static void t_cover(void) {
+    for (size_t k = 0; k < 6; k++) for (int64_t x = -9; x < 60; x++) for (int64_t w = 1; w < 60; w++) {
+        uint32_t q = QS[k]; int64_t a = x, b = x + w, sa = x, sb = x + w; vkrs_cover(&a, &b, q); vkrs_span(&sa, &sb, q);
+        CHECK(a * 4 <= x * (int64_t)q && b * 4 >= (x + w) * (int64_t)q, "cover [%lld, +%lld) at q %u -> [%lld, %lld) leaves a part out", (long long)x, (long long)w, q, (long long)a, (long long)b);
+        CHECK((a + 1) * 4 > x * (int64_t)q && (b - 1) * 4 < (x + w) * (int64_t)q, "cover [%lld, +%lld) at q %u -> [%lld, %lld) takes a pixel it does not touch", (long long)x, (long long)w, q, (long long)a, (long long)b);
+        CHECK(a <= sa && b >= sb, "cover is smaller than the span at %lld+%lld (q %u)", (long long)x, (long long)w, q);
+        if (q == 4 || q == 8) CHECK(a == sa && b == sb, "cover changes a whole factor at %lld+%lld (q %u)", (long long)x, (long long)w, q);
+    }
+    int64_t a = 0, b = 289; vkrs_cover(&a, &b, 3); CHECK(a == 0 && b == 217, "289 at 0.75x is 216.75: 217 pixels, not %lld", (long long)b);
+    a = 5; b = 5; vkrs_cover(&a, &b, 3); CHECK(b <= a, "an empty cover stays empty");
+    a = 7; b = 3; vkrs_cover(&a, &b, 3); CHECK(b <= a, "a negative cover stays empty");
+    for (size_t k = 0; k < 6; k++) for (uint32_t side = 1; side <= 40; side++) for (int32_t x = -3; x < (int32_t)side + 3; x++) for (int32_t w = 1; w <= (int32_t)side + 3; w++) {
+        uint32_t lim = vkrs_dim(side, QS[k]); int32_t o = x, l = w, o2 = x, l2 = w;
+        int ok = vkrs_region_by(&o, &l, side, QS[k], 1), ok2 = vkrs_region(&o2, &l2, side, QS[k]);
+        CHECK(ok == ok2, "a clear's region %d+%d of %u: %d, a copy's %d (q %u)", x, w, side, ok, ok2, QS[k]);
+        if (ok) CHECK(o >= 0 && l >= 1 && (uint32_t)(o + l) <= lim && o <= o2 && o + l >= o2 + l2, "a clear's region %d+%d of %u at q %u -> %d+%d of %u", x, w, side, QS[k], o, l, lim);
+    }
+}
+// Small grids of another shape than the picture stay at 1x; the picture's own targets, its bloom levels and large targets of any shape are scaled
+static void t_data(void) {
+    CHECK(vkrs_is_data(66, 39, 1437, 900) && vkrs_is_data(185, 241, 1437, 900), "Ori's water waves");
+    CHECK(vkrs_is_data(256, 1, 1920, 1080) && vkrs_is_data(512, 256, 1920, 1080) && vkrs_is_data(64, 256, 0, 0), "a curve, a map, before a picture is known");
+    static const uint32_t ref[][2] = {{1437, 900}, {1920, 1080}, {1600, 900}, {1280, 720}, {1280, 800}, {2400, 1080}, {960, 544}, {1724, 1080}};
+    for (size_t i = 0; i < sizeof ref / sizeof *ref; i++) for (uint32_t k = 0; k < 7; k++) {   // each half of the one before, rounded down or up
+        uint32_t w = ref[i][0] >> k, h = ref[i][1] >> k, wu = (ref[i][0] + (1u << k) - 1) >> k, hu = (ref[i][1] + (1u << k) - 1) >> k;
+        CHECK(!vkrs_is_data(w, h, ref[i][0], ref[i][1]) && !vkrs_is_data(wu, hu, ref[i][0], ref[i][1]), "%ux%u of a %ux%u picture taken for data", w, h, ref[i][0], ref[i][1]);
+    }
+    CHECK(!vkrs_is_data(431, 270, 0, 0) || vkrs_near_shape(431, 270, 1437, 900), "a level of the picture has its shape");
+    CHECK(!vkrs_is_data(960, 1080, 1920, 1080) && !vkrs_is_data(1280, 360, 1280, 720) && !vkrs_is_data(1024, 2048, 1280, 720), "large targets of any shape are scaled");
+}
+// GANUPI end
 // A region inside the texture is inside the image, never empty
 static void t_region(void) {
     for (size_t k = 0; k < 6; k++) for (uint32_t side = 1; side <= 40; side++) for (int32_t x = 0; x < (int32_t)side; x++) for (int32_t w = 1; x + w <= (int32_t)side; w++) {
@@ -126,6 +158,42 @@ static void base(mod *m, uint32_t sup, uint32_t sup_set) {
 static void fetch(mod *m, uint32_t ptr_ty, uint32_t var, uint32_t simg_ty, uint32_t img_ty, uint32_t id0) {   // load, OpImage, OpImageFetch
     op(m, 61, 3, simg_ty, id0, var); op(m, 100, 3, img_ty, id0 + 1, id0); op(m, 95, 4, (uint32_t)T_FLOAT, id0 + 2, id0 + 1, (uint32_t)C_0); (void)ptr_ty;
 }
+// GANUPI: the helper and its call as the translator writes them (function f reads render_scale[computed]; locals hold the coordinate, the entry's number and the result);
+// the fetch is of variable var at entry number c, twice stored: the number's local has a second store. Returns the next free id
+static uint32_t helper(mod *m, uint32_t f, int reads) {
+    op(m, 54, 4, (uint32_t)T_INT, f, 0u, (uint32_t)T_PF); op(m, 248, 1, f + 1);
+    if (reads) op(m, 65, 5, (uint32_t)T_PF, f + 2, (uint32_t)V_SUP, (uint32_t)C_5, f + 1);
+    op(m, 56, 0); op(m, 54, 4, (uint32_t)T_INT, f + 3, 0u, (uint32_t)T_PF); return f + 4;   // OpFunctionEnd, main
+}
+static uint32_t scaled_fetch(mod *m, uint32_t fn, uint32_t var, uint32_t c, uint32_t i, int twice) {
+    for (uint32_t k = 0; k < 3; k++) op(m, 59, 3, (uint32_t)T_PF, i + k, 7u);
+    op(m, 62, 2, i, (uint32_t)C_0); op(m, 62, 2, i + 1, c); if (twice) op(m, 62, 2, i + 1, (uint32_t)C_5);
+    op(m, 57, 5, (uint32_t)T_INT, i + 3, fn, i, i + 1); op(m, 62, 2, i + 2, i + 3);
+    op(m, 61, 3, (uint32_t)T_INT, i + 4, i + 2); op(m, 80, 4, (uint32_t)T_INT, i + 5, i + 4, i + 4);
+    op(m, 61, 3, (uint32_t)T_SIMG2D, i + 6, var); op(m, 100, 3, (uint32_t)T_IMG2D, i + 7, i + 6); op(m, 95, 4, (uint32_t)T_FLOAT, i + 8, i + 7, i + 5);
+    return i + 9;
+}
+static void t_ix(void) {
+    mod m; vkrs_fb fb; uint32_t f = FIRST_FREE, i;
+    base(&m, 130, 0); op(&m, 71, 3, 150u, 33u, 9u); op(&m, 59, 3, (uint32_t)T_PSIMG2D, 150u, 0u);
+    i = helper(&m, f, 1); i = scaled_fetch(&m, f, V_TEX, C_1, i, 0); scaled_fetch(&m, f, 150, C_4, i, 0);
+    vkrs_spv_scan(m.w, m.n, 130, &fb); CHECK(vkrs_fb_ix(&fb, 7) == 1 && vkrs_fb_ix(&fb, 9) == 4 && vkrs_fb_ix(&fb, 8) == -1, "each fetch names its entry: %d %d", vkrs_fb_ix(&fb, 7), vkrs_fb_ix(&fb, 9));
+    base(&m, 130, 0); i = helper(&m, f, 1);   // the arguments as values, the result used as it is (ASTRAL CHAIN's shaders)
+    op(&m, 57, 5, (uint32_t)T_INT, i, f, (uint32_t)C_0, (uint32_t)C_4); op(&m, 80, 4, (uint32_t)T_INT, i + 1, i, i);
+    op(&m, 61, 3, (uint32_t)T_SIMG2D, i + 2, (uint32_t)V_TEX); op(&m, 100, 3, (uint32_t)T_IMG2D, i + 3, i + 2); op(&m, 95, 4, (uint32_t)T_FLOAT, i + 4, i + 3, i + 1);
+    vkrs_spv_scan(m.w, m.n, 130, &fb); CHECK(vkrs_fb_ix(&fb, 7) == 4, "arguments passed as values: %d", vkrs_fb_ix(&fb, 7));
+    base(&m, 130, 0); i = helper(&m, f, 1); scaled_fetch(&m, f, V_TEX, C_1, i, 1);
+    vkrs_spv_scan(m.w, m.n, 130, &fb); CHECK(fb.n == 1 && vkrs_fb_ix(&fb, 7) == -1, "a number stored twice is not known");
+    base(&m, 130, 0); i = helper(&m, f, 0); scaled_fetch(&m, f, V_TEX, C_1, i, 0);
+    vkrs_spv_scan(m.w, m.n, 130, &fb); CHECK(vkrs_fb_ix(&fb, 7) == -1, "a function that does not read render_scale is no helper");
+    base(&m, 130, 0); i = helper(&m, f, 1); i = scaled_fetch(&m, f, V_TEX, C_1, i, 0); scaled_fetch(&m, f, V_TEX, C_4, i, 0);
+    vkrs_spv_scan(m.w, m.n, 130, &fb); CHECK(vkrs_fb_ix(&fb, 7) == -1, "two entries for one binding: none");
+    base(&m, 130, 0); i = helper(&m, f, 1);   // a size query: its result in a local, the call unscales it
+    op(&m, 61, 3, (uint32_t)T_SIMG2D, i, (uint32_t)V_TEX); op(&m, 100, 3, (uint32_t)T_IMG2D, i + 1, i); op(&m, 103, 4, (uint32_t)T_INT, i + 2, i + 1, (uint32_t)C_0);
+    op(&m, 81, 4, (uint32_t)T_INT, i + 3, i + 2, 0u); op(&m, 59, 3, (uint32_t)T_PF, i + 4, 7u); op(&m, 59, 3, (uint32_t)T_PF, i + 5, 7u);
+    op(&m, 62, 2, i + 4, i + 3); op(&m, 62, 2, i + 5, (uint32_t)C_4); op(&m, 57, 5, (uint32_t)T_INT, i + 6, f, i + 4, i + 5);
+    vkrs_spv_scan(m.w, m.n, 130, &fb); CHECK(vkrs_fb_ix(&fb, 7) == 4, "a size query names its entry: %d", vkrs_fb_ix(&fb, 7));
+}
 static void t_scan(void) {
     mod m; uint32_t f = FIRST_FREE;
     CHECK(SCAN(NULL, 0, 0) == 0 && SCAN((const uint32_t[]){1, 2, 3, 4, 5, 6}, 6, 0) == 0, "no module");   // PEANUTS: #734
@@ -151,6 +219,9 @@ static void t_scan(void) {
     CHECK(SCAN(m.w, m.n, 130) == VKRS_SPV_PIXEL, "a fetch from an array of 2D textures");   // PEANUTS: #734
     base(&m, 130, 0); op(&m, 61, 3, (uint32_t)T_IMG3D, f, (uint32_t)V_IMG3D); op(&m, 98, 4, (uint32_t)T_FLOAT, f + 1, f, (uint32_t)C_0);
     CHECK(SCAN(m.w, m.n, 130) == VKRS_SPV_PIXEL, "a 3D image read");   // PEANUTS: #734
+    // GANUPI: a 2D shader image read by pixel is named: it is at 1x and takes the stage's one factor
+    base(&m, 130, 0); op(&m, 61, 3, (uint32_t)T_SIMG2D, f, (uint32_t)V_TEX); op(&m, 100, 3, (uint32_t)T_IMG2D, f + 1, f); op(&m, 98, 4, (uint32_t)T_FLOAT, f + 2, f + 1, (uint32_t)C_0);
+    CHECK(SCAN(m.w, m.n, 130) == (VKRS_SPV_PIXEL | VKRS_SPV_IMGREAD), "a 2D image read: %u", SCAN(m.w, m.n, 130));
     base(&m, 130, 0); op(&m, 61, 3, (uint32_t)T_SIMG2D, f, (uint32_t)V_TEX); op(&m, 100, 3, (uint32_t)T_IMG2D, f + 1, f); op(&m, 103, 4, (uint32_t)T_INT, f + 2, f + 1, (uint32_t)C_0);
     CHECK(SCAN(m.w, m.n, 130) == VKRS_SPV_PIXEL, "a size query");   // PEANUTS: #734
     base(&m, 130, 0); fetch(&m, T_PSIMG2D, V_TEX, T_SIMG2D, T_IMG2D, f); m.w[m.n - 5] = 0xffffu << 16 | 95;   // a word count past the module's end: the scan stops
@@ -188,7 +259,7 @@ static void t_fetch_bindings(void) {
 }
 
 int main(void) {
-    t_parse(); t_dim(); t_px(); t_tile(); t_region(); t_deny(); t_scan(); t_fetch_bindings();   // PEANUTS: #734
+    t_parse(); t_dim(); t_px(); t_tile(); t_cover(); t_data(); t_region(); t_deny(); t_scan(); t_ix(); t_fetch_bindings();   // PEANUTS: #734
     if (fails) { printf("t_android_resscale: %d FAILED\n", fails); return 1; }
     printf("t_android_resscale: ok\n");
     return 0;

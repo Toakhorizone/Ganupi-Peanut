@@ -61,4 +61,5 @@ recommend	driver.id=18	option.DM_VK_NO_OCCLUSION=on
 # A new depth image started at 0 and every LESS draw into it failed until the game's own clear, up to 136 frames: the crowd compute found 17.6 % of the
 # sprites empty; with the option 8 of 52,347 (Lenovo TB323FU, Turnip v27.0.0-R4, 2026-12-19). Not a driver matter: recommended on every phone
 option	DM_VK_DEPTH_FAR	Crowd fill-in fix	Starts new depth targets at the far plane so the stadium crowd shows at once instead of filling in late and blinking. Restart the game to apply.	restart
+# GANUPI: on everywhere: the crowd's sprites drew nothing into a new depth target that starts at 0 (README.md, The crowd's sprites)
 recommend	any	option.DM_VK_DEPTH_FAR=on

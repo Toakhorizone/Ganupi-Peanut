@@ -402,7 +402,7 @@ typedef struct {
     uint64_t skip;                                   // work left out once because a change of scale could not be made then (a draw, a copy, a clear, a binding)
     uint64_t conv;                                   // texture copies between a scaled and an unscaled image, done as a converting blit
     uint64_t pass_s, pass_1, pass_forced;            // passes over scaled targets; over targets at 1x; of those, ones with a target that could have been scaled
-    uint64_t fd_all, fd_none, fd_mixed;              // draws and dispatches of a shader that fetches by pixel: all its 2D textures scaled, none, some
+    uint64_t fd_all, fd_none, fd_mixed, fd_each;     // draws and dispatches of a shader that fetches by pixel: all its 2D textures scaled, none, some; some, each with its own factor (GANUPI: rs_fetch_each)
     uint64_t deny_full;
     uint64_t ctx_key;                                // the shader of the draw being recorded, for a scale-down's log line
 } vka_rs_stat;
@@ -419,6 +419,10 @@ int vka_rp_rs(const p_set_rt *rt, int has_rt);                    // vka_draw.c:
 static inline int vka_rs_rect(const vka_img *im, int32_t *x, int32_t *y, int32_t *w, int32_t *h) {
     if (!im->rsc) return 1;
     return vkrs_region(x, w, (uint32_t)im->d.width, vka_rs_q) && vkrs_region(y, h, (uint32_t)im->d.height, vka_rs_q);
+}
+static inline int vka_rs_clear_rect(const vka_img *im, int32_t *x, int32_t *y, int32_t *w, int32_t *h) {   // GANUPI: the same for a clear: every pixel it touches
+    if (!im->rsc) return 1;
+    return vkrs_region_by(x, w, (uint32_t)im->d.width, vka_rs_q, 1) && vkrs_region_by(y, h, (uint32_t)im->d.height, vka_rs_q, 1);
 }
 // PEANUTS end
 // Texture level lv as a level of im (a sparse or soft texture's image starts at level im->base): 0 when the image does not hold it
@@ -596,6 +600,7 @@ typedef struct vka_shader {
     vkid_tab idecl;                     // PEANUTS: its set 0 shader images that declare a format (vka_imgdecl.h): viewed in that format (vka_draw.c)
     uint8_t idecl_views;                // its idecl formats are also the views of those images (DM_VK_IMG_DECL); without, idecl only tells img_retype what each access is
     uint8_t rs_fetch;                   // PEANUTS: it reads the support buffer's render_scale[1 + i] (a fetch by pixel or a size query of a 2D texture: vka_resscale.h vkrs_spv_scan), read only while DM_RES_SCALE is on
+    uint8_t rs_imgread;                 // GANUPI: it reads a 2D shader image by pixel (VKRS_SPV_IMGREAD), which is never scaled: rs_fetch_fix counts one more unscaled texture
 } vka_shader;
 // An instanced variant's key (vka_draw.c's instanced runs): its base shader's key XOR this. It is no key of the shader library, and the variant depends on the uniform
 // binding it was made for, which a pipeline key does not record: the prewarm list records the base key and the binding instead (pwrec.inst)

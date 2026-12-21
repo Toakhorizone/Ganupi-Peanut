@@ -21,7 +21,7 @@ UPSCALERS = ['nearest', 'bilinear', 'fsr1', 'native', 'sgsr1', 'nis']   # GameUp
 DLSS_MODES = ['gsr2', 'fsr1', 'bilinear', 'fsr3']   # DlssTune.MODE_NAMES' order
 DRS = ['off', '80', '70', '60', '50', '40', '30']   # Prefs.DRS_NAMES' order
 CAPS = ['own', '60', '30', '20', '15']   # Prefs.FPS_CAPS {0, 60, 30, 20, 15}
-PACE = ['60', '45', '40', '30', '20']   # Prefs.PACE_CAPS {0, 45, 40, 30, 20}
+PACE = ['60', '45', '40', '30', '20', 'own']   # Prefs.PACE_CAPS {0, 45, 40, 30, 20}; GANUPI: own, Game owned
 ON_OFF = ['on', 'off']
 
 

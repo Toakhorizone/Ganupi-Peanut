@@ -51,6 +51,11 @@ final class FrameRateCaps {
     /** GANUPI: whether the cap the player set in Settings (null: never set) is below a limited game's own default (dflt, a stored value: 0 is 60 fps), so the game starts at
      *  Settings' cap: 30 there holds a game whose profile says 60. Settings' 60, Default and The game's own never raise or change the game's default */
     static boolean settingsLower(int dflt, Integer settings) { return settings != null && settings > 0 && dflt != GAME_OWNED && settings < (dflt <= 0 ? 60 : dflt); }
+    /** GANUPI: whether the cap the player set in Settings (null: never set) is a rate this game does not have (fps_modes leaves it out: its speed is fixed to other rates). Such
+     *  a game then runs Game owned, at its own rate, not at 60 */
+    static boolean settingsMissing(Profile p, Integer settings) {
+        return limited(p) && settings != null && settings > 0 && settings < 60 && !p.fpsModes.isEmpty() && !contains(p.fpsModeCaps(), normalize(settings, 60));
+    }
     /** The highest frame limit the profile allows: fps_limit_max for a limited game that is not paced, else 60 */
     static int paceMax(Profile p) { return p != null && !p.decoupled && (p.fpsLimit > 0 || p.optInPresentRate()) ? p.fpsLimitMax : 60; }
     /** The frame limits the profile allows (stored values: 0 = 60 fps, GAME_OWNED), whatever the display */

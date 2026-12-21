@@ -30,7 +30,7 @@ final class Recommend {
     static final String[] DLSS_MODES = {"gsr2", "fsr1", "bilinear", "fsr3"};
     static final String[] DRS_VALUES = {"off", "80", "70", "60", "50", "40", "30"};
     static final String[] CAPS = {"own", "60", "30", "20", "15"};   // Prefs.FPS_CAPS {0, 60, 30, 20, 15}
-    static final String[] PACE = {"60", "45", "40", "30", "20"};   // Prefs.PACE_CAPS {0, 45, 40, 30, 20}: 60 is stored as 0
+    static final String[] PACE = {"60", "45", "40", "30", "20", "own"};   // Prefs.PACE_CAPS {0, 45, 40, 30, 20}: 60 is stored as 0; GANUPI: own, Game owned (-2)
 
     /** The phone's own driver as a driver choice (GpuDriver.SYSTEM) */
     static final String SYSTEM = ":system";
@@ -201,7 +201,7 @@ final class Recommend {
 
     /** A frame rate cap value as the launcher stores it: a limited game's PACE_CAPS value (60 is 0), else FPS_CAPS'; null for none */
     static Integer cap(String v, boolean limited) {
-        if (limited) { int i = index(PACE, v); return i < 0 ? null : i == 0 ? 0 : Integer.parseInt(v); }
+        if (limited) { int i = index(PACE, v); return i < 0 ? null : i == 0 ? 0 : v.equals("own") ? -2 : Integer.parseInt(v); }   // GANUPI: own (-2 = FrameRateCaps.GAME_OWNED)
         int i = index(CAPS, v);
         return i < 0 ? null : i == 0 ? 0 : Integer.parseInt(v);
     }

@@ -32,6 +32,17 @@ typedef struct { vkif_desc *e; int n, cap; } vkif_census;
 static inline void vkif_del(vkif_census *c, uint64_t serial) {
     for (int i = 0; i < c->n; i++) if (c->e[i].serial == serial) { c->e[i] = c->e[--c->n]; return; }
 }
+// GANUPI: what else lives at the storage of the description serial: the other descriptions of its family (0: none, or serial is not recorded), and in *same how many of them
+// have its own size (the game may draw through one and read through the other)
+static inline int vkif_others(const vkif_census *c, uint64_t serial, int *same) {
+    const vkif_desc *m = NULL; int n = 0; *same = 0;
+    for (int i = 0; i < c->n && !m; i++) if (c->e[i].serial == serial) m = &c->e[i];
+    for (int i = 0; m && i < c->n; i++) {
+        const vkif_desc *e = &c->e[i];
+        if (e != m && e->pool == m->pool && e->off == m->off && e->format == m->format) { n++; *same += e->w == m->w && e->h == m->h; }
+    }
+    return n;
+}
 // nvnTextureInitialize of a texture of the shape (an initialize again of the same serial replaces it). 0 = not recorded (no memory)
 static inline int vkif_add(vkif_census *c, const vkif_desc *d) {
     vkif_del(c, d->serial);

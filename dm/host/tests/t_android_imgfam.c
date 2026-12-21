@@ -141,6 +141,13 @@ int main(void) {
       CHECK(vkif_heap_use(&u, 79, req(1600, 900), 0) == VKIF_USE_KEEP, "then nothing below that is cleared again");
       uint64_t zb = 1; u.e[0].zb = 0x55; u.e[0].refs = 1;
       CHECK(vkif_heap_unref(&u, 77, &zb) == 1 && zb == 0x55, "the last image gone: the zeroing buffer is handed back with the allocation"); }
+    // GANUPI: the other descriptions of a storage, and those of the same size (vka_resscale.inc rs_family_no)
+    { vkif_census o = {0}; int same = -1; vkif_desc d[5] = {{1, POOL, OFF, FMT_RGBA16F, 1920, 1080}, {2, POOL, OFF, FMT_RGBA16F, 1280, 720}, {3, POOL, OFF, FMT_RGBA16F, 1920, 1080}, {4, POOL, OFF + 0x1000000, FMT_RGBA16F, 1920, 1080}, {5, POOL, OFF, FMT_RGBA16F + 1, 1920, 1080}};
+      for (int i = 0; i < 5; i++) vkif_add(&o, &d[i]);
+      int n = vkif_others(&o, 1, &same); CHECK(n == 2 && same == 1, "two others, one of its size: %d %d", n, same);
+      n = vkif_others(&o, 2, &same); CHECK(n == 2 && same == 0, "two others of another size: %d %d", n, same);
+      n = vkif_others(&o, 4, &same); CHECK(n == 0 && same == 0, "alone at its offset");
+      n = vkif_others(&o, 9, &same); CHECK(n == 0 && same == 0, "not recorded"); free(o.e); }
     free(c.e);
     if (fails) { printf("t_android_imgfam: %d FAILED\n", fails); return 1; }
     printf("t_android_imgfam: ok (shape, census, one allocation for a resolution family, separation, a larger late description, lifetime, the bind plan and its references, the first use)\n");

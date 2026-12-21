@@ -60,6 +60,7 @@ fps_limit_max	120
 # thread 4.4 ms a frame (8.3 ms at the Great Plateau tower after a death, 51 fps, GPU 7.5 ms). TU_DEBUG=sysmem (Lenovo TB323FU, Adreno 750, Turnip 27.0.0-R4,
 # 2026-12-19): passes 0.84 ms, recording 14.7 -> 7.6 ms a frame, GPU 9.0 -> 8.4 ms, 60 fps (README.md, Performance on Android)
 option	DM_VK_TU_SYSMEM	Smooth frame pacing	Turnip draws every pass straight to memory instead of tile by tile, which halves the CPU time of each frame and stops the drop to 50 fps after a reload. Turnip only. Restart the game to apply.	restart
+# GANUPI: on for Turnip: the measurements above (README.md, Performance on Android)
 recommend	driver.id=18	option.DM_VK_TU_SYSMEM=on
 fpslocker	cd57b23fa4bbad65803d9788c01821ee	time_ratio_f32	%0x0	1	30:2
 fpslocker	cd57b23fa4bbad65803d9788c01821ee	target_scaled_f32	%0x8	1	30:100
