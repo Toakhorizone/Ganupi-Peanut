@@ -150,6 +150,11 @@ run: $(B)/t_language $(B)/t_motion $(B)/t_heap_size $(B)/t_touch $(B)/t_gesture 
 	$(B)/t_android_bindprog
 # PEANUTS: coalesced inline uniform buffer updates
 	$(B)/t_android_ubdefer
+	$(B)/t_android_ubring
+	$(B)/t_android_parts
+	$(B)/t_android_ubuse
+	$(B)/t_android_dirtyprep
+	$(B)/t_android_sha256
 	$(B)/t_android_place
 	$(B)/t_android_ovl
 	$(B)/t_android_pace
@@ -731,6 +736,29 @@ $(B)/t_android_protmap: t_android_protmap.c $(VKA)/vka_protmap.h | $(B)
 android-protmap: $(B)/t_android_protmap
 	$(B)/t_android_protmap
 # GANUPI end
+# GANUPI: the bytes a module reads of its uniform buffers (vka_ubuse.h). Built with run; android-eff runs it alone
+run: $(B)/t_android_ubuse
+$(B)/t_android_ubuse: t_android_ubuse.c $(VKA)/vka_ubuse.h | $(B)
+	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -I.. -o $@ t_android_ubuse.c
+# GANUPI: the page tracker's release before a host write (nvn_dirty.c prep_write, release_pages) against the walk over every range. Linux arm64 or a device
+# (plat.h); android-dirtyprep runs it alone
+run: $(B)/t_android_dirtyprep
+$(B)/t_android_dirtyprep: t_android_dirtyprep.c ../../gfx/nvn/nvn_dirty.c ../../gfx/nvn/nvn_dirty.h memory_profile/game_profile.h ../dm.h | $(B)
+	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -Imemory_profile -I.. -o $@ t_android_dirtyprep.c
+# GANUPI: plat_android.c's SHA-256 with the processor's instructions against the plain C (arm64 Linux or a device); android-sha256 runs it alone
+run: $(B)/t_android_sha256
+$(B)/sha256_part.h: ../plat/plat_android.c | $(B)
+	sed -n '/^\/\/ ---- SHA-256/,/^\/\/ ---- Sorting/p' $< > $@
+$(B)/t_android_sha256: t_android_sha256.c $(B)/sha256_part.h | $(B)
+	$(CLANG) -O2 -g -Wall -Werror -I$(B) -o $@ t_android_sha256.c
+.PHONY: android-sha256
+android-sha256: $(B)/t_android_sha256
+	$(B)/t_android_sha256
+.PHONY: android-dirtyprep android-eff
+android-dirtyprep: $(B)/t_android_dirtyprep
+	$(B)/t_android_dirtyprep
+android-eff: $(B)/t_android_ubuse
+	$(B)/t_android_ubuse
 # PEANUTS begin: the resolution scale's arithmetic (vka_resscale.h; vka_tex.c vka_resscale.inc, DM_RES_SCALE): the factor, image sizes, rectangles, the table of
 # shapes kept at 1x and the scan of a module for the translator's scale code. Built with run; android-resscale builds and runs it
 run: $(B)/t_android_resscale
@@ -922,6 +950,11 @@ $(B)/t_android_spvpatch: t_android_spvpatch.c $(VKA)/vka_spvpatch.c $(VKA)/vka_s
 	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -I.. -o $@ t_android_spvpatch.c $(VKA)/vka_spvpatch.c
 # PEANUTS begin: coalesced inline uniform buffer updates (dm/gfx/vk_android/vka_ub_defer.h)
 run: $(B)/t_android_ubdefer
+run: $(B)/t_android_ubring $(B)/t_android_parts
+$(B)/t_android_parts: t_android_parts.c $(VKA)/vka_parts.h | $(B)
+	$(CLANG) -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -I.. -o $@ t_android_parts.c
+$(B)/t_android_ubring: t_android_ubring.c $(VKA)/vka_ubring.h | $(B)
+	$(CLANG) -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -I.. -o $@ t_android_ubring.c
 $(B)/t_android_ubdefer: t_android_ubdefer.c $(VKA)/vka_ub_defer.h | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -I.. -o $@ t_android_ubdefer.c
 # PEANUTS end

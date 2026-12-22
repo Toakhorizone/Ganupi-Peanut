@@ -20,6 +20,7 @@ Building, testing and changing the app, its games and its kits. How a change get
 | [android/README.md](../../android/README.md) | The Android part: the launcher, the host, building the APK, GPU drivers |
 | [android/TESTING.md](android/TESTING.md) | Testing on a device: installing, logs, switches, saves |
 | [android/SHADERS.md](android/SHADERS.md) | The game's shaders as SPIR-V on Vulkan: translation, versions, the library |
+| [android/PGO.md](android/PGO.md) | The compiler's profile of the host: what it is, how to make a new one |
 | [android/NUP.md](android/NUP.md) | Playing and building straight from one `.nup` file |
 | [android/PORTING.md](android/PORTING.md) | The host's Android port: what is Apple-bound and what replaces it |
 | [android/FRONTENDS.md](android/FRONTENDS.md) | Starting a game from an emulator frontend |

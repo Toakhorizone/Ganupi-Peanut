@@ -288,9 +288,11 @@ static void scan_poll(void) {
 // The next write position after snprintf returned n at p: a line that did not fit leaves p on the buffer's last byte (its terminator), so later lines are dropped
 static char *snap_adv(char *p, char *e, int n) { return n < 0 ? p : (size_t)n >= (size_t)(e - p) ? e - 1 : p + n; }
 static void refresh(void) {
-    load_chains();
+    static uint64_t looked; struct timespec lt; clock_gettime(CLOCK_MONOTONIC, &lt); uint64_t ms = (uint64_t)lt.tv_sec * 1000 + (uint64_t)lt.tv_nsec / 1000000;
+    int look = !looked || ms - looked >= 500; if (look) looked = ms;   // GANUPI: the two files are looked at twice a second, not at every refresh (60 file checks a second on shared storage); the values are read as before
+    if (look) load_chains();
     for (int i = 0; i < g_nchains; i++) read_chain(&g_chains[i]);
-    scan_poll();
+    if (look) scan_poll();
     module_t *main_mod = module_named("main");
     char *p = g_snapshot, *e = g_snapshot + sizeof g_snapshot;
     p = snap_adv(p, e, snprintf(p, (size_t)(e - p), "frames=%" PRIu64 "\nbuild=%s\nmain=%#" PRIx64 "\nchains=%s\n", g_frames, dm_main_build(), main_mod ? (uint64_t)(uintptr_t)main_mod->base : 0, g_file_state));

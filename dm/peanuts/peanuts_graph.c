@@ -12,6 +12,7 @@
 
 // A host without the overlay (Mac, tests) links without it
 __attribute__((weak)) int nxhost_overlay_set(int slot, const void *px, int w, int h, int stride);
+__attribute__((weak)) int nxhost_overlay_rows(int slot, const void *px, int w, int h, int stride, int y0, int n);   // GANUPI
 __attribute__((weak)) int nxhost_overlay_state(void);   // below 0: the present does not draw the overlay (DM_VK_OVERLAY=0, or its pipeline failed) and the launcher's views do
 
 static pthread_mutex_t gr_mu = PTHREAD_MUTEX_INITIALIZER;
@@ -24,7 +25,21 @@ static _Atomic int gr_solid;   // pn_graph_solid: the table's bars, on pace in t
 static _Atomic int gr_bars = PN_GRAPH_BARS;   // the columns the box is split into (pn_graph_bars: the table 48, the pill fewer)
 static _Atomic int gr_corner = 1;    // the stats block's place, vka_ovl.h: 0 top left, 1 top right, 2 bottom left, 3 bottom right, 4 top centre, 6 bottom centre
 
-static int cmpf(const void *a, const void *b) { float x = *(const float *)a, y = *(const float *)b; return (x > y) - (x < y); }
+// GANUPI: the k-th smallest of v[0..n), which is left with nothing larger before it and nothing smaller after it: the median needs no sorted list (the sort was a tenth of the
+// presenting thread)
+static float kth(float *v, int n, int k) {
+    for (int lo = 0, hi = n - 1; lo < hi;) {
+        float p = v[lo + (hi - lo) / 2]; int i = lo, j = hi;
+        while (i <= j) { while (v[i] < p) i++; while (p < v[j]) j--; if (i <= j) { float t = v[i]; v[i++] = v[j]; v[j--] = t; } }
+        if (k <= j) hi = j; else if (k >= i) lo = i; else break;
+    }
+    return v[k];
+}
+float pn_graph_median(float *v, int n) {
+    float hi = kth(v, n, n / 2); if (n % 2) return hi;
+    float lo = v[0]; for (int i = 1; i < n / 2; i++) if (v[i] > lo) lo = v[i];
+    return (lo + hi) * 0.5f;
+}
 
 static void put(uint8_t *p, uint32_t rgb, int alpha) {
     p[0] = (uint8_t)((((rgb >> 16) & 255) * alpha + 127) / 255);
@@ -46,8 +61,7 @@ void pn_graph_draw(uint8_t *px, int stride, int x, int y, int w, int h, const fl
     int m = n < WINDOW ? n : WINDOW;
     const float *all = ms + (n - m);
     memcpy(tmp, all, (size_t)m * sizeof(float));
-    qsort(tmp, (size_t)m, sizeof(float), cmpf);
-    float target = m % 2 ? tmp[m / 2] : (tmp[m / 2 - 1] + tmp[m / 2]) * 0.5f;
+    float target = pn_graph_median(tmp, m);
     int bars = atomic_load(&gr_bars);
     int show = n < bars ? n : bars;
     float step = (float)w / bars;
@@ -149,6 +163,7 @@ void pn_graph_frame(void) {
     pthread_mutex_lock(&gr_mu);
     if (gr_copy && rect_ok()) {
         draw_current(gr_copy, gr_w * 4);
+        if (!nxhost_overlay_rows || !nxhost_overlay_rows(1, gr_copy, gr_w, gr_h, gr_w * 4, g_ry - gr_shift, g_rh))   // GANUPI: the bars' rows alone
         nxhost_overlay_set(1, gr_copy, gr_w, gr_h, gr_w * 4);   // copies the pixels itself; under the lock so the launcher cannot replace the copy meanwhile
     }
     pthread_mutex_unlock(&gr_mu);

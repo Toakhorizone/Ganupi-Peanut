@@ -272,13 +272,18 @@ void vka_tex_alias_stats(char *b, size_t n) {
 // Image replacement and retirement still invalidate every bucket, since an image can have several serials.
 static vksm_epochs g_tmap_gen;
 static _Atomic uint32_t g_tgen, *g_tver, *g_sver;   // the recording thread's view memo: see unref_locked
+// GANUPI: raised with every one of them, and with g_tmap_gen: while it stands, no texture or sampler ID stands for anything else (vka_drawnext.h)
+static _Atomic uint32_t g_tworld;
+uint32_t vka_tex_world(void) { return atomic_load_explicit(&g_tworld, memory_order_acquire); }
+static inline void tworld_up(void) { atomic_fetch_add_explicit(&g_tworld, 1, memory_order_release); }
+static inline void tgen_up(void) { atomic_fetch_add_explicit(&g_tgen, 1, memory_order_release); tworld_up(); }
 static _Atomic uint8_t *g_tisbuf;                   // per texture ID: registered as a buffer texture (vka_tex_id_is_buffer)
 static smap_ent *map_get(uint64_t s) { return vksm_get(&g_smap, s); }
 static void map_put(uint64_t s, vka_img *im) { vksm_put(&g_smap, s, im); }   // (no memory for a new key: the texture has no entry, so its next lookup makes its image again; the old image goes when its refs do)
 static void map_del(uint64_t s) {   // PEANUTS(upstream-candidate)
-    vksm_del_scoped(&g_smap, g_tmap_gen, s);
+    vksm_del_scoped(&g_smap, g_tmap_gen, s); tworld_up();
 }
-static void map_del_im(vka_img *im) { if (im && vksm_del_im(&g_smap, im)) atomic_fetch_add_explicit(&g_tgen, 1, memory_order_release); }
+static void map_del_im(vka_img *im) { if (im && vksm_del_im(&g_smap, im)) tgen_up(); }
 static int cpuw_take(uint64_t s, int add) {   // add: insert; else: remove and say whether it was there
     if (add) { vksm_put(&g_cpuw, s, NULL); return 0; }
     return vksm_del(&g_cpuw, s);
@@ -324,7 +329,7 @@ static void relist_forget_locked(vka_img *im) {   // im is freed: its entries go
 }
 static void unref_locked(vka_img *im) {
     if (--im->refs) return;
-    atomic_fetch_add_explicit(&g_tgen, 1, memory_order_release);   // PEANUTS(upstream-candidate): dropping a reference to a live image does not retire its views
+    tgen_up();   // PEANUTS(upstream-candidate): dropping a reference to a live image does not retire its views
     if (g_lrz_prev == im) g_lrz_prev = NULL;   // PEANUTS: (vka_lrz_touch)
     if (im->linger) { for (int i = 0; i < g_nlinger; i++) if (g_linger[i] == im) { g_linger[i] = g_linger[--g_nlinger]; break; } im->linger = 0; }   // PEANUTS: (an evicted lingering image)
     map_del_im(im);
@@ -1072,6 +1077,23 @@ static _Atomic int g_gw_tb;   // PEANUTS: the entries of g_gw that are a storage
 static _Atomic uint64_t g_gw_other;   // PEANUTS: writes to g_gw that are not inline updates (copies, fills, opaque writes, raw global stores): a shadow of a uniform buffer made before one is stale (vka_ub_defer.h memo)
 uint64_t vka_tex_gw_other(void) { return atomic_load_explicit(&g_gw_other, memory_order_relaxed); }
 int vka_tex_gw_has(void) { return atomic_load_explicit(&g_ngw_atom, memory_order_acquire) != 0; }   // PEANUTS
+// GANUPI: the bytes of the pending inline updates, in blocks that are used again (under g_tmu): Ori and the Will of the Wisps makes 1,700 updates a frame, each a malloc
+// and, once the GPU is past it, a free (4-5 % of the replay thread). At most what was pending at once stays; larger than the last size, malloc's own
+enum { GWD_N = 6 };   // 64 << i bytes
+typedef union gwd { struct { union gwd *next; uint64_t cls; } h; uint8_t pad[16]; } gwd;
+static gwd *g_gwd[GWD_N];
+static void *gwd_alloc(uint64_t n) {
+    int c = 0; while (c < GWD_N && n > 64ull << c) c++;
+    gwd *b = c < GWD_N ? g_gwd[c] : NULL;
+    if (b) g_gwd[c] = b->h.next;
+    else { b = malloc(sizeof *b + (size_t)(c < GWD_N ? 64ull << c : n)); if (!b) return NULL; b->h.cls = (uint64_t)c; }
+    return b + 1;
+}
+static void gwd_free(void *p) {
+    if (!p) return;
+    gwd *b = (gwd *)p - 1; if (b->h.cls >= GWD_N) { free(b); return; }
+    b->h.next = g_gwd[b->h.cls]; g_gwd[b->h.cls] = b;
+}
 static void gw_add(int kind, uint64_t dst, uint64_t n, uint64_t src, uint32_t value, const void *data) {
     if (kind != GW_UPDATE) atomic_fetch_add_explicit(&g_gw_other, 1, memory_order_relaxed);
     if (!n) return;
@@ -1095,7 +1117,7 @@ static void gw_add(int kind, uint64_t dst, uint64_t n, uint64_t src, uint32_t va
             }
             if (g_gw[i].lo < dst + n && dst < g_gw[i].hi) break;
         }
-    uint8_t *cp = NULL; if (kind == GW_UPDATE && (cp = malloc(n))) memcpy(cp, data, n); else if (kind == GW_UPDATE) kind = GW_OPAQUE;
+    uint8_t *cp = NULL; if (kind == GW_UPDATE && (cp = gwd_alloc(n))) memcpy(cp, data, n); else if (kind == GW_UPDATE) kind = GW_OPAQUE;
     g_gw[g_ngw++] = (gw_t){dst, dst + n, src, g_gwseq++, 0, (uint32_t)kind, value, cp};
     gwf_add(&g_gwf, dst, dst + n); gwix_index_from(g_ngw - 1);   // PEANUTS
     if (kind == GW_OPAQUE && value) { gwf_add(&g_gwtbf, dst, dst + n); atomic_fetch_add_explicit(&g_gw_tb, 1, memory_order_relaxed); }   // PEANUTS: (g_gw_tb)
@@ -1773,7 +1795,7 @@ static int img_rebase(vka_img *im, uint32_t base, VkCommandBuffer cb) {
                                                                                                                            // at its img_destroy: a finer start is tried again once enough is free)
     free(n);
     vka_after(vka_fence_last() + 1, img_destroy, old);
-    atomic_fetch_add_explicit(&g_tgen, 1, memory_order_release);   // PEANUTS: the old views go with old (img_destroy above): the recording memo must not hand them out again
+    tgen_up();   // PEANUTS: the old views go with old (img_destroy above): the recording memo must not hand them out again
     vka_img_barrier(cb, im->img, im->aspect, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL);
     unsigned nid = redirty_ids(im);
     if (g_rebase++ < 32) VLOG("sparse texture serial %llu %ux%u format %#x: levels %u+%u → %u+%u (%.1f → %.1f MiB of image memory, %u texture IDs written again)", (unsigned long long)im->serial, im->d.width, im->d.height,
@@ -1789,7 +1811,7 @@ static void sparse_refresh(vka_img *im, VkCommandBuffer cb) {
     if (vmin != im->vmin) {   // the views start elsewhere: the texture IDs that name it are written again
         if (g_rebase < 32) VLOG("sparse texture serial %llu %ux%u format %#x: sampled from level %u (was %u)", (unsigned long long)im->serial, im->d.width, im->d.height, im->d.format, vmin, im->vmin);
         im->vmin = vmin; redirty_ids(im);
-        atomic_fetch_add_explicit(&g_tgen, 1, memory_order_release);   // PEANUTS: views now start at another level (view_of cuts at im->vmin): the memo's views of the old range expire
+        tgen_up();   // PEANUTS: views now start at another level (view_of cuts at im->vmin): the memo's views of the old range expire
     }
     // A new image (rebase): its barrier and its whole upload in the upload batch when cb is the replay's (nothing recorded before reads the new image)
     if (im->d.target != NVN_TEXTURE_TARGET_3D && (b < im->base || b >= im->base + 2)) {
@@ -1901,7 +1923,7 @@ static int img_own(vka_img *im, VkCommandBuffer cb) {   // caller holds g_tmu; 1
     n->img = oi; n->m = om; n->views = ov; n->bytes = 0;
     if (im->holds) { n->zold = im->zold; im->zold = n; }   // (a holder may read im->img unlocked: the old image stays until it lets go, vka_tex_drop)
     else vka_after(vka_fence_last() + 1, img_destroy, n);   // (after the submission being recorded, which may hold commands that read it)
-    atomic_fetch_add_explicit(&g_tgen, 1, memory_order_release);
+    tgen_up();
     unsigned nid = redirty_ids(im);
     vka_imem_zowned();
     if (g_zown++ < 16) VLOG("zero-shared image serial %llu %ux%u layers %u format %#x: memory of its own at its first write (%.1f MiB, frame %llu, %u texture IDs written again)", (unsigned long long)im->serial,
@@ -2106,7 +2128,7 @@ static int soft_harden(vka_img *im, VkCommandBuffer cb, const char *why) {
     if (im->holds) { n->zold = im->zold; im->zold = n; }   // (a holder may read im->img unlocked: the old image stays until it lets go, vka_tex_drop)
     else vka_after(vka_fence_last() + 1, img_destroy, n);   // (after the submission being recorded, which may hold commands that read it)
     im->soft = 0; g_soft_n--; g_soft_bytes -= im->soft_saved; g_soft_whole++;
-    atomic_fetch_add_explicit(&g_tgen, 1, memory_order_release);
+    tgen_up();
     unsigned nid = redirty_ids(im);
     vka_img_barrier(rc, im->img, im->aspect, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL);
     if (im->track) upload_tracked(im, &t, rc); else upload_fill(im, &t, rc);
@@ -2836,7 +2858,7 @@ void vka_tex_drop_pool(const void *pool) {
     if (g_ifam.n) vkif_drop_pool(&g_ifam, (uint64_t)(uintptr_t)pool);   // image families: the pool's descriptions
     // PEANUTS: once per finalized pool, also when every image in it is held and nothing was evicted: a memo hit skips treg_dead, so a registration in the dead pool
     // would keep its cached view instead of the null view
-    atomic_fetch_add_explicit(&g_tgen, 1, memory_order_release);
+    tgen_up();
     pthread_mutex_unlock(&g_tmu);
     if (ndrop) {
         VLOG("finalized pool %p: evicted %d images (%.1f MiB freed)", pool, ndrop, bytes_dropped / 1048576.0);
@@ -4008,13 +4030,14 @@ static void treg(int id, const tex_t *t, const view_t *v, int img) {
         static _Atomic int n; if (!atomic_exchange(&n, 1)) VLOG("texture ID %d registered with no texture (a %s registration of NULL): the ID is cleared, its slot the null view", id, img ? "RegisterImage" : "RegisterTexture");
         memset(e, 0, sizeof *e);
     } else { e->t = *t; e->has_v = v != NULL; if (v) e->v = *v; e->img = (uint8_t)img; e->pgen = nvn_pool_live(t->pool, NULL, NULL); }
-    if (id >= TREG_GPU) { pthread_mutex_unlock(&g_tmu); return; }   // PEANUTS(upstream-candidate): directly bound; not addressable in Vulkan set 1
+    if (id >= TREG_GPU) { tworld_up(); pthread_mutex_unlock(&g_tmu); return; }   // PEANUTS(upstream-candidate): directly bound; not addressable in Vulkan set 1
     if (g_gpu_end <= id) g_gpu_end = id + 1;
     dirty(&g_tdirty, &g_ntd, &g_tdcap, &g_tdflag, 1 << 20, id);
     if (!g_tver) g_tver = calloc(1 << 20, sizeof *g_tver);
     if (g_tver) atomic_fetch_add_explicit(&g_tver[id], 1, memory_order_release);
     if (!g_tisbuf) g_tisbuf = calloc(1 << 20, 1);
     if (g_tisbuf) atomic_store_explicit(&g_tisbuf[id], t && (v && v->set_target ? v->target : t->d.target) == NVN_TEXTURE_TARGET_BUFFER, memory_order_release);
+    tworld_up();
     pthread_mutex_unlock(&g_tmu);
 }
 int vka_tex_id_is_buffer(int id) {   // PEANUTS(upstream-candidate): The lock-free flag table covers the GPU-addressable range.
@@ -4038,6 +4061,7 @@ void mtl_reg_samp(int id, const samp_par *p) {
     if (VKA_ENV("DM_VK_SAMP_LOG", 0)) VLOG("sampler registered: ID %d wrap %d,%d,%d filter min %d mag %d lod %g..%g aniso %g compare %d", id, p->ws, p->wt, p->wr, p->minf, p->magf, p->lod_min, p->lod_max, p->aniso, p->cmp_mode);
     if (!g_sver) g_sver = calloc(4096 * 8, sizeof *g_sver);
     if (g_sver) atomic_fetch_add_explicit(&g_sver[id], 1, memory_order_release);
+    tworld_up();
     pthread_mutex_unlock(&g_tmu);
 }
 void mtl_set_tex_pool_n(int n) { (void)n; }
@@ -4207,7 +4231,7 @@ static int img_swap_in(vka_img *im, vka_img *n, VkCommandBuffer cb) {
     if (im->holds) { n->zold = im->zold; im->zold = n; }
     else vka_after(vka_fence_last() + 1, img_destroy, n);
     // Views made of the old image are gone with it: the recording memo (g_tgen) and the registered pool slots that name the image are made again
-    atomic_fetch_add_explicit(&g_tgen, 1, memory_order_release);
+    tgen_up();
     int named = (int)redirty_ids(im);   // PEANUTS(upstream-candidate)
     return named;
 }
@@ -5492,7 +5516,7 @@ void vka_tex_prepare(VkCommandBuffer cb, uint64_t fence) {   // PEANUTS: image r
                                           w->kind == GW_COPY ? "copy" : w->kind == GW_FILL ? "fill" : w->kind == GW_UPDATE ? "inline update" : "store", (unsigned long long)w->lo, (unsigned long long)(w->hi - w->lo));
             }
             if (w->kind == GW_OPAQUE && w->value) atomic_fetch_sub_explicit(&g_gw_tb, 1, memory_order_relaxed);   // PEANUTS: (g_gw_tb)
-            free(w->data);
+            gwd_free(w->data);
         }
         #undef GW_TAKES
         if (k != g_ngw) { g_ngw = k; for (int x = 0; x < GWIX_N; x++) vksx_clear(&g_gwix[x]); gwix_index_from(0); }   // PEANUTS: (gwix)

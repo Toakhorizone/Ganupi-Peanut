@@ -727,7 +727,7 @@ static int crt_up_copy(VkCommandBuffer cb, unsigned k, uint32_t idx, vka_img *im
 // here the window stays still and the overlay costs one small draw in the present's own submission. DM_VK_OVERLAY=0 (live) leaves the overlay to the launcher's views again
 enum { OVL_SLOTS = 2 };   // 0 the top-left block (the build tag), 1 the top-right one (the frame rate and the other items)
 static pthread_mutex_t g_omu = PTHREAD_MUTEX_INITIALIZER;
-static struct { uint8_t *px; int w, h, cap; } g_oin[OVL_SLOTS];   // the blocks as set (under g_omu): tightly packed RGBA8, premultiplied
+static struct { uint8_t *px; int w, h, cap; int r0, r1; } g_oin[OVL_SLOTS];   // the blocks as set (under g_omu): tightly packed RGBA8, premultiplied. GANUPI: r0..r1: the rows set since the last upload
 static uint64_t g_ogen;                                           // bumped by every set (under g_omu)
 static _Atomic int g_ostate;                                      // 1 = drawn into an image, 0 = not yet, -1 = cannot (a resource or the pipeline failed)
 static const int g_ocorner[OVL_SLOTS] = {VKO_TOP_LEFT, VKO_TOP_RIGHT};
@@ -749,9 +749,24 @@ int nxhost_overlay_set(int slot, const void *px, int w, int h, int stride) {
         if (p) { g_oin[slot].px = p; g_oin[slot].cap = w * h * 4; } else { w = h = 0; ok = 0; }
     }
     for (int y = 0; y < h; y++) memcpy(g_oin[slot].px + (size_t)y * w * 4, (const uint8_t *)px + (size_t)y * stride, (size_t)w * 4);
-    g_oin[slot].w = w; g_oin[slot].h = h; g_ogen++;
+    g_oin[slot].w = w; g_oin[slot].h = h; g_oin[slot].r0 = 0; g_oin[slot].r1 = h; g_ogen++;
     pthread_mutex_unlock(&g_omu);
     return ok && nxhost_overlay_state() >= 0;
+}
+// GANUPI: rows y0..y0 + n of the block as it is set now (px, stride: the whole block, w x h), for a part that changes at every frame while the rest stays (peanuts_graph.c: the
+// frame time bars; setting the whole block at 60 fps copied it three times a frame). 0 = the block set has another size: set it whole
+int nxhost_overlay_rows(int slot, const void *px, int w, int h, int stride, int y0, int n) {
+    if (slot < 0 || slot >= OVL_SLOTS || !px || y0 < 0 || n <= 0 || y0 + n > h || stride < w * 4) return 0;
+    pthread_mutex_lock(&g_omu);
+    int ok = g_oin[slot].px && w > 0 && g_oin[slot].w == w && g_oin[slot].h == h;
+    if (ok) {
+        for (int y = y0; y < y0 + n; y++) memcpy(g_oin[slot].px + (size_t)y * w * 4, (const uint8_t *)px + (size_t)y * stride, (size_t)w * 4);
+        if (g_oin[slot].r0 >= g_oin[slot].r1) { g_oin[slot].r0 = y0; g_oin[slot].r1 = y0 + n; }
+        else { if (y0 < g_oin[slot].r0) g_oin[slot].r0 = y0; if (y0 + n > g_oin[slot].r1) g_oin[slot].r1 = y0 + n; }
+        g_ogen++;
+    }
+    pthread_mutex_unlock(&g_omu);
+    return ok;
 }
 int nxhost_overlay_state(void) { return !ovl_wanted() ? -1 : atomic_load(&g_ostate); }
 
@@ -832,24 +847,29 @@ static void ovl_draw(VkCommandBuffer cb, unsigned k, uint32_t idx) {
         if (!ovl_image((uint32_t)need_w, (uint32_t)need_h)) return;
         pthread_mutex_lock(&g_omu);
         int y = 0, fits = 1; VkBufferImageCopy rg[OVL_SLOTS]; uint32_t nrg = 0; VkDeviceSize off = 0;
+        int whole = g_ovl.fresh || !g_ovl.gen;   // GANUPI: only the rows set since, while the image holds these blocks at these places
+        for (int s = 0, yy = 0; s < OVL_SLOTS; yy += g_oin[s].h, s++) whole |= g_ovl.w_[s] != g_oin[s].w || g_ovl.h_[s] != g_oin[s].h || g_ovl.y[s] != yy;
         for (int s = 0; s < OVL_SLOTS; s++) {
             int w = g_oin[s].w, h = g_oin[s].h;
             if ((uint32_t)w > g_ovl.w || (uint32_t)(y + h) > g_ovl.h) { fits = 0; break; }   // set again, larger, since: the next present
             g_ovl.w_[s] = w; g_ovl.h_[s] = h; g_ovl.y[s] = y;
-            if (w > 0) {
-                memcpy((uint8_t *)g_ovl.map[k] + off, g_oin[s].px, (size_t)w * h * 4);
-                rg[nrg++] = (VkBufferImageCopy){off, (uint32_t)w, (uint32_t)h, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {0, y, 0}, {(uint32_t)w, (uint32_t)h, 1}};
-                off += (VkDeviceSize)w * h * 4;
+            int r0 = whole ? 0 : g_oin[s].r0, rn = (whole ? h : g_oin[s].r1) - r0;   // GANUPI
+            if (w > 0 && rn > 0) {
+                memcpy((uint8_t *)g_ovl.map[k] + off, g_oin[s].px + (size_t)r0 * w * 4, (size_t)w * rn * 4);
+                rg[nrg++] = (VkBufferImageCopy){off, (uint32_t)w, (uint32_t)rn, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {0, y + r0, 0}, {(uint32_t)w, (uint32_t)rn, 1}};
+                off += (VkDeviceSize)w * rn * 4;
             }
             y += h;
         }
-        if (fits) gen = g_ogen;
+        if (fits) { gen = g_ogen; for (int s = 0; s < OVL_SLOTS; s++) g_oin[s].r0 = g_oin[s].r1 = 0; }   // GANUPI: r0, r1
         pthread_mutex_unlock(&g_omu);
         if (!fits) { for (int s = 0; s < OVL_SLOTS; s++) g_ovl.w_[s] = 0; return; }
+        if (nrg) {   // GANUPI: (a block taken away leaves nothing to copy)
         vka_img_barrier(cb, g_ovl.img, VK_IMAGE_ASPECT_COLOR_BIT, g_ovl.fresh ? VK_IMAGE_LAYOUT_UNDEFINED : VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL);   // earlier presents' reads
         g_ovl.fresh = 0;
         vk.vkCmdCopyBufferToImage(cb, g_ovl.buf[k], g_ovl.img, VK_IMAGE_LAYOUT_GENERAL, nrg, rg);
         vka_barrier(cb);
+        }
         g_ovl.gen = gen;
     }
     if (!g_ovl.img) return;

@@ -226,6 +226,9 @@ void vka_after(uint64_t fence, void (*fn)(void *), void *arg);   // deferred des
 // Host-visible scratch memory for one submission (uploads, deswizzled texels, readbacks); valid until the submission's fence
 typedef struct { VkBuffer buf; uint8_t *ptr; VkDeviceSize off; } vka_span;
 int vka_scratch(VkDeviceSize n, VkDeviceSize align, vka_span *out);
+int vka_host_block(VkDeviceSize n, vka_span *out, VkDeviceMemory *mem);   // GANUPI: a mapped, host-cached buffer of its own (a scratch block nobody hands out), counted as scratch
+void vka_host_block_free(VkDeviceSize n, const vka_span *s, VkDeviceMemory mem);
+void vka_ubr_retire(uint64_t fence);                // GANUPI: vka_draw.c, the recycled uniform shadows taken since the last call belong to fence
 void vka_scratch_retire(uint64_t fence);            // everything handed out since the last call belongs to fence
 // Upload batches (vka_dev.c): a new image's first content recorded into a command buffer of its own, whose staging retires on its own completion. Replay thread only.
 // vka_up_begin: the open batch (begun when none; NULL = none, record into the submission), and vka_scratch on this thread takes the batch's staging until vka_up_end.
@@ -391,6 +394,7 @@ typedef struct vka_img {
 _Static_assert(sizeof(void *) != 8 || (sizeof(vka_imem) == 40 && sizeof(vka_img) == 848 && __builtin_offsetof(vka_img, gl_ahb) == 268), "vka_imem / vka_img layout");
 // PEANUTS begin: resolution scale (DM_RES_SCALE, restart only): vka_resscale.h the arithmetic, vka_resscale.inc (in vka_tex.c) the images and what the rest is for
 #include "vka_resscale.h"
+#include "vka_ubuse.h"   // GANUPI
 #include "vka_imgdecl.h"   // PEANUTS: the formats its shader images declare (vka_shader.c, vka_draw.c)
 extern uint32_t vka_rs_q;   // the factor in quarters (VKRS_ONE = 1x: off), set once by vka_rs_init before anything is replayed
 static inline int vka_rs_on(void) { return vka_rs_q != VKRS_ONE; }
@@ -479,6 +483,7 @@ void vka_tex_pfb_draw(void);                   // the draw or dispatch being rec
 void vka_tex_pfb_commit(VkCommandBuffer cb, uint64_t fence);   // the submission's end (vka_exec.c): the bitmap copied to a host slot and cleared
 VkImageView vka_view(vka_img *im, VkFormat fmt, VkImageViewType type, VkImageAspectFlags aspect, uint32_t level, uint32_t nlevels, uint32_t layer, uint32_t nlayers, const VkComponentMapping *swz);
 void vka_tex_prepare(VkCommandBuffer cb, uint64_t fence);   // PEANUTS: submission recording starts at this fence, including uploads not bound by a draw
+uint32_t vka_tex_world(void);   // GANUPI: raised whenever a texture or sampler ID stands for something else, or an image or its views go
 int vka_tex_bc_sync_any_pending(void);   // PEANUTS: any GPU-written uncompressed aliases waiting for a compressed read
 int vka_tex_bc_sync_reads_pending(const int *ids, int n, vka_img *const *keep, int nkeep);   // PEANUTS: sampled compressed textures with GPU-written uncompressed aliases waiting to be copied (keep: the open pass's colour targets, left queued)
 void vka_tex_bc_sync_flush_reads(VkCommandBuffer cb, const int *ids, int n, vka_img *const *keep, int nkeep, const char *where);   // PEANUTS: copy pending aliases for these compressed reads
@@ -600,6 +605,7 @@ typedef struct vka_shader {
     vkid_tab idecl;                     // PEANUTS: its set 0 shader images that declare a format (vka_imgdecl.h): viewed in that format (vka_draw.c)
     uint8_t idecl_views;                // its idecl formats are also the views of those images (DM_VK_IMG_DECL); without, idecl only tells img_retype what each access is
     uint8_t rs_fetch;                   // PEANUTS: it reads the support buffer's render_scale[1 + i] (a fetch by pixel or a size query of a 2D texture: vka_resscale.h vkrs_spv_scan), read only while DM_RES_SCALE is on
+    vkuu_tab ubu;                       // GANUPI: the bytes it reads of each uniform buffer (vka_ubuse.h), for the copies of those with deferred updates over them
     uint8_t rs_imgread;                 // GANUPI: it reads a 2D shader image by pixel (VKRS_SPV_IMGREAD), which is never scaled: rs_fetch_fix counts one more unscaled texture
 } vka_shader;
 // An instanced variant's key (vka_draw.c's instanced runs): its base shader's key XOR this. It is no key of the shader library, and the variant depends on the uniform
@@ -691,6 +697,7 @@ typedef struct {
     // Stamps (vka_stamp: unique across every queue's state) of what a state record last changed, so a draw can tell an input it derived from is unchanged without comparing
     // it: the vertex attribute formats and streams, the vertex buffers, each stage's storage buffers, its texture / sampler / image handles, the pushed constants
     uint64_t s_vfmt, s_vbuf, s_ssbo[VKA_NSTAGE], s_tex[VKA_NSTAGE], s_push;
+    uint64_t s_full;   // GANUPI: any state but the uniform buffers and what s_vfmt and s_vbuf stand for (vka_drawnext.h)
 } vka_dstate;
 uint64_t vka_stamp(void);   // a new stamp, never 0 and never given twice
 void vka_dstate_reset(vka_dstate *d);

@@ -11,6 +11,8 @@
 // column is over 3 px wide. Like FrameStats: the target is the median of all n frames given; a bar is 1/8..8/8 of h (bucket = min(7, ms / (2 * target) * 8)); green up to
 // 115 % of the target, red from 200 %, else yellow; alpha 217 (the overlay's 0.85)
 void pn_graph_draw(uint8_t *px, int stride, int x, int y, int w, int h, const float *ms, int n);
+// GANUPI: the median of v[0..n), n > 0 (the mean of the middle two when n is even), which it reorders
+float pn_graph_median(float *v, int n);
 // The block the launcher set for slot 1 (the host's nxhost_overlay_set arguments): keeps a copy and paints the current bars into it and into px
 void peanuts_ovl_block(int slot, void *px, int w, int h, int stride);
 // Once per presented game frame (peanuts_tick): the bars of the newest frames into the kept copy, which is handed to the host's overlay

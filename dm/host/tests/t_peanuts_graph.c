@@ -14,6 +14,24 @@ int nxhost_overlay_set(int slot, const void *px, int w, int h, int stride) {
     g_sets++;
     return 1;
 }
+// GANUPI: the bars' rows alone: taken when on, else refused as when the block's size differs
+static int g_rows_on, g_rows_y, g_rows_n; static uint8_t g_rows_px[64 * 24 * 4];
+int nxhost_overlay_rows(int slot, const void *px, int w, int h, int stride, int y0, int n) {
+    if (!g_rows_on || slot != 1 || w * h * 4 > (int)sizeof g_rows_px || stride != w * 4) return 0;
+    memcpy(g_rows_px + y0 * stride, (const uint8_t *)px + y0 * stride, (size_t)n * stride); g_rows_y = y0; g_rows_n = n;
+    return 1;
+}
+static void median_test(void) {   // against a sorted list: random, equal and ordered values, odd and even counts
+    int bad = 0; unsigned r = 12345;
+    for (int t = 0; t < 20000; t++) {
+        float a[WINDOW], b[WINDOW]; int n = 1 + (int)((r = r * 1103515245u + 12345u) >> 16) % WINDOW, mode = t % 5;
+        for (int i = 0; i < n; i++) { r = r * 1103515245u + 12345u; a[i] = mode == 0 ? 16.7f : mode == 1 ? (float)i : mode == 2 ? (float)(n - i) : mode == 3 ? (float)((r >> 16) % 4) : (float)((r >> 16) % 10000) / 137.0f; }
+        memcpy(b, a, sizeof a);
+        for (int i = 1; i < n; i++) { float v = b[i]; int j = i; for (; j > 0 && b[j - 1] > v; j--) b[j] = b[j - 1]; b[j] = v; }
+        bad += pn_graph_median(a, n) != (n % 2 ? b[n / 2] : (b[n / 2 - 1] + b[n / 2]) * 0.5f);
+    }
+    check(!bad, "the median without a sort is the sorted list's");
+}
 
 #define W 64
 #define H 24
@@ -51,11 +69,11 @@ int main(void) {
     check(at(8, 19)[0] == (uint8_t)((0x4C * 217 + 127) / 255) && at(8, 19)[1] == (uint8_t)((0xAF * 217 + 127) / 255) && at(8, 19)[2] == (uint8_t)((0x50 * 217 + 127) / 255), "the table's on-pace bar is green");
     pn_graph_plain(1);
 
-    // the table's bars (pn_graph_solid): the menu's yellow on pace, orange when slow, solid
+    // the table's bars (pn_graph_solid): Ganupi's cyan on pace, orange when slow, solid
     pn_graph_solid(1);
     fill_bg();
     pn_graph_draw(px, W * 4, 8, 4, 48, 16, ms, 48);
-    check(is(at(8, 19), 0xFF, 0xD5, 0x4F, 255), "solid: the on-pace bar is the menu's yellow, alpha 255");
+    check(is(at(8, 19), 0x36, 0xC5, 0xF0, 255), "solid: the on-pace bar is Ganupi's cyan, alpha 255");
     check(is(at(8 + 10, 19), 0xFF, 0x96, 0x70, 255), "solid: the slow bar is orange");
     pn_graph_solid(0);
     fill_bg();
@@ -142,6 +160,9 @@ int main(void) {
     check(blk[((8 - 3 + 14) * W + 8) * 4 + 3] == 200, "and not below the box");
     g_sets = 0; pn_graph_frame();
     check(g_sets == 1 && g_set_px[((8 - 3 + 13) * W + 8) * 4 + 3] == 217 && g_set_px[((H - 1) * W) * 4 + 3] == 0, "pn_graph_frame uses the shifted box and the rotated copy");
+    g_sets = 0; g_rows_on = 1; pn_graph_frame();
+    check(!g_sets && g_rows_y == 5 && g_rows_n == 14 && !memcmp(g_rows_px + 5 * W * 4, g_set_px + 5 * W * 4, 14 * W * 4), "GANUPI: with the block set, a frame sends the box's rows alone, the same pixels");
+    g_rows_on = 0; median_test();
     pn_graph_corner(1);
     peanuts_ovl_block(1, NULL, 0, 0, 0);
 

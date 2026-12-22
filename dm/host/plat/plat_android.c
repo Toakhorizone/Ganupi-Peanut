@@ -4,6 +4,8 @@
 #define _GNU_SOURCE   // process_vm_readv, pipe2 (the Android build defines it for every file)
 #endif
 #include "../dm.h"
+#include <arm_neon.h>
+#include <asm/hwcap.h>
 #include <dirent.h>
 #include <ftw.h>
 #include <fcntl.h>
@@ -11,6 +13,7 @@
 #include <malloc.h>
 #include <semaphore.h>
 #include <stdatomic.h>
+#include <sys/auxv.h>
 #include <sys/mman.h>
 #include <sys/prctl.h>
 #include "plat_guestmap.h"
@@ -958,14 +961,36 @@ static void sha_block(sha_state *s, const uint8_t *p) {
     }
     s->h[0] += a; s->h[1] += b; s->h[2] += c; s->h[3] += d; s->h[4] += e; s->h[5] += f; s->h[6] += g; s->h[7] += h;
 }
+// GANUPI: the same with the processor's SHA-256 instructions, where it has them (every phone core since 2015 or so; HWCAP_SHA2). The game's thread hashes each shader it sets
+// (hle_nvn.c keys_hash) to find its translation: 120 MB in the first minutes of Ori and the Will of the Wisps
+__attribute__((target("sha2"))) static void sha_blocks_hw(uint32_t h[8], const uint8_t *p, size_t n) {
+    uint32x4_t abcd = vld1q_u32(h), efgh = vld1q_u32(h + 4);
+    for (; n; n--, p += 64) {
+        uint32x4_t a0 = abcd, e0 = efgh, w[4];
+        for (int i = 0; i < 4; i++) w[i] = vreinterpretq_u32_u8(vrev32q_u8(vld1q_u8(p + 16 * i)));
+        for (int i = 0; i < 16; i++) {
+            uint32x4_t k = vaddq_u32(w[i & 3], vld1q_u32(K + 4 * i)), t = abcd;
+            if (i < 12) w[i & 3] = vsha256su1q_u32(vsha256su0q_u32(w[i & 3], w[(i + 1) & 3]), w[(i + 2) & 3], w[(i + 3) & 3]);
+            abcd = vsha256hq_u32(abcd, efgh, k); efgh = vsha256h2q_u32(efgh, t, k);
+        }
+        abcd = vaddq_u32(abcd, a0); efgh = vaddq_u32(efgh, e0);
+    }
+    vst1q_u32(h, abcd); vst1q_u32(h + 4, efgh);
+}
+static void sha_blocks(sha_state *s, const uint8_t *p, size_t n) {
+    static _Atomic int hw;   // 1 has them, 2 has not
+    int k = atomic_load_explicit(&hw, memory_order_relaxed);
+    if (!k) atomic_store_explicit(&hw, k = getauxval(AT_HWCAP) & HWCAP_SHA2 ? 1 : 2, memory_order_relaxed);
+    if (k == 1) sha_blocks_hw(s->h, p, n); else for (; n; n--, p += 64) sha_block(s, p);
+}
 void plat_sha256_init(plat_sha256_t *c) {
     static const uint32_t iv[8] = {0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
     sha_state *s = (sha_state *)c; memcpy(s->h, iv, sizeof iv); s->len = 0; s->nbuf = 0;
 }
 void plat_sha256_update(plat_sha256_t *c, const void *data, size_t n) {
     sha_state *s = (sha_state *)c; const uint8_t *p = data; s->len += n;
-    if (s->nbuf) { size_t k = 64 - s->nbuf < n ? 64 - s->nbuf : n; memcpy(s->buf + s->nbuf, p, k); s->nbuf += (unsigned)k; p += k; n -= k; if (s->nbuf == 64) { sha_block(s, s->buf); s->nbuf = 0; } }
-    for (; n >= 64; p += 64, n -= 64) sha_block(s, p);
+    if (s->nbuf) { size_t k = 64 - s->nbuf < n ? 64 - s->nbuf : n; memcpy(s->buf + s->nbuf, p, k); s->nbuf += (unsigned)k; p += k; n -= k; if (s->nbuf == 64) { sha_blocks(s, s->buf, 1); s->nbuf = 0; } }
+    if (n >= 64) { sha_blocks(s, p, n / 64); p += n & ~(size_t)63; n &= 63; }
     if (n) { memcpy(s->buf, p, n); s->nbuf = (unsigned)n; }
 }
 void plat_sha256_final(uint8_t out[32], plat_sha256_t *c) {

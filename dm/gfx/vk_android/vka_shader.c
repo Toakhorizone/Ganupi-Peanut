@@ -1115,6 +1115,13 @@ static void rs_scan(vka_shader *s, const vka_shlib *L, const dmsh_vk_entry *e, c
              stage_name(e->stage), (unsigned long long)s->key);
 }
 // PEANUTS end
+// GANUPI: the bytes the module reads of each uniform buffer (vka_ubuse.h). The modules made from this one (integer textures, outputs, capture) read the same ones
+static void ub_scan(vka_shader *s, const vka_shlib *L, const dmsh_vk_entry *e, const dmsh_vk_module *m) {
+    int ub = 0; for (uint32_t k = 0; k < e->bind_count; k++) ub |= s->b[k].set == DMSH_VK_SET_DRAW && s->b[k].desc == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+    size_t nb = 0; char err[96]; uint32_t *w = ub ? vka_shlib_spirv(L, m, &nb, err, sizeof err) : NULL;
+    if (!w) return;
+    vkuu_scan(w, nb / 4, &s->ubu); free(w);
+}
 static _Atomic uint64_t g_idecl;   // PEANUTS: the shaders that declare an image's format (vka_shader_make's log at 1, 2, 4, 8, ...; ctl stats: vka_shader_imgdecl_count)
 unsigned vka_shader_imgdecl_count(void) { return (unsigned)atomic_load(&g_idecl); }   // PEANUTS: the exact total, for the ctl stats line (vka_ctl.c)
 vka_shader *vka_shader_make(const vka_shlib *L, uint64_t key) {
@@ -1137,6 +1144,7 @@ vka_shader *vka_shader_make(const vka_shlib *L, uint64_t key) {
         if (m && V.memu && (e->stage == DMSH_VK_STAGE_TS || e->stage == DMSH_VK_STAGE_MS)) {}   // drawn through compute: its converted modules are made at its first draw (vka_memu.c)
         else if (m) s->mods[DMSH_VK_MOD_BASE] = spv_module(L, e, m, key, &why, err, sizeof err, e->stage == DMSH_VK_STAGE_FS && VKA_ENV("DM_VK_FOUT_COMPS", 1) ? s->fcomp : NULL, DMSH_VK_MOD_BASE); // PEANUTS (PR #164)
         if (m && !why && vka_rs_on() && s->mods[DMSH_VK_MOD_BASE]) rs_scan(s, L, s->e, m);   // PEANUTS: DM_RES_SCALE: its use of the translator's scale code (above)
+        if (m && !why && s->mods[DMSH_VK_MOD_BASE] && !getenv("DM_VK_SPV_OVERRIDE")) ub_scan(s, L, s->e, m);   // GANUPI: (an overriding module may read more)
         // PEANUTS: the formats its shader images declare (vka_imgdecl.h), when it has any. Not on Qualcomm's driver (512.676, Adreno 740): an R32_UINT / R32G32_UINT view
         // puts that format in the image's format list, the driver then makes the image without UBWC, and Kirby Star Allies' G-buffer, drawn uncompressed, came out in five
         // vertical strips (DM_VK_UBWC=0 gives the same strips with no such view); the declared format's views stay off there (peanuts-docs/reference/rendering.md)

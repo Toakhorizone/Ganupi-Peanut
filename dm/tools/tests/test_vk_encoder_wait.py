@@ -84,11 +84,13 @@ class EncoderWait(unittest.TestCase):
         }
         int main(void) {
             g_ring = malloc(RING); assert(g_ring);
+            // GANUPI: the encoder thread's wait is g_cspin_ns, 0 by default, the producer's g_spin_ns; both waits are driven here
+            assert(!atomic_load(&g_cspin_ns)); atomic_store(&g_cspin_ns, 200000);
             pthread_t th; assert(!pthread_create(&th, NULL, enc_main, NULL));
             idle();
             // A 200 us deadline cannot turn into 64 event-stream wakes.
             assert(atomic_load(&monitor_waits) <= 4);
-            atomic_store_explicit(&g_spin_ns, 0, memory_order_relaxed);
+            atomic_store_explicit(&g_spin_ns, 0, memory_order_relaxed); atomic_store_explicit(&g_cspin_ns, 0, memory_order_relaxed);
             unsigned before = atomic_load(&monitor_waits);
             // A record below the normal batch threshold must be forced out by sync.
             record(0); assert(atomic_load(&g_head) == 0);
@@ -102,6 +104,7 @@ class EncoderWait(unittest.TestCase):
             g_batch = 0;
             for (; seq < 20000; seq++) {
                 if (!(seq % 97)) atomic_store_explicit(&g_spin_ns, seq % 2 ? 200000 : 0, memory_order_relaxed);
+                if (!(seq % 89)) atomic_store_explicit(&g_cspin_ns, seq % 2 ? 200000 : 0, memory_order_relaxed);
                 record(seq);
                 if (!(seq % 7)) wait_tail(g_ph);
             }

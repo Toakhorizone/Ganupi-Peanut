@@ -117,7 +117,7 @@ class Wiring(unittest.TestCase):
         self.assertIn('{0xFF4CAF50, 0xFFFFC107, 0xFFF44336}', span)
         self.assertIn('PLAIN = 0xFFBDBDBD', span)                       # light grey bars for the pill and the table
         self.assertIn('new HistogramSpan(PILL_BARS, true)', (OV / 'Hud.java').read_text())
-        self.assertIn('(solid ? 0xFFD54F : plain ? 0xBDBDBD : 0x4CAF50)', (REPO / 'dm' / 'peanuts' / 'peanuts_graph.c').read_text())   # PEANUTS: the pill in the in-game menu's look (#1201)
+        self.assertIn('(solid ? 0x36C5F0 : plain ? 0xBDBDBD : 0x4CAF50)', (REPO / 'dm' / 'peanuts' / 'peanuts_graph.c').read_text())   # PEANUTS: the pill in the in-game menu's look (#1201)
         s = (OV / 'HudSettings.java').read_text()
         self.assertIn('PILL_MINIMAL = {"fps"}', s)
         self.assertIn('PILL_NORMAL = {"fps", "soc"}', s)   # PEANUTS: the pill in the in-game menu's look (#1201)

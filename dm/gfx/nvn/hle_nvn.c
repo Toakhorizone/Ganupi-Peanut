@@ -1617,8 +1617,9 @@ static int cmd_cb_call(cmd_t *o, uint32_t need) {   // 1: the callback called a 
     return null_call;
 }
 // Get space for one record and keep `keep` bytes after it (OP_RESERVE, 0 for the END); if not enough, call back into the game per the NVN convention to add command memory
-static uint8_t *cmd_alloc_keep(cmd_t *o, uint32_t size, uint32_t keep) {
-    size = (size + 7) & ~7u;
+// GANUPI: the search for room is a function of its own: inlined, its thread-local variables' addresses were asked from the linker at every command (7 % of the time of the
+// game's render thread in Ori and the Will of the Wisps)
+__attribute__((noinline)) static void cmd_room(cmd_t *o, uint32_t size, uint32_t keep) {
     for (int tries = 0, declined = 0; !o->cur || o->cur + size + keep > o->end; tries++) {
         // The game's callback cannot supply enough (newer-SDK games hand out small chunks sized for real-device commands, or disable the callback and manage memory themselves): continue recording in a host segment instead of aborting
         int lend = !o->cb || tries == 2 || declined;
@@ -1632,6 +1633,10 @@ static uint8_t *cmd_alloc_keep(cmd_t *o, uint32_t size, uint32_t keep) {
           if (cblog && (++ncb <= 40 || ncb % 1000 == 0)) LOG("[nvn] command memory callback #%llu cmd=%p need %u (used in this segment %ld)", (unsigned long long)ncb, (void *)o, size + keep, o->cur && o->end ? (long)(o->cur - (o->end - 1)) : -1L); }
         declined = cmd_cb_call(o, size + keep);
     }
+}
+static uint8_t *cmd_alloc_keep(cmd_t *o, uint32_t size, uint32_t keep) {
+    size = (size + 7) & ~7u;
+    if (__builtin_expect(!o->cur || o->cur + size + keep > o->end, 0)) cmd_room(o, size, keep);
     if (cs_on()) { pthread_mutex_lock(&g_cs_mu); g_cs.bytes += size; g_cs.recs++; pthread_mutex_unlock(&g_cs_mu); }
     uint8_t *p = o->cur; o->cur += size; o->used += size; put_hdr(p, 0, size);
     if (o->recording == 2) { o->begin = p; o->recording = 1; }   // The recording's first record is its handle

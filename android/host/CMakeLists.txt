@@ -150,6 +150,28 @@ target_include_directories(dav1d PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/dav1d_confi
 target_compile_options(dav1d PRIVATE -O2 -w -fvisibility=hidden)
 target_compile_definitions(dav1d PRIVATE _GNU_SOURCE)
 
+# GANUPI: the host is compiled with a profile of real games (android/host/nxhost.profdata: which branches run, how often, how large the copies are), made on a tablet by a build
+# with NX_PGO=gen (-PnxPgo=gen; peanuts-docs/development/android/PGO.md). Functions changed since the profile was made are compiled as without it. NX_PGO=off: without it
+set(NX_PGO "use" CACHE STRING "use: compile with nxhost.profdata when it is there; gen: record a profile; off")
+set(NX_PGO_DATA ${CMAKE_CURRENT_SOURCE_DIR}/nxhost.profdata)
+set(NX_PGO_NAMES "-mllvm -static-func-full-module-prefix=false")   # static functions by their file's name, not the build machine's folders
+set(NX_LTO "thin" CACHE STRING "thin: link-time optimisation of the host (ThinLTO); off")
+function(nxhost_pgo tgt)
+  if(NX_LTO STREQUAL "thin")
+    target_compile_options(${tgt} PRIVATE -flto=thin)
+    target_link_options(${tgt} PRIVATE -flto=thin)
+  endif()
+  if(NX_PGO STREQUAL "gen")
+    target_sources(${tgt} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/pgo_dump.c)
+    target_compile_options(${tgt} PRIVATE -fprofile-generate "SHELL:${NX_PGO_NAMES}")
+    target_link_options(${tgt} PRIVATE -fprofile-generate)
+  elseif(NX_PGO STREQUAL "use" AND EXISTS ${NX_PGO_DATA})
+    target_compile_options(${tgt} PRIVATE -fprofile-use=${NX_PGO_DATA} "SHELL:${NX_PGO_NAMES}" -Wno-profile-instr-out-of-date -Wno-profile-instr-unprofiled -Wno-backend-plugin)
+    get_target_property(src ${tgt} SOURCES)
+    set_source_files_properties(${src} PROPERTIES OBJECT_DEPENDS ${NX_PGO_DATA})   # a new profile compiles everything again
+  endif()
+endfunction()
+
 # One host: target <tgt> with the profile of <game> compiled in. The game profile header, as dm/host/Makefile makes it (game.py header), goes into gen/<game>
 function(nxhost_add tgt game)
   set(GAME_H ${GEN}/${game}/game_profile.h)
@@ -210,15 +232,18 @@ endfunction()
 
 if(NX_GENERIC_HOST)
   nxhost_add_generic(nxhost)
+  nxhost_pgo(nxhost)   # GANUPI
 elseif(NX_GAMES)
   foreach(g ${NX_GAME_LIST})
     if(NOT g MATCHES "^[0-9A-F]+$" OR NOT EXISTS ${ROOT}/dm/games/${g}/game.tsv)
       message(FATAL_ERROR "NX_GAMES: ${g} is not a profile in dm/games")
     endif()
     nxhost_add(nxhost_${g} ${g})
+    nxhost_pgo(nxhost_${g})   # GANUPI
   endforeach()
 else()
   nxhost_add(nxhost ${GAME})
+  nxhost_pgo(nxhost)   # GANUPI
 endif()
 
 # Custom GPU drivers (DM_VK_DRIVER, android/README.md "Custom GPU drivers"): libadrenotools and liblinkernsbypass (BSD-2-Clause, dm/third_party/libadrenotools), as Eden loads Turnip.

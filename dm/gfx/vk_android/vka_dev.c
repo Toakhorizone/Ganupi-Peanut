@@ -13,6 +13,7 @@
 #include "vka_tlsig.h"
 #include "vka_compwake.h"
 #include "vk_android.h"   // PEANUTS: vka_guest_enabled
+#include "vka_parts.h"   // GANUPI: a submission whole or in parts
 #include "vka_auto.h"
 _Static_assert(VKA_DRV_QCOM == VK_DRIVER_ID_QUALCOMM_PROPRIETARY && VKA_DRV_TURNIP == VK_DRIVER_ID_MESA_TURNIP, "vka_auto.h driver IDs");
 
@@ -1039,6 +1040,11 @@ static sblk *sblk_new(VkDeviceSize n) {
         VRED("scratch block of %llu bytes not allocated", (unsigned long long)n); if (b->mem) vk.vkFreeMemory(V.dev, b->mem, NULL); vk.vkDestroyBuffer(V.dev, b->buf, NULL); free(b); return NULL; }
     b->ptr = p; atomic_fetch_add(&g_scratch_bytes, n); atomic_fetch_add(&g_scratch_n, 1); vka_mem_grew(n); return b;
 }
+// GANUPI: a block of its own (vka_draw.c's recycled uniform shadows)
+int vka_host_block(VkDeviceSize n, vka_span *out, VkDeviceMemory *mem) { sblk *b = sblk_new(n); if (!b) return 0; *out = (vka_span){b->buf, b->ptr, 0}; *mem = b->mem; free(b); return 1; }
+void vka_host_block_free(VkDeviceSize n, const vka_span *s, VkDeviceMemory mem) {
+    vk.vkUnmapMemory(V.dev, mem); vk.vkDestroyBuffer(V.dev, s->buf, NULL); vk.vkFreeMemory(V.dev, mem, NULL); atomic_fetch_sub(&g_scratch_bytes, n); atomic_fetch_sub(&g_scratch_n, 1);
+}
 uint64_t vka_scratch_bytes(uint32_t *blocks) { if (blocks) *blocks = atomic_load(&g_scratch_n); return atomic_load(&g_scratch_bytes); }
 void vka_mem_grew(uint64_t bytes) {
     static _Atomic uint64_t acc, step = 1;
@@ -1254,6 +1260,21 @@ void vka_floor_span(uint64_t frame, uint64_t ns) {           // the completion t
     if (ns > atomic_load(&g_fspan[k])) atomic_store(&g_fspan[k], ns);
 }
 uint64_t vka_floor_span_of(uint64_t frame) { unsigned k = frame % FSPAN; return atomic_load(&g_fspan_f[k]) == frame ? atomic_load(&g_fspan[k]) : 0; }   // 0 = not in (vka_perf.c DM_VK_ADPF_SPAN)
+// GANUPI: does this frame's submission go to the queue whole (vka_parts.h)? Replay thread, at each submission's start
+int vka_parts_whole(uint64_t f) {
+    double mtl_gpu_ms(uint64_t f); uint64_t vka_frame_rec_ns(uint64_t f);
+    static vkp_state st; static uint64_t last; if (f == last) return st.whole;
+    last = f;
+    uint64_t span[VKP_N], both[VKP_N]; int ns = 0, nb = 0;
+    for (uint64_t g = f > 1 ? f - 1 : 0; g > 0 && g + VKP_N + 4 > f && nb < VKP_N && ns < VKP_N; g--) {   // (the newest few are not in yet)
+        uint64_t s = vka_floor_span_of(g), r = vka_frame_rec_ns(g); double gm = mtl_gpu_ms(g);
+        if (s && g > st.since) span[ns++] = s;
+        if (r && gm > 0) both[nb++] = r + (uint64_t)(gm * 1e6);
+    }
+    int was = st.whole; vkp_step(&st, f, (uint64_t)vka_floor_period_ns(), span, ns, both, nb);
+    static int nl; if (was != st.whole && nl++ < 40) VLOG("submissions %s from frame %llu (DM_VK_CHUNK_AUTO)", st.whole ? "go whole" : "go in parts", (unsigned long long)f);
+    return st.whole;
+}
 // PEANUTS: recent game-frame present intervals for host-DCVS floor_auto (vka_present.c vka_present_reserve)
 enum { FPRES = 32 };
 static _Atomic uint64_t g_fpres[FPRES]; static _Atomic uint32_t g_fpres_n;

@@ -1532,7 +1532,7 @@ static void thr_yield(thr_t *me, const uint64_t *regs) {
     }
     me->yrun_svc = me->nsvc; me->yrun_sig2 = me->yrun_sig; me->yrun_sig = sig;
     if (!moved) yield_wait(me, sig, y0);
-    me->poll_ret = now_ns();
+    me->poll_ret = moved ? y0 : now_ns();   // GANUPI: one reading of the clock for a yield that does not wait
     atomic_store_explicit(&me->ypoll_until, !moved && me->poll_ret - me->yrun_t0 >= YIELD_IDLE_NS ? me->poll_ret + SPIN_GAP_NS : 0, memory_order_relaxed);
     yield_report(me->poll_ret);
     if (me->handle == 0x1001) { g_main_yield_ns += me->poll_ret - y0; g_main_yield_n++; }

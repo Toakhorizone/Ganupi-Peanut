@@ -222,7 +222,9 @@ static void release_pages(range_t *r, uintptr_t p, uintptr_t q, _Atomic uint64_t
     // noise in every run (Turnip on an Adreno 740 and two Turnip builds on an Adreno 825), and without it in none; a diagnostic build never saw the count disagree with the page states, so
     // how the skip broke it is open (peanuts-docs/reference/nvn-objects.md, "Textures drawn as noise after a skip on a count of protected pages"). Pages already NONE are passed over without a CAS below, which keeps most of that change's saving
     uintptr_t run = 0; int open = 0;
+    typedef uint64_t __attribute__((may_alias)) st8;   // GANUPI: eight pages' states in one load while all are PG_NONE: the grants of Breath of the Wild's command memory cover some 600 pages each, nearly always all writable
     for (uintptr_t i = p; i <= q + 1; i++) {
+        while (!open && !(i & 7) && i + 7 <= q && !__atomic_load_n((const st8 *)(const void *)&r->state[i], __ATOMIC_SEQ_CST)) i += 8;
         uint8_t st = i <= q ? atomic_load(&r->state[i]) : PG_NONE;   // PEANUTS(upstream-candidate): avoid CAS on PG_NONE pages
         int took = st == PG_PROT && atomic_compare_exchange_strong(&r->state[i], &st, PG_BUSY);
         if (took) { if (!open) { run = i; open = 1; } continue; }
@@ -242,17 +244,39 @@ static void release_pages(range_t *r, uintptr_t p, uintptr_t q, _Atomic uint64_t
         if (i <= q && st == PG_BUSY) release_page(r, i, count);   // another thread is changing it: wait, then unprotect it if it ended up protected
     }
 }
+// GANUPI: the live ranges over a stretch of guest memory, as the calling thread last found them. A game with a pool a texture registers thousands of ranges, and every grant of command
+// memory asks for them (hle_nvn.c AddCommandMemory: Breath of the Wild grants the rest of a pool of some MiB, 70 times a frame): the walk over all of them was 5 % of its main thread.
+// The stretch is the range that holds the whole write, or else its 256 KiB of memory. A list holds while no range was added or removed (g_rgen); one found with the table still
+// changing carries the count from before its walk, so it is made again. A write that fits in neither, or a stretch with more ranges than fit, walks them all
+enum { PW_SHIFT = 18, PW_BITS = 6, PW_MAX = 5 };
+typedef struct { uint64_t gen; uintptr_t lo, hi; uint32_t n; uint32_t at[PW_MAX]; } pw_memo;
+static __thread pw_memo t_pw[1 << PW_BITS];
+static _Atomic uint64_t g_rgen = 1;   // raised after every range added or removed (under g_slot_mu)
+static inline int over(int i, uintptr_t a, uintptr_t e) { const range_t *r = rg(i); return live_at(i) && e > r->base && a < r->end; }
+static void prep_range(int i, uintptr_t a, uintptr_t e) {
+    if (!over(i, a, e)) return;   // PEANUTS(upstream-candidate): every overlapping range, as before eeeedd52's nprot skip (#618, release_pages)
+    range_t *r = rg(i);
+    uintptr_t lo = a > r->base ? a : r->base, hi = e < r->end ? e : r->end;
+    uintptr_t p = (lo - r->base) >> g_shift, q = (hi - 1 - r->base) >> g_shift;
+    if (g_bmask) block_bounds(r, &p, &q);
+    release_pages(r, p, q, &g_preps);
+}
+static __attribute__((noinline)) int pw_find(pw_memo *m, uintptr_t a, uintptr_t e, uint64_t gen) {
+    int n = atomic_load(&g_nr); uint32_t k = 0; uintptr_t lo = a >> PW_SHIFT << PW_SHIFT, hi = lo + ((uintptr_t)1 << PW_SHIFT);
+    for (int i = 0; i < n; i++) { const range_t *r = rg(i); if (live_at(i) && a >= r->base && e <= r->end) { lo = r->base; hi = r->end; break; } }
+    if (a < lo || e > hi) return 0;
+    m->gen = 0;
+    for (int i = 0; i < n && k <= PW_MAX; i++) if (over(i, lo, hi)) { if (k < PW_MAX) m->at[k] = (uint32_t)i; k++; }
+    m->lo = lo; m->hi = hi; m->n = k; m->gen = gen;
+    return 1;
+}
 static void prep_write(void *addr, size_t len) {
-    uintptr_t a = (uintptr_t)addr, e = a + len; int n = atomic_load(&g_nr);
+    uintptr_t a = (uintptr_t)addr, e = a + len;
     if (!len) return;
-    for (int i = 0; i < n; i++) {
-        range_t *r = rg(i);
-        if (!live_at(i) || e <= r->base || a >= r->end) continue;   // PEANUTS(upstream-candidate): every overlapping range, as before eeeedd52's nprot skip (#618, release_pages)
-        uintptr_t lo = a > r->base ? a : r->base, hi = e < r->end ? e : r->end;
-        uintptr_t p = (lo - r->base) >> g_shift, q = (hi - 1 - r->base) >> g_shift;
-        if (g_bmask) block_bounds(r, &p, &q);
-        release_pages(r, p, q, &g_preps);
-    }
+    uint64_t gen = atomic_load(&g_rgen);   // before the walk
+    pw_memo *m = &t_pw[((a >> PW_SHIFT) * 0x9E3779B97F4A7C15ull) >> (64 - PW_BITS)];
+    if (((m->gen == gen && a >= m->lo && e <= m->hi) || pw_find(m, a, e, gen)) && m->n <= PW_MAX) { for (uint32_t k = 0; k < m->n; k++) prep_range((int)m->at[k], a, e); return; }
+    for (int i = 0, n = atomic_load(&g_nr); i < n; i++) if (over(i, a, e)) prep_range(i, a, e);
 }
 
 // For the crash report (a write fault no hook claimed): every range, live or retired, that covers the address, with the page's state, generation and whether it was ever
@@ -322,6 +346,7 @@ void nvn_dirty_add_range(const void *mem, size_t size) {
     atomic_store_explicit(&r->born, atomic_fetch_add(&g_now, 1) + 1, memory_order_relaxed); atomic_fetch_add(&g_now, 1);   // PEANUTS: published by the release store of live below; stamps taken from now on are past it
     if (slot == n) atomic_store(&g_nr, n + 1);
     atomic_store_explicit(&r->live, 1, memory_order_release);
+    atomic_fetch_add(&g_rgen, 1);   // GANUPI: (prep_write's lists)
     pthread_mutex_unlock(&g_slot_mu);
 }
 // Pool destruction: first restore still-protected pages to writable (the pool memory may be reused for something else once returned to the game), then mark invalid
@@ -329,7 +354,7 @@ void nvn_dirty_remove_range(const void *mem) {
     pthread_mutex_lock(&g_slot_mu);
     range_t *r = NULL; int n = atomic_load(&g_nr);
     for (int i = 0; i < n && !r; i++) if (live_at(i) && rg(i)->mem == (uintptr_t)mem) r = rg(i);   // Match by the pool's exact start: an adjacent pool sharing a page may have the same rounded base
-    if (r) { prep_write((void *)r->base, r->end - r->base); atomic_store_explicit(&r->live, 0, memory_order_release); atomic_fetch_sub(&g_live, 1); }
+    if (r) { prep_write((void *)r->base, r->end - r->base); atomic_store_explicit(&r->live, 0, memory_order_release); atomic_fetch_sub(&g_live, 1); atomic_fetch_add(&g_rgen, 1); /* GANUPI */ }
     pthread_mutex_unlock(&g_slot_mu);
 }
 int nvn_dirty_tracked(const void *addr, size_t len) {

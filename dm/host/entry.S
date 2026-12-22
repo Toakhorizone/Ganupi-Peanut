@@ -162,7 +162,11 @@ _dm_gate:
     msr fpcr, x9
 2:
     ldr x9, [sp, #776]
+    mrs x10, fpsr             // GANUPI: the same: Breath of the Wild's threads that yield once per item of a batch spent a fifth of their time on this write
+    cmp x10, x9
+    b.eq 6f
     msr fpsr, x9
+6:
     ldr x9, [sp, #768]
     msr nzcv, x9
     ldp q0, q1, [sp, #256]
