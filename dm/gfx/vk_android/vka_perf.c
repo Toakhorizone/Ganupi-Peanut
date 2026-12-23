@@ -112,7 +112,9 @@ void vka_perf_thread(int nice) {
 // holds the frame rate low after the phone cools is open (peanuts-docs/reference/frame-rate.md "A dynamic interval that does not step back up after the phone cools on the Vulkan
 // replay"): DM_VK_ADPF_SPAN=100 is that A/B arm, the default stays until a phone run shows it helps
 int64_t vka_cap_period_clamp(int64_t ns);   // PEANUTS: the active frame cap's period as the shortest (vka_dev.c, the GPU floor's rule too)
-static int span_pct(void) { int vka_floor_adpf(void); int p = VKA_ENV("DM_VK_ADPF_SPAN", -1); if (p < 0) p = vka_floor_adpf() ? 100 : 0; return p <= 0 ? 0 : p > 100 ? 100 : p; }
+// GANUPI: unset, it is 100 as well while a frame cap holds the game below its own rate (vka_caphold.h; a 30 fps game under a cap of 45 is not): the target is the cap's period, so
+// the game cannot be kept under it, and the time left over is real. Ocarina of Time under a 30 fps cap on an Adreno 840 tablet (2026-12-22): 10.2 -> 8.6 W, CPU 3.5 -> 2.9 GHz, still 30.0 fps
+static int span_pct(void) { int vka_floor_adpf(void), vka_cap_holds(void); int p = VKA_ENV("DM_VK_ADPF_SPAN", -1); if (p < 0) p = vka_floor_adpf() || vka_cap_holds() ? 100 : 0; return p <= 0 ? 0 : p > 100 ? 100 : p; }
 static int64_t span_target(double period_s, int pct) { (void)period_s; int64_t vka_floor_period_ns(void); return vka_floor_period_ns() * pct / 100; }
 uint64_t vka_floor_span_of(uint64_t f); uint64_t vka_frame_start_ns(uint64_t f); uint64_t now_ns(void);
 static void pace_tick(double period_s);
@@ -123,9 +125,10 @@ void vka_perf_frame(double period_s) {
         // had set the GPU floor's period for the rest of the session, so DM_VK_GPU_FLOOR_AUTO aimed at 8.3 ms in a game presenting every 16.7 ms (Super Mario Bros.
         // Wonder on the Thor, 2026-11-30); a game that steps between intervals holds each for far longer than 60 presents
         static int64_t cand; static int run;
-        extern _Atomic int64_t vka_period_min_ns; int64_t p = (int64_t)(period_s * 1e9), m = atomic_load_explicit(&vka_period_min_ns, memory_order_relaxed);
+        extern _Atomic int64_t vka_period_min_ns, vka_period_now_ns; int64_t p = (int64_t)(period_s * 1e9), m = atomic_load_explicit(&vka_period_min_ns, memory_order_relaxed);
         if (cand && p >= cand - cand / 50 && p <= cand + cand / 50) run++; else { cand = p; run = 1; }
         if (run >= 60 && (!m || cand < m)) atomic_store_explicit(&vka_period_min_ns, cand, memory_order_relaxed);
+        if (run >= 60) atomic_store_explicit(&vka_period_now_ns, cand, memory_order_relaxed);   // GANUPI: vka_cap_holds
     }
     if (!avail()) return;
     vka_perf_thread(0);

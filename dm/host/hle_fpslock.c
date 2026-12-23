@@ -639,6 +639,12 @@ void dm_fps_step_fold(void) {
     }
 }
 int nxhost_fps_limit_get(void) { int s = dm_fps_limit_step(); return s ? s : limit_raw(); }   // the rate the limit holds (0: none; a frame-step game's whole-vsync rate); probe.c aims the dynamic resolution at it, frame generation fits its frames to it
+// GANUPI: whether the cap in effect is the player's (the launcher's setting, the in-game panel, a line of their own) and not the game profile's: the Vulkan replay lets the clocks
+// give back what such a cap leaves (vka_dev.c vka_cap_holds); measured with a player's cap only, so a profile's own (30 fps games) keeps the reports it had
+int dm_fps_cap_chosen(void) {
+    int t = dm_fps_target(), l = limit_raw(); const char *src = t > 0 && (l <= 0 || t < l) ? g_target_src : g_fps_limit_src;   // (the lower one holds)
+    return (t > 0 || l > 0) && src && strncmp(src, "game profile", 12);
+}
 // PEANUTS: active effective frame cap for GPU clock floor pacing (0: uncapped / game's own); vka_dev.c vka_floor_period_ns.
 int dm_fps_cap_get(void) {
     int lim = nxhost_fps_limit_get();

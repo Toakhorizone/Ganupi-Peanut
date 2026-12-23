@@ -41,7 +41,7 @@ int dm_fps_target(void) { return g_tgt; }
 int dm_fps_lock_engine(void) { return g_lock_eng; }
 int dm_fps_lock_floor(void) { return g_lock_floor; }
 
-''' + dev_block + '\n' + fps_block + r'''
+''' + (ROOT / 'dm/gfx/vk_android/vka_caphold.h').read_text() + dev_block + '\n' + fps_block + r'''
 
 int main(void) {
     // 1. Uncapped (lim=0, tgt=0): stays 16.7 ms even if vka_period_min_ns is 33.3 ms.
@@ -89,6 +89,22 @@ int main(void) {
     // 8. Explicit DM_VK_GPU_FLOOR_PERIOD overrides everything.
     g_env_period = 20.0; g_lim = 30; g_lock_eng = 1;
     assert(vka_floor_period_ns() == 20000000);
+
+    // 9. GANUPI: vka_cap_holds: a cap below the game's own rate, whatever DM_VK_GPU_FLOOR_PERIOD says; not one at or above it, and none without a cap.
+    g_lock_eng = 0; g_lim = 30; g_tgt = 0; atomic_store(&vka_period_min_ns, 16666667);
+    assert(vka_cap_holds() == 1);
+    g_env_period = 0; assert(vka_cap_holds() == 1);
+    g_lim = 60; assert(vka_cap_holds() == 0);
+    atomic_store(&vka_period_min_ns, 8333333); assert(vka_cap_holds() == 1);
+    g_lim = 120; assert(vka_cap_holds() == 0);
+    g_lim = 0; atomic_store(&vka_period_min_ns, 33333333); assert(vka_cap_holds() == 0);
+    // 10. GANUPI: a 30 fps game under a cap of 45 or 40 runs at its own rate, also after a menu at 60; a frame step's cap of 30 holds from the first frame.
+    g_lim = 45; atomic_store(&vka_period_now_ns, 33333333); assert(vka_cap_holds() == 0);
+    atomic_store(&vka_period_min_ns, 16666667); g_lim = 40; assert(vka_cap_holds() == 0);
+    atomic_store(&vka_period_now_ns, 16666667); assert(vka_cap_holds() == 1);
+    g_lim = 0; g_elapsed = 1; dm_fps_state = g_state_buf; g_tgt = 30;
+    atomic_store(&vka_period_min_ns, 0); atomic_store(&vka_period_now_ns, 0); assert(vka_cap_holds() == 1);
+    atomic_store(&vka_period_min_ns, 33333333); atomic_store(&vka_period_now_ns, 33333333); assert(vka_cap_holds() == 1);
     return 0;
 }
 '''
