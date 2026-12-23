@@ -67,3 +67,43 @@ fpslocker_plan	82d187fe9ef9be921b8e1b1cddf7bd28	m0x67360	150040f9	l0x0
 fpslocker_plan	82d187fe9ef9be921b8e1b1cddf7bd28	m0x124f518	086540f9	p8:0x0
 fpslocker_plan	82d187fe9ef9be921b8e1b1cddf7bd28	m0x124f51c	00013fd6	000140bd
 fpslocker_plan	82d187fe9ef9be921b8e1b1cddf7bd28	d0x0	-	8988883c
+
+# ---- Screen shape ----
+# GANUPI: Display > Fill for 2.2.1. The game keeps drawing its own 1920x1080 (1280x720 handheld), stretched over the screen, and its 3D cameras take the screen's shape, so the 3D has
+# right proportions and the menus and the HUD keep the game's layout, 10 % narrower on a 3040x1904 screen. Every aspect is width / height x shape x 9/16, worked out by 21 words in the
+# zero padding after the code (m0x1295da0). Called from: the scene camera's five divisions (m0x126eed8, m0x126ef58, m0x1271338, m0x1270648, m0x12706b8), the renderer's own division
+# (m0xeb73ac: must agree with the scene camera, or the markers leave their places) and the camera of UI placed in the 3D world (m0x1037a2c). An effect system reads the view's aspect
+# instead of dividing again (m0xec4ba0), and the particle camera's fixed 16:9 takes the shape (m0x112c9f0). The tilted menus' cameras (m0x1037c8c) stay 16:9 like the flat menus,
+# and the main menu's own 60 degree camera (m0x1037dc8) takes the same 16:9 (s11, the UI canvas's shape) in place of the view's: with the view's its left words and right cards were cut
+aspect_plan	82d187fe9ef9be921b8e1b1cddf7bd28	code_6041201e	m0x1037dc8	a02647bd
+aspect_plan	82d187fe9ef9be921b8e1b1cddf7bd28	code_b29b0094	m0x126eed8	0018211e
+aspect_plan	82d187fe9ef9be921b8e1b1cddf7bd28	code_929b0094	m0x126ef58	0018211e
+aspect_plan	82d187fe9ef9be921b8e1b1cddf7bd28	code_9a920094	m0x1271338	0018211e
+aspect_plan	82d187fe9ef9be921b8e1b1cddf7bd28	code_de950094	m0x1270648	0019201e
+aspect_plan	82d187fe9ef9be921b8e1b1cddf7bd28	code_c2950094	m0x12706b8	0019201e
+aspect_plan	82d187fe9ef9be921b8e1b1cddf7bd28	code_877a0f94	m0xeb73ac	1718371e
+aspect_plan	82d187fe9ef9be921b8e1b1cddf7bd28	code_282447bd	m0xec4ba0	0818211e
+aspect_plan	82d187fe9ef9be921b8e1b1cddf7bd28	code_ef780994	m0x1037a2c	01182b1e
+aspect_plan	82d187fe9ef9be921b8e1b1cddf7bd28	ratio_movz	m0x112c9f0	29c79152
+aspect_plan	82d187fe9ef9be921b8e1b1cddf7bd28	ratio_movk	m0x112c9f4	69fca772
+aspect_plan	82d187fe9ef9be921b8e1b1cddf7bd28	code_0018211e	m0x1295da0	00000000
+aspect_plan	82d187fe9ef9be921b8e1b1cddf7bd28	shape_movz_16	m0x1295da4	00000000
+aspect_plan	82d187fe9ef9be921b8e1b1cddf7bd28	shape_movk_16	m0x1295da8	00000000
+aspect_plan	82d187fe9ef9be921b8e1b1cddf7bd28	code_0102271e	m0x1295dac	00000000
+aspect_plan	82d187fe9ef9be921b8e1b1cddf7bd28	code_0008211e	m0x1295db0	00000000
+aspect_plan	82d187fe9ef9be921b8e1b1cddf7bd28	code_01502c1e	m0x1295db4	00000000
+aspect_plan	82d187fe9ef9be921b8e1b1cddf7bd28	code_0008211e	m0x1295db8	00000000
+aspect_plan	82d187fe9ef9be921b8e1b1cddf7bd28	code_c0035fd6	m0x1295dbc	00000000
+aspect_plan	82d187fe9ef9be921b8e1b1cddf7bd28	code_0019201e	m0x1295dc0	00000000
+aspect_plan	82d187fe9ef9be921b8e1b1cddf7bd28	code_f8ffff17	m0x1295dc4	00000000
+aspect_plan	82d187fe9ef9be921b8e1b1cddf7bd28	code_1718371e	m0x1295dc8	00000000
+aspect_plan	82d187fe9ef9be921b8e1b1cddf7bd28	shape_movz_16	m0x1295dcc	00000000
+aspect_plan	82d187fe9ef9be921b8e1b1cddf7bd28	shape_movk_16	m0x1295dd0	00000000
+aspect_plan	82d187fe9ef9be921b8e1b1cddf7bd28	code_0002271e	m0x1295dd4	00000000
+aspect_plan	82d187fe9ef9be921b8e1b1cddf7bd28	code_f70a201e	m0x1295dd8	00000000
+aspect_plan	82d187fe9ef9be921b8e1b1cddf7bd28	code_00502c1e	m0x1295ddc	00000000
+aspect_plan	82d187fe9ef9be921b8e1b1cddf7bd28	code_f70a201e	m0x1295de0	00000000
+aspect_plan	82d187fe9ef9be921b8e1b1cddf7bd28	code_c0035fd6	m0x1295de4	00000000
+aspect_plan	82d187fe9ef9be921b8e1b1cddf7bd28	code_a12647bd	m0x1295de8	00000000
+aspect_plan	82d187fe9ef9be921b8e1b1cddf7bd28	code_0118211e	m0x1295dec	00000000
+aspect_plan	82d187fe9ef9be921b8e1b1cddf7bd28	code_c0035fd6	m0x1295df0	00000000

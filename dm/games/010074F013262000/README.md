@@ -35,6 +35,19 @@ Reviewed FPSLocker Warehouse 2.2.1 (`82D187FE9EF9BE92`) rows in `game.tsv` (each
 - Re-verified on 0.1.10 (`95eabf400` + runtime handoff/audio-sync/streaming-eviction/`depth_mode gl`, AYN Odin 2, Turnip 27.0.0-R2, 2026-12-03): Launch-1 shader parts built `17,648/17,648` programs in `154.3 s` for `near=-w (gl)` with 0 discarded. Across 10+ minutes of active Everblight Plain combat and movement (`36,471` frames), five 2-minute SurfaceFlinger windows measured `60.00`, `60.01`, `60.00`, `60.00`, and `60.00 fps` (`med=16.67 ms`, `p99=16.67 ms`, only 4 frames at 33.33 ms, 0 frames > 35 ms); live cap toggle measured `60 -> 30` (`30.96 fps`, `med=33.33 ms`) and `30 -> 60` (`60.01 fps`, `max=16.67 ms`). Audio: 0 underruns across 810,000 device callbacks, 0 `sound follows` drift events. Image VRAM stayed flat at `607 MiB` (`1,532` images, `2,410 MiB` total Vulkan) with >1,024 overwritten compressed streaming textures evicted.
 <!-- PEANUTS end -->
 
+## Fill (GANUPI, 2026-12-23)
+
+**Display › Fill** (`aspect_plan` rows in `game.tsv`): the game keeps drawing its own 1920x1080, stretched over the screen, and its 3D cameras take the
+screen's shape, so the world has right proportions and the menus and the HUD keep the game's layout, 10 % narrower on a 16:10 screen (the
+minimap's ring too). The sides of the 3D picture show about 10 % less. The main menu's words and cards have a camera of their own (60 degrees, `main+0x1037db4`)
+that follows the view's aspect: it is given the 16:9 of the UI canvas, or the words on the left and the cards on the right are cut.
+
+- Tested on a Lenovo TB323FU (Snapdragon 8 Elite Gen 5, Adreno 840, 3040x1904), Turnip 27.0.0-R4, Ganupi 1.3.1.6, 2.2.1: title, the opening, tips, Everblight Plain and its
+  first two battles with their markers, damage numbers and target lines, main menu, Characters, System, region and area map. 30 fps (the default cap), GPU 14 to 15 ms, no crash.
+- The opening's first minutes are a 1280x720 movie: it is shown over the whole screen, so round things in it are 10 % narrower.
+- Not seen with Fill: 60 fps, chain attacks, Items, gem and class screens, the Event Theater, later chapters, Future Redeemed.
+- The log has `transform feedback from a geometry or tessellation stage: not captured` in these scenes (that draw is skipped); nothing was seen missing.
+
 ## Profile and memory
 
 - The NPDM declares a 32 MB system resource. Memory is committed through address

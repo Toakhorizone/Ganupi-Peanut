@@ -47,6 +47,7 @@ Games tuned and tested in Ganupi Native, on a Lenovo tablet (TB323FU, 3040x1904)
 | Ori and the Will of the Wisps | 1.2.1 | **Fill**: title, menus, Options, map, inventory and play full screen, on taller (16:10) and wider (20:9) screens. **Speed**: 48 to 60 fps in the first area of Inkwater Marsh |
 | Super Mario Bros. Wonder | 1.2.1 | **Fill**; locked **60 fps** over 5.5 min of play (CPU 3.4 ms, GPU 6.2 ms a frame); **PlayStation button icons** in its text (Settings › Controls › Button icons in games) |
 | The Legend of Zelda: Breath of the Wild | 1.9.0 | **Smooth frame pacing** on Turnip; **Fill** |
+| Xenoblade Chronicles 3 | 2.2.1 | **Fill**: the 3D in the screen's shape, menus and HUD whole, in play, battles, the main menu and the maps, at its 30 fps |
 
 Every game in [Supported games](#supported-games) also benefits from the device-wide changes below.
 
