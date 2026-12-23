@@ -67,6 +67,7 @@ class Wiring(unittest.TestCase):
     def test_games_without_the_palette_have_none(self):
         # PEANUTS: upstream's two (Donkey Kong Bananza, Mario Kart World) are Switch 2 profiles Peanuts does not carry; every Switch 1 profile has neither
         for game in sorted(p.parent.name for p in (REPO / 'dm/games').glob('*/game.tsv')):   # PEANUTS
+            if game == '0400486024DEC000': continue   # Ganupi carries Ocarina of Time (Switch 2), which has the palette
             self.assertEqual(scene_of(game), '', game)
 
     def test_start_and_settings(self):

@@ -1,0 +1,46 @@
+format	1
+# The Legend of Zelda: Ocarina of Time, Switch 2 (0400486024DEC000): the rewriter's patches of this game's own builds (dm/games/README.md "patches.tsv").
+# The tables came from the profile's old patches.py (Peanuts Native before 2026-11-26); its three optional Lichii add-ons are not carried (README.md "Optional add-ons").
+# 
+# The movie player's video enhancement. Creating a movie player (main+0x3b5f500), the game takes the enhanced player (0x2f0 bytes, main+0x3b62cd0, then the NDVE setup
+# main+0x3b62ea0) when its NDVE manager is ready ([x0+0x460] set and its +0x10 not 0), else the plain one (0x1c0 bytes, main+0x3b619e0). The enhanced player runs a tensor network
+# (14 compute dispatches a movie frame) that took 47.5 ms of GPU time a frame on a Mac. The branch always takes the plain player, which shows the decoded 1920x1080 picture as it is
+cut	e0f3ccfaf50065ae4ea01eb5aeb13b1a	0x3b5f524	28010034	09000014	movie player: cbz w8 → b main+0x3b5f548 (the plain player, without the NDVE tensor network)
+# The 3D cameras and the 2D layer follow the picture's shape (Game settings > Aspect ratio; dm/host/android/oot_wide.c, GPL-3.0-or-later). Eight observation gates (OBS_OOT_WIDE, 31):
+# five camera sites, then the HUD, movie and save picture sites, each on an instruction that reads a sead::PerspectiveProjection's half-angle tangent (+0xac) and aspect (+0xb0)
+# or has just written them. The gate number's bits 8 to 12 name the register that holds the projection, the bits from 13 the kind of site (1 HUD, 2 movie, 3 save picture). The callback
+# does nothing unless the launcher set DM_VK_PICTURE_ASPECT to a shape other than 16:9. Every original word is position independent. Offsets and the idea: Hookshot nx2/oot_wide.py
+# (GPL-3.0, NotRexed), after NX2navi patches-v111.txt (Ivan0xFF, MIT) and Jbuck7's GameBanana mod 737495; the same game build
+obs	e0f3ccfaf50065ae4ea01eb5aeb13b1a	0x4c5340	0x141f	f9400108	camera update, after it stored the camera aspect at +0xb0 (ldr x8,[x8]); x20 the projection
+obs	e0f3ccfaf50065ae4ea01eb5aeb13b1a	0x3485cc0	0x1f	2d558400	sead PerspectiveProjection matrix update (ldp s0,s1,[x0,#0xac]); x0 the projection
+obs	e0f3ccfaf50065ae4ea01eb5aeb13b1a	0x4f1e8	0x151f	2d558ea0	inlined projection update (ldp s0,s3,[x21,#0xac]); x21 the projection
+obs	e0f3ccfaf50065ae4ea01eb5aeb13b1a	0x23b9a8	0x1f	2d558c00	inlined projection update (ldp s0,s3,[x0,#0xac]); x0 the projection
+obs	e0f3ccfaf50065ae4ea01eb5aeb13b1a	0x33b82c	0x21f	2d558440	inlined projection update (ldp s0,s1,[x2,#0xac]); x2 the projection
+obs	e0f3ccfaf50065ae4ea01eb5aeb13b1a	0x774368	0x201f	ad401041	UI canvas matrix product (ldp q1,q4,[x2], the projection rows; x0 the canvas, x2 pointed at a scaled copy for the full-screen UI projection)
+obs	e0f3ccfaf50065ae4ea01eb5aeb13b1a	0x3b5c758	0x5d1f	a941a269	movie layer draw, after its viewport struct at x29-0x28 is built (ldp x9,x8,[x19,#0x18]); the viewport pulled into the middle 16:9
+obs	e0f3ccfaf50065ae4ea01eb5aeb13b1a	0x284824	0x601f	f9400108	save picture: the viewport helper's SetViewport call (ldr x8,[x8]; x1..x4 = x, y, w, h); the middle 16:9 fills the texture
+# The frame step (patch_nso.py "Frame step in whole vsyncs"). The game's own frame-rate controller (main+0x3b4ef60, called once a frame with x20 = its config) picks a vsync interval
+# from the measured frame time, stores it at +0x48 and fps = 60 / interval at +0x58, then at main+0x3b4f074 (where its paths meet) calls main+0x3b4f160, which hands +0x58 to setFrameRate
+# (main+0x4dc0f0), and the framework's setInterval (main+0x346c5c0) with +0x48. So 30 fps (interval 2) is the game's own mode, with its game time stepping by the interval. The stub replaces
+# the interval and fps with the host's step (state +0x20, 1 = 60 fps, 2 = 30) while a target fps is set (state +0x0; 0 = the game's own choice), and counts the vsyncs stepped (+0x30)
+step_site	e0f3ccfaf50065ae4ea01eb5aeb13b1a	0x3b4f074	e00314aa
+step_label	e0f3ccfaf50065ae4ea01eb5aeb13b1a	step
+step_adrp	e0f3ccfaf50065ae4ea01eb5aeb13b1a	x16	state	the frame step state page
+step_word	e0f3ccfaf50065ae4ea01eb5aeb13b1a	b9400211	ldr w17,[x16]           target fps (float bits; 0 = off)
+step_word	e0f3ccfaf50065ae4ea01eb5aeb13b1a	34000151	cbz w17,orig (+10)
+step_word	e0f3ccfaf50065ae4ea01eb5aeb13b1a	b9402211	ldr w17,[x16,#0x20]     step in vsyncs
+step_word	e0f3ccfaf50065ae4ea01eb5aeb13b1a	34000111	cbz w17,orig (+8)       not decided yet
+step_word	e0f3ccfaf50065ae4ea01eb5aeb13b1a	b9004a91	str w17,[x20,#0x48]     the controller's interval
+step_word	e0f3ccfaf50065ae4ea01eb5aeb13b1a	52800789	mov w9,#60
+step_word	e0f3ccfaf50065ae4ea01eb5aeb13b1a	1ad10929	udiv w9,w9,w17
+step_word	e0f3ccfaf50065ae4ea01eb5aeb13b1a	b9005a89	str w9,[x20,#0x58]      its fps, which setFrameRate takes
+step_word	e0f3ccfaf50065ae4ea01eb5aeb13b1a	f9401a09	ldr x9,[x16,#0x30]
+step_word	e0f3ccfaf50065ae4ea01eb5aeb13b1a	8b314129	add x9,x9,w17,uxtw
+step_word	e0f3ccfaf50065ae4ea01eb5aeb13b1a	f9001a09	str x9,[x16,#0x30]      vsyncs stepped
+step_word	e0f3ccfaf50065ae4ea01eb5aeb13b1a	aa1403e0	orig: mov x0,x20
+step_b	e0f3ccfaf50065ae4ea01eb5aeb13b1a	0x3b4f078	back
+step_put	e0f3ccfaf50065ae4ea01eb5aeb13b1a	0x3b4f074	b:step	frame step: the frame-rate controller's interval and fps follow the host's vsyncs (state page target fps; 0 = the game's own choice)
+# How general each patch is and could be (dm/tools/docs_patches.py "Binding")
+binding	what=camera aspect: the 3D cameras follow the picture shape (Game settings > Aspect ratio)	now=build	goal=game	purpose=rendering	why=sead::PerspectiveProjection is the same in every title of this engine, but the five read sites are fixed addresses of this build	blocked=one build on hand; the projection reads are plain sead code and could be found by function fingerprint
+binding	what=frame step: the frame-rate controller's interval and fps from the host	now=build	goal=game	purpose=frame rate	why=the game's own 30 fps mode (interval 2), chosen by the host's step so presentation and game time agree	blocked=the controller is found by its fixed address; one build on hand
+binding	what=movie player: the plain player instead of the NDVE-enhanced one	now=build	goal=game	purpose=frame rate	why=a workaround: the tensor network costs 47.5 ms of GPU a movie frame	blocked=one build on hand; the faster tensor path is translator work

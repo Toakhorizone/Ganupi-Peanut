@@ -116,6 +116,12 @@ final class GpuDriver {
         return DriverLaunch.usesSystem(lines);
     }
 
+    /** GANUPI: the game's profile recommends the phone's own driver (game.tsv recommend driver=system) and the player picked no other for it: the start does not ask */
+    static boolean systemRecommended(Context c, String titleId) {
+        String own = choice(c, titleId);
+        return SYSTEM.equals(Prefs.recommendedDriver(c, titleId)) && (own == null || SYSTEM.equals(own));
+    }
+
     private static List<String> driverFileLines(File file) {
         try {
             return file.isFile() ? GameActivity.envLines(new String(java.nio.file.Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8)) : new ArrayList<>();

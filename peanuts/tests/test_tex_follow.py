@@ -47,6 +47,7 @@ class Default(unittest.TestCase):
 # (vka_texfollow.h vka_tf_wb_tracked), and these games read that back with the CPU
 KEPT = {
     '0100F2C0115B6000': "Tears of the Kingdom: the terrain tiles' rendered mips, moved by the game's memcpy (0.2.0 without the rows: dark ground, black tiles, #2595 #2556)",
+    '0400486024DEC000': "Ocarina of Time (Switch 2): the same engine and terrain tiles as Tears of the Kingdom; not run without the rows",
 }
 
 

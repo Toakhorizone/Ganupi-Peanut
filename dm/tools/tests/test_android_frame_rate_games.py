@@ -151,12 +151,12 @@ class ReleaseGameCaps(unittest.TestCase):
         """Hold 60 fps (Prefs.steps): Age of Calamity only. Link's Awakening's patches.py names FRAME_STEP in its header comment only (it had the row, doing nothing);
         Astral Chain, Breath of the Wild, Metroid Dread and Tears of the Kingdom define a frame step but step by elapsed time or a clock plan"""
         got = run_harness(release())
-        # PEANUTS: Paper Mario: The Thousand-Year Door defines a frame step too (its patches.py FRAME_STEP, on the release list 2026-12-01)
-        self.assertEqual(sorted(t for t, v in got.items() if v[1] == 'steps'), ['01002B00111A2000', '0100ECD018EBE000'])
+        # PEANUTS: Paper Mario: The Thousand-Year Door defines a frame step too (its patches.py FRAME_STEP, on the release list 2026-12-01); Ocarina of Time (Switch 2) steps in whole vsyncs too (Ganupi, 2026-12-22)
+        self.assertEqual(sorted(t for t, v in got.items() if v[1] == 'steps'), ['01002B00111A2000', '0100ECD018EBE000', '0400486024DEC000'])
         kinds = lock_kinds()
         # PEANUTS: plus Paper Mario: The Thousand-Year Door (frame step, 2026-12-01)
         self.assertEqual(sorted(t for t in release() if columns(t, kinds)[18] == '1'),
-                         sorted(['01002B00111A2000', '01007300020FA000', '01007EF00011E000', '010093801237C000', '0100ECD018EBE000', '0100F2C0115B6000']))
+                         sorted(['01002B00111A2000', '01007300020FA000', '01007EF00011E000', '010093801237C000', '0100ECD018EBE000', '0100F2C0115B6000', '0400486024DEC000']))
 
     def test_b5_nothing_above_the_display(self):
         got = run_harness(release())
@@ -196,6 +196,15 @@ class ReleaseGameCaps(unittest.TestCase):
 
 
 EXPECTED = {
+    '0100C9C00E25C000': ('name', 'target', '-', 'own', 'own', 'own', '60', '-'),
+    '0100965017338000': ('name', 'target', '-', 'own', 'own', 'own', '60', '-'),
+    '0100AE00096EA000': ('name', 'limit', '-', 'own,60,45,40,30,20', 'own,60,45,40,30,20', 'own,60,45,40,30,20', '-', '-'),
+    '0100E65002BB8000': ('name', 'target', '-', 'own', 'own', 'own', '60', '-'),
+    '010056B015FE8000': ('name', 'target', '-', 'own', 'own', 'own', 'profile 60', '-'),
+    '01004B10157F2000': ('name', 'limit', '-', 'own,60,45,40,30,20', 'own,90,60,45,40,30,20', 'own,120,90,60,45,40,30,20', '-', 'high'),
+    '0100B1A00D8CE000': ('name', 'limit', '-', 'own,60,45,40,30', 'own,60,45,40,30', 'own,60,45,40,30', '-', '-'),
+    '0400486024DEC000': ('name', 'limit', 'steps', 'own,60,30,20', 'own,60,30,20', 'own,60,30,20', '-', '-'),
+
     '0100000000010000': ('Super Mario Odyssey', 'target', '-', 'own', 'own', 'own', '60', '-'),
     '0100000011D90000': ('Pokémon Brilliant Diamond', 'limit', '-', 'own,60,45,40,30', 'own,90,60,45,40,30', 'own,120,90,60,45,40,30', '-', 'high'),
     '010015100B514000': ('Super Mario Bros. Wonder', 'limit', '-', 'own,60,45,40,30,20', 'own,90,60,45,40,30,20', 'own,120,90,60,45,40,30,20', '-', 'high'),
@@ -399,7 +408,7 @@ EXPECTED = {
     '0100D9F01D474000': ('Rhythm Heaven Groove', 'target', '-', 'own', 'own', 'own', '60', '-'),
     '0100C1F0051B6000': ('Donkey Kong Country: Tropical Freeze', 'target', '-', 'own', 'own', 'own', '60', '-'),
     '0100B99019412000': ('Mario vs. Donkey Kong', 'target', '-', 'own', 'own', 'own', '60', '-'),
-    '0100B04011742000': ('Monster Hunter Rise', 'target', '-', 'own,60,45,40,30,20,15', 'own,60,45,40,30,20,15', 'own,60,45,40,30,20,15', 'profile 60', '-'),
+    '0100B04011742000': ('Monster Hunter Rise', 'target', '-', 'own,60,45,40,30,20,15', 'own,60,45,40,30,20,15', 'own,60,45,40,30,20,15', 'profile 30', '-'),
     '0100D7C01F254000': ('DRAGON QUEST I & II HD-2D Remake', 'limit', '-', 'own,60,45,40,30,20', 'own,60,45,40,30,20', 'own,60,45,40,30,20', '-', '-'),
     '0100BDE00862A000': ('Mario Tennis Aces', 'target', '-', 'own', 'own', 'own', '60', '-'),
     '0100E870163CA000': ('Batman: Arkham Asylum', 'limit', '-', 'own,60,40,30', 'own,60,40,30', 'own,60,40,30', '-', '-'),

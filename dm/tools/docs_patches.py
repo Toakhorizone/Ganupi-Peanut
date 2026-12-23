@@ -258,6 +258,11 @@ OPTION_SETTINGS = {'pso_async': 'DM_VK_PSO_ASYNC'}   # `recommend` settings that
 OPTION_CLASSES, PATCH_CLASSES = ('choice', 'repair'), ('enhance', 'compat', 'repair')
 _PSO_ASYNC = "Background pipelines trade first-run stalls for draws skipped while their pipelines are made (vka_draw.c g_skip_warm); this game keeps what such draws would have made, so with them on its first run draws wrong until the pipeline cache is warm"
 OPTION_LEDGER = [   # (title ID, row, entry)
+    ('0400486024DEC000', 'DM_VK_OQ_NONE', {'class': 'choice', 'what': "the replay begins an occlusion query only for skinned draws that compare EQUAL (DM_VK_OQ_KEEP); each other draw a samples-passed report covers counts 1 sample (vka_exec.c vka_oq_draw, DM_VK_OQ_NONE=1)",   # GANUPI
+     'why': "a speed trade-off: the game makes about 3,900 queries a frame, about 2 us of GPU each on an Adreno 840 with Qualcomm 842.31: 16.5 to 19.9 fps at the heaviest view (52.1 to 42.0 ms), 2.2 to 4.8 ms less in the village, 5 to 155 draws more; recommended on Qualcomm's own driver, the player's choice wins"}),
+    ('0400486024DEC000', 'DM_VK_OQ_SPLIT_PASS', {'class': 'repair', 'what': "the replay closes a depth pass after a counted occlusion query (vka_exec.c, DM_VK_OQ_SPLIT_PASS=1)",
+     'why': "on an Adreno 830 with Qualcomm 891.14 cave walls on Death Mountain Trail vanished in 476 of 540 frames, in 0 of 540 with the option; off by default, since it took 88 ms instead of 36 to 38 ms of GPU time on an Adreno 840",
+     'retire': "the replay reads the query's count without ending the pass on that driver, or the driver returns it right"}),
     ('01007EF00011E000', 'DM_VK_TU_SYSMEM', {'class': 'repair', 'what': "TU_DEBUG=sysmem for Turnip: every pass drawn straight to memory, not tile by tile (GameActivity.settingsEnv)",
      'why': "recommended with Turnip: the game's ~370 passes a frame (~410 after a reload) cost the encoder 4.4 to 8.3 ms a frame in Turnip's per-tile pass ends, 51 fps at the Great Plateau tower with the GPU at 7.5 ms; with the option the pass calls take 0.84 ms and the GPU 8.4 ms (9.0 before), 60 fps (Lenovo TB323FU, Adreno 750, Turnip 27.0.0-R4, 2026-12-19)",
      'retire': "the recommend row goes once Turnip's tiled pass end costs about what its sysmem one does on this game, or the replay joins the game's passes enough that the per-pass cost no longer limits the frame"}),
@@ -314,6 +319,10 @@ _TSB_CHECK = ("a check, not a fix and no repair: the rewriter's Unity 2018 Threa
               "and the profile's `rule unity_tsb <count>` row only makes a rewrite where it changes fewer loads than the cut rows it listed until 2026-12-07 a [RED] line")
 _NIER = {'class': 'enhance', 'why': '60 fps and its dynamic-resolution floor: the console runs it at 30'}
 PATCH_LEDGER = [   # (title ID, the BINDING entry's 'what', entry {'class', 'why'[, 'retire': a repair's only]})
+    ('0400486024DEC000', 'camera aspect: the 3D cameras follow the picture shape (Game settings > Aspect ratio)', {'class': 'enhance', 'why': "another picture shape than the console's 16:9"}),
+    ('0400486024DEC000', "frame step: the frame-rate controller's interval and fps from the host", {'class': 'enhance', 'why': "lower frame rate caps at the game's own speed"}),
+    ('0400486024DEC000', 'movie player: the plain player instead of the NDVE-enhanced one', {'class': 'repair', 'why': "the movie library's tensor network cost 47.5 ms of GPU time a movie frame on a Mac",
+     'retire': 'the shader translator keeps the network\'s matrix chains whole, so a movie frame fits in its 16.7 ms with it'}),
     ('0100AE00096EA000', 'Hyrule Warriors: Definitive Edition menu timing',
      {'class': 'enhance', 'why': 'optional lower FPS caps with normal menu timing; the game keeps its own pacing otherwise'}),
     ('0100152000022000', 'extra cups: cup table, track maps, names, pictures, pass check, cup select page 2, track records',
