@@ -1869,7 +1869,7 @@ int vka_mdx_args(uint64_t ind, VkBuffer *b, VkDeviceSize *o) {
 // stops there. A barrier the replay does not take inside the pass (a draw before it wrote memory, or no pass open) drops the entries past it (vka_memu_bar_met)
 // Why a look-ahead stopped (the replay statistics' "look-ahead stops" part): the record kind, by op; MEMU_STOP_LIMIT the batch's 128 draws, _HOIST a draw past a barrier
 enum { MEMU_BEGIN, MEMU_ADD, MEMU_SETUP, MEMU_TASK, MEMU_DIST, MEMU_MESH, MEMU_END };
-int vka_memu_batch(int phase, const vka_dstate *d, const p_draw *dw, const uint8_t *p, int idx, int bars);
+int vka_memu_batch(int phase, const vka_dstate *d, const p_draw *dw, const uint8_t *p, int idx, int bars); int vka_memu_batch_work(int task);
 int vka_memu_on(void); int vka_memu_has(const uint8_t *p); void vka_memu_cur(const uint8_t *p); void vka_memu_bar_met(int kept);
 static int g_memu_cover; static uint64_t g_memu_sub = ~0ull; static vka_dstate g_memu_st;
 enum { MEMU_STOP_BARRIER, MEMU_STOP_UB, MEMU_STOP_RT, MEMU_STOP_DISPATCH, MEMU_STOP_COPY, MEMU_STOP_WAIT, MEMU_STOP_COND, MEMU_STOP_OTHER, MEMU_STOP_LIMIT, MEMU_STOP_HOIST, MEMU_STOP_N };
@@ -1938,9 +1938,9 @@ static void memu_scan(const uint8_t *p) {
     if (draw_skip() || !memu_walk(p, -1)) return;   // (most passes have no mesh draw: no state copied for them)
     if (!memu_walk(p, MEMU_ADD)) return;
     vka_memu_batch(MEMU_SETUP, NULL, NULL, NULL, 0, 0);
-    memu_walk(p, MEMU_TASK);
+    if (vka_memu_batch_work(1)) memu_walk(p, MEMU_TASK);   // GANUPI: a walk copies the queue state and replays every state record: not for a batch with no task draw (11 of 28 batches a frame in Ocarina of Time)
     vka_memu_batch(MEMU_DIST, NULL, NULL, NULL, 0, 0);
-    memu_walk(p, MEMU_MESH);
+    if (vka_memu_batch_work(0)) memu_walk(p, MEMU_MESH);   // GANUPI: nor for one that could not start (no scratch or arena)
     vka_memu_batch(MEMU_END, NULL, NULL, NULL, 0, 0);
 }
 int nvn_mesh_recorded(void);   // hle_nvn.c

@@ -150,3 +150,5 @@ int vka_memu_batch(int phase, const vka_dstate *d, const p_draw *dw, const uint8
     }
     return 1;
 }
+// GANUPI: whether the batch has dispatches for the look-ahead's task walk (task = 1) or mesh walk (0): vka_exec.c memu_scan skips a walk that would make none
+int vka_memu_batch_work(int task) { return MB.live > 0 && MB.o.n && (!task || MB.ntask); }
