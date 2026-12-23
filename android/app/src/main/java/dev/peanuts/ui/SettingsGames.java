@@ -110,6 +110,12 @@ final class SettingsGames {
         return n;
     }
 
+    /** GANUPI: whether the list has a 32-bit game, which never runs here: its tab then does not say "Yet" */
+    private static boolean never(List<Library.GameItem> games) {
+        for (Library.GameItem g : games) if (g.state.equals(dev.nxnative.android.Bits32.STATE)) return true;
+        return false;
+    }
+
     private static void fill() {
         Activity a = owner;
         List<Library.GameItem> games = Library.games(a);
@@ -153,7 +159,7 @@ final class SettingsGames {
             tabButton(tabs, "All " + games.size(), ALL);
             if (build > 0) tabButton(tabs, "Build needed " + build, Library.GameItem.BUILD);
             if (ready > 0) tabButton(tabs, "Ready " + ready, Library.GameItem.READY);
-            if (none > 0) tabButton(tabs, a.getString(R.string.not_supported_yet) + " " + none, Library.GameItem.NO_PROFILE);
+            if (none > 0) tabButton(tabs, (never(games) ? "Not Supported" : a.getString(R.string.not_supported_yet)) + " " + none, Library.GameItem.NO_PROFILE);
             HorizontalScrollView sc = new HorizontalScrollView(a);
             sc.setHorizontalScrollBarEnabled(false);
             sc.addView(tabs);

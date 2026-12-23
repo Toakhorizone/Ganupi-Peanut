@@ -6,9 +6,11 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.util.Arrays;
 
+import dev.nxnative.android.Bits32;
+
 /**
  * Arguments: a folder with the test's files (test_nup_icon.py): meta.nup (an icon in its base package's meta block, icon.jpg's bytes), plain.nup (no meta block),
- * damaged.nup (no .nup at all), icon.png (a PNG), notpng.png (text); and, when the importer's test ran (a C compiler there), quest.nup (the importer's .nup of
+ * damaged.nup (no .nup at all), icon.png (a PNG), notpng.png (text); bits32, bits64 and mixed, a dump folder and a .nup each; and, when the importer's test ran (a C compiler there), quest.nup (the importer's .nup of
  * dumps with control data, quest-icon.jpg's icon) and bare.nup (of dumps without).
  */
 public final class NupIconJvmTest {
@@ -90,6 +92,15 @@ public final class NupIconJvmTest {
         boolean threw = false;
         try { NupIcon.keep(damaged, png); } catch (IOException e) { threw = true; }
         check(threw && !new File(d, "k7/Damaged.png").exists(), "keep: a .nup that cannot be read gets nothing, and says so");
+
+        // GANUPI: a 32-bit game, by its newest program's main.npdm (bits32: 32-bit; bits64: 64-bit; mixed: a 32-bit base with a 64-bit update)
+        for (String k : new String[] {"", ".nup"}) {
+            check(Bits32.of(new File(d, "bits32" + k)), "Bits32: a 32-bit game" + k);
+            check(!Bits32.of(new File(d, "bits64" + k)), "Bits32: a 64-bit game" + k);
+            check(!Bits32.of(new File(d, "mixed" + k)), "Bits32: the update made it 64-bit" + k);
+        }
+        check(!Bits32.of(new File(d, "damaged.nup")) && !Bits32.of(new File(d, "missing.nup")) && !Bits32.of(new File(d, "none")), "Bits32: nothing said of a file it cannot read");
+        check(Bits32.why("Some Game").startsWith("Some Game is a 32-bit game."), "Bits32: why, with the game's name");
 
         System.out.println("ok " + n);
     }

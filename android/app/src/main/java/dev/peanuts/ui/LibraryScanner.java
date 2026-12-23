@@ -5,6 +5,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.util.Log;
 
+import dev.nxnative.android.Bits32;
 import dev.nxnative.android.DumpLayout;
 import dev.peanuts.PeanutsPrefs;
 
@@ -98,6 +99,8 @@ final class LibraryScanner {
         final List<Source> originals = new ArrayList<>();
         Status status = Status.BUILD;
         VersionState versionState = VersionState.UNKNOWN;
+        /** GANUPI: a NO_PROFILE title whose program is 32-bit (Bits32): no version of the app can run it */
+        boolean bits32;
         /** The profile's builds (game.tsv build rows, via Profile.buildMap/display): version → display ("1.0.1"), null when game.tsv names none. Empty: no
          *  profile, or the reflective read failed */
         Map<Long, String> supportedBuilds = Collections.emptyMap();
@@ -113,6 +116,8 @@ final class LibraryScanner {
         /** The pack found for it (null until READY) */
         File packDir;
         Title(String titleId) { this.titleId = titleId; }
+        /** Why a NO_PROFILE title does not run here, in a sentence */
+        String missing() { return bits32 ? Bits32.why(name) : Upstream.profileMissing(titleId, name); }
         /** The newest update's version, else the base's */
         long version() { long v = base != null ? base.version : 0; for (Source u : updates) v = Math.max(v, u.version); return v; }
         /** The version in words: the Switch form when it is one (upper 16 bits = release), else the number */
@@ -186,7 +191,7 @@ final class LibraryScanner {
             }
             Collections.sort(t.updates, (a, b) -> Long.compare(b.version, a.version));
             // P1: the version state (not computed for READY: the pack already fits, and for NO_PROFILE the sheet's Profile.missing sentence is the whole story)
-            if (t.status == Status.NO_PROFILE) t.versionState = VersionState.NOT_IN_APP;
+            if (t.status == Status.NO_PROFILE) { t.versionState = VersionState.NOT_IN_APP; t.bits32 = bits32(t); }
             else {
                 VersionInfo vi = versionInfo(t.titleId);
                 t.profileBuilds = vi.builds;   // a READY title's too: the cover asks about an update the profile knows (issue #120; found in review: it never did)
@@ -325,6 +330,13 @@ final class LibraryScanner {
 
     private static boolean fileGone(Source s) {
         return s != null && (!s.file.exists() || (s.isDirect() && !dev.peanuts.build.NspDirect.missingFiles(s.file).isEmpty()));
+    }
+
+    /** GANUPI: whether the title's newest program (its newest update's, else its base's) is 32-bit; false when that file cannot be read before the import (NSP, XCI) */
+    private static boolean bits32(Title t) {
+        Source s = t.base;
+        for (Source u : t.updates) if (s == null || u.version > s.version) s = u;
+        return s != null && !s.plainNsp && (s.isNup() || s.isDump()) && Bits32.of(s.file);
     }
 
     /** The profile's builds (game.tsv build rows) for a title, via upstream's Profile (reflection, Upstream.java's own pattern): version → display, and the

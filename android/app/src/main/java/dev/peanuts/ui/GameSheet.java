@@ -142,7 +142,7 @@ public final class GameSheet {
     /** The Build tile's line: what happens now, else what was found or how it is built */
     CharSequence tileLine() {
         if (title == null) return "Rebuild, import again";
-        if (unknown()) return a.getString(R.string.not_supported_yet);
+        if (unknown()) return title.bits32 ? dev.nxnative.android.Bits32.STATE : a.getString(R.string.not_supported_yet);
         Library lib = Library.now();
         if (lib != null && lib.building(titleId)) {
             BuildSteps.Now n = BuildSteps.now(a);
@@ -422,7 +422,7 @@ public final class GameSheet {
             return;
         }
         if (unknown()) {
-            PUi.add(box, info(Upstream.profileMissing(title.titleId, title.name)), 4);
+            PUi.add(box, info(title.missing()), 4);
             return;
         }
         Library lib = Library.now();

@@ -835,7 +835,7 @@ public final class Library {
             if (l.isBuilding(r)) { kind = GameItem.BUILDING; state = now ? (b.failed ? "Build stopped" : "Building") : l.queueItem(r.id()) != null ? "Waiting to build" : "Building…"; }
             else if (st == READY) { kind = GameItem.READY; state = "Ready"; }
             else if (st == BUILD) { kind = GameItem.BUILD; String h = homeState(r.id()); state = h != null ? h : "Build needed"; }
-            else { kind = GameItem.NO_PROFILE; state = a.getString(R.string.not_supported_yet); }
+            else { kind = GameItem.NO_PROFILE; state = r.noProfile(a); }
             GameItem g = new GameItem(r.id(), r.name(), state, kind, icons.get(r.id()));
             if (kind == GameItem.BUILDING && now) { g.percent = b.percent; g.step = stepWords(b).toString(); g.failed = b.failed; }
             out.add(g);
@@ -1347,6 +1347,8 @@ public final class Library {
             }
             return title.status == LibraryScanner.Status.READY ? READY : title.status == LibraryScanner.Status.BUILD ? BUILD : NO_PROFILE;
         }
+        /** GANUPI: the words of NO_PROFILE: a 32-bit game never runs here, any other may come */
+        String noProfile(Activity a) { return title != null && title.bits32 ? dev.nxnative.android.Bits32.STATE : a.getString(R.string.not_supported_yet); }
         long used() { return entry != null ? entry.used : 0; }
     }
 
@@ -2730,7 +2732,7 @@ public final class Library {
         boolean fileGone = vs == LibraryScanner.VersionState.FILE_GONE, wrongVersion = vs == LibraryScanner.VersionState.UNSUPPORTED;
         String buildWords = fileGone ? "File gone" : wrongVersion ? "Wrong version" : "Build needed";
         k.state = k.building ? (k.stopped || k.queueStopped ? "Build stopped" : k.queued ? queuedWords(k.qi) : PUi.joined("Building", k.ownBuild ? b.percent + " %" : "in progress"))
-                : st == READY ? "Ready" : st == BUILD ? buildWords : a.getString(R.string.not_supported_yet);
+                : st == READY ? "Ready" : st == BUILD ? buildWords : r.noProfile(a);
         k.stateColor = k.building ? (k.stopped || k.queueStopped ? R.color.bn_danger : k.queued ? R.color.bn_text_2 : R.color.bn_accent)
                 : st == READY ? R.color.bn_text : st == BUILD ? (fileGone || wrongVersion ? R.color.bn_danger : R.color.bn_accent) : R.color.bn_danger;   // Ready reads by its green check
         // a newer update or new add-ons beside a built game's .nup (issue #120): the cover says so, and a tap asks before it takes them in ("Not now" asks no more for these)
@@ -4272,7 +4274,7 @@ public final class Library {
             k.found = vs == LibraryScanner.VersionState.FILE_GONE ? "Its file is no longer where it was found." : found(r.title);
             k.primary = tap; k.primaryLabel = "Build…"; k.primaryIcon = R.drawable.ic_build;   // the sheet, as the tap
         } else {
-            k.kind = BottomScreen.Card.K_NO_PROFILE; k.state = a.getString(R.string.not_supported_yet);
+            k.kind = BottomScreen.Card.K_NO_PROFILE; k.state = r.noProfile(a);
             if (r.game != null) { k.second = hold; k.secondLabel = "Game page"; }
         }
         String unsignedMark = dev.peanuts.build.Kits.mark(a, r.id(), markPack(r));   // as on the cover

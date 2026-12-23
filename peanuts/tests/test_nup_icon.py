@@ -52,6 +52,12 @@ class Icon(unittest.TestCase):
         subprocess.run([sys.executable, str(REPO / 'dm/tools/nup_pack.py'), '--raw', str(src), str(d / 'plain.nup')], check=True, capture_output=True)
         shutil.copy(d / 'plain.nup', d / 'meta.nup')
         with contextlib.redirect_stdout(io.StringIO()): nup_meta.set_meta(str(d / 'meta.nup'), None, ICON, 'Fixture', None, None)
+        # Ganupi: dumps of a 32-bit game, a 64-bit one (the META flags byte at 0xC, bit 0) and a 32-bit base whose update is 64-bit
+        for name, flags in (('bits32', (0x04,)), ('bits64', (0x37,)), ('mixed', (0x04, 0x37))):
+            for at, flag in zip(('base', 'updates/65536'), flags):
+                (d / name / at / 'exefs').mkdir(parents=True); (d / name / at / 'romfs').mkdir()
+                npdm[0xC] = flag; (d / name / at / 'exefs/main.npdm').write_bytes(npdm); (d / name / at / 'exefs/main').write_bytes(b'NSO0' + bytes(0x100)); (d / name / at / 'romfs/a.bin').write_bytes(b'hello' * 100)
+            subprocess.run([sys.executable, str(REPO / 'dm/tools/nup_pack.py'), '--raw', str(d / name), str(d / f'{name}.nup')], check=True, capture_output=True)
         (d / 'icon.jpg').write_bytes(ICON)
         (d / 'damaged.nup').write_bytes(b'NUP\x01' + b'\0' * 200)
         (d / 'icon.png').write_bytes(png())
@@ -104,7 +110,7 @@ public final class BuildConfig {
     def test_jvm(self):
         with tempfile.TemporaryDirectory(prefix='nupiconjvm_') as t:
             stub = Path(t) / 'stub/dev/nxnative/android'; stub.mkdir(parents=True); (stub / 'BuildConfig.java').write_text(self.STUB)
-            # upstream's Nup and only what it needs (-sourcepath: the launcher's sources, which javac reads as Nup reaches them); NupIcon reaches it by reflection
+            # Ganupi: Bits32 is compiled the same way (the test names it). Upstream's Nup and only what it needs (-sourcepath: the launcher's sources, which javac reads as Nup reaches them); NupIcon reaches it by reflection
             subprocess.run(['javac', '-encoding', 'UTF-8', '-nowarn', '-sourcepath', os.pathsep.join([str(REPO / 'android/app/src/main/java'), str(Path(t) / 'stub')]), '-d', str(Path(t) / 'classes'),
                             str(UPSTREAM / 'Nup.java'), str(UI / 'NupIcon.java'), str(JVMTEST)], check=True)
             r = subprocess.run(['java', '-cp', str(Path(t) / 'classes'), 'dev.peanuts.ui.NupIconJvmTest', str(self.dir)], capture_output=True, text=True)
@@ -128,6 +134,15 @@ class Wiring(unittest.TestCase):
         self.assertIn('if (icons.containsKey(x.titleId)) { LibraryScanner.keep(a, x); continue; }', (UI / 'Library.java').read_text(encoding='utf-8'))
         free = (UI / 'LibrarySettings.java').read_text(encoding='utf-8')
         self.assertLess(free.index('LibraryScanner.icon(a, t);'), free.index('boolean ok = f.isFile() && t.base.file.isFile()'), 'Free up space keeps the icon before the original goes')
+
+    def test_32_bit_game_says_so(self):
+        """Ganupi: a 32-bit game is told apart from one that has no profile yet, in the list, on its cover and on its page"""
+        lib, sheet, games = ((UI / f).read_text(encoding='utf-8') for f in ('Library.java', 'GameSheet.java', 'SettingsGames.java'))
+        self.assertEqual(lib.count('r.noProfile(a)'), 3, 'the Library list, the cover, the companion card')
+        self.assertIn('return title != null && title.bits32 ? dev.nxnative.android.Bits32.STATE : a.getString(R.string.not_supported_yet);', lib)
+        self.assertIn('info(title.missing())', sheet)
+        self.assertIn('(never(games) ? "Not Supported" : a.getString(R.string.not_supported_yet))', games)
+        self.assertNotIn('import android.', (UPSTREAM / 'Bits32.java').read_text(encoding='utf-8'))
 
     def test_no_android_in_nupicon(self):
         self.assertNotIn('import android.', (UI / 'NupIcon.java').read_text(encoding='utf-8'))

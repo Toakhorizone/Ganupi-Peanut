@@ -53,7 +53,7 @@ final class PackImportUi {
     static String[] refusal(Activity a, Library lib, LibraryScanner.Title t, String titleId) {
         if (lib == null) return new String[] {"no_home", "Home was not drawn yet."};
         if (t == null) return new String[] {"unknown_title", titleId + " is not in the library (scan first)."};
-        if (t.status == LibraryScanner.Status.NO_PROFILE) return new String[] {"not_in_app", String.valueOf(Upstream.profileMissing(t.titleId, t.name))};
+        if (t.status == LibraryScanner.Status.NO_PROFILE) return new String[] {"not_in_app", String.valueOf(t.missing())};
         if (t.status == LibraryScanner.Status.READY) return new String[] {"built", t.name + " is built: import a pack on its page, on the Storage tab."};
         if (t.base == null) return new String[] {"no_base", "No base game of " + t.name + " was found. Only an update or DLC is in the folder."};
         if (!t.base.file.exists()) return new String[] {"file_gone", t.base.file.getName() + " is no longer where the app found it. Rescan, then import the pack."};
