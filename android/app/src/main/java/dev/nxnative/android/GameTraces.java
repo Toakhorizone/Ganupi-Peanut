@@ -18,7 +18,7 @@ final class GameTraces {
     private GameTraces() {}
 
     // The app's private files, its no-backup files and its external folder; "" is the folder itself
-    private static final String[] FILES = {"aoc", "touch-frames", "cheats", "mods_stage", "local", "upgrade"};
+    private static final String[] FILES = {"aoc", "touch-frames", "cheats", "mods_stage", "mod_shaders", "local", "upgrade"};
     private static final String[] FOR_BUILD = {"icons", "peanuts/profiles", "peanuts/kits"};   // what a new build of a kept game file uses again
     private static final String[] NO_BACKUP = {"reuse"};   // the last build's shader library and records: often as large as the build
     private static final String[] EXTERNAL = {"", "temp", "aoc", "logs", "reports", "build-logs", "packs", "upgrade"};   // temp: the drivers' pipeline caches
