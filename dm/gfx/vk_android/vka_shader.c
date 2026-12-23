@@ -1121,6 +1121,7 @@ static void ub_scan(vka_shader *s, const vka_shlib *L, const dmsh_vk_entry *e, c
     size_t nb = 0; char err[96]; uint32_t *w = ub ? vka_shlib_spirv(L, m, &nb, err, sizeof err) : NULL;
     if (!w) return;
     vkuu_scan(w, nb / 4, &s->ubu); free(w);
+    for (uint32_t k = 0; k < e->bind_count; k++) if (s->b[k].set == DMSH_VK_SET_DRAW && s->b[k].kind == DMSH_VK_KIND_CBUF && vkuu_bytes(&s->ubu, s->b[k].binding) == UINT64_MAX) s->ub_dyn = 1;
 }
 static _Atomic uint64_t g_idecl;   // PEANUTS: the shaders that declare an image's format (vka_shader_make's log at 1, 2, 4, 8, ...; ctl stats: vka_shader_imgdecl_count)
 unsigned vka_shader_imgdecl_count(void) { return (unsigned)atomic_load(&g_idecl); }   // PEANUTS: the exact total, for the ctl stats line (vka_ctl.c)

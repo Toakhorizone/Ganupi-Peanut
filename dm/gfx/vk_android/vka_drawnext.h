@@ -213,7 +213,7 @@ static int draw_next(vka_dstate *d, const p_scissor *sc, int has_sc, const p_dra
     vin_bind_kept(d);
     if (R.df != VK_FORMAT_UNDEFINED) zs_draw();
     g_zpart_d++;
-    vka_oq_draw(); vka_rcg_begin();
+    vka_oq_sh = DN.vs; vka_oq_cls = (DN.writes_z ? 1 : 0) | (d->ds.dt && d->ds.df == NVN_DEPTH_FUNC_EQUAL ? 2 : 0); vka_oq_draw(); vka_rcg_begin();
     if (dw) vk.vkCmdDraw(g_cb, (uint32_t)dw->count, inst, (uint32_t)dw->first, d->b.base_instance);
     else {
         ib_bind(ib, io, ibytes, di->itype == 0 ? VK_INDEX_TYPE_UINT8 : di->itype == 1 ? VK_INDEX_TYPE_UINT16 : VK_INDEX_TYPE_UINT32);

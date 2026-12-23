@@ -616,6 +616,7 @@ typedef struct vka_shader {
     uint8_t idecl_views;                // its idecl formats are also the views of those images (DM_VK_IMG_DECL); without, idecl only tells img_retype what each access is
     uint8_t rs_fetch;                   // PEANUTS: it reads the support buffer's render_scale[1 + i] (a fetch by pixel or a size query of a 2D texture: vka_resscale.h vkrs_spv_scan), read only while DM_RES_SCALE is on
     vkuu_tab ubu;                       // GANUPI: the bytes it reads of each uniform buffer (vka_ubuse.h), for the copies of those with deferred updates over them
+    uint8_t ub_dyn;                     // GANUPI: it reads one of the game's uniform buffers with an index that is no constant (a skinned mesh's bones)
     uint8_t rs_imgread;                 // GANUPI: it reads a 2D shader image by pixel (VKRS_SPV_IMGREAD), which is never scaled: rs_fetch_fix counts one more unscaled texture
 } vka_shader;
 // An instanced variant's key (vka_draw.c's instanced runs): its base shader's key XOR this. It is no key of the shader library, and the variant depends on the uniform
@@ -819,6 +820,7 @@ int vka_tex_csa_probe(const int *tids, const uint8_t *dims, const uint8_t *rws, 
 VkImageView vka_tex_alias_copy(int id, VkCommandBuffer cb, uint8_t dim, uint32_t *used_slots, VkFormat *actual);   // PEANUTS: compute storage image alias copy
 void vka_draw_stats(uint64_t *draws, uint64_t *skipped, uint64_t *dispatches, uint64_t *pipelines);
 void vka_draw_run_break(void);   // an instanced run (DM_VK_INSTANCE) is not extended past this point (an occlusion query boundary)
+extern const vka_shader *vka_oq_sh; extern int vka_oq_cls;   // GANUPI: the draw vka_oq_draw is called for: its vertex or mesh shader; 1 writes depth, 2 compares EQUAL, 4 mesh (DM_VK_OQ_KEEP)
 void vka_oq_draw(void);          // vka_exec.c Occlusion queries: a draw about to be recorded in the open pass (begins a query while counting)
 void vka_oq_pass_end(void);      // the open pass ends, or a clear is recorded inside it: its query ends
 int vka_oq_will_begin(void);     // PEANUTS: the next vka_oq_draw begins a query (DM_VK_OQ_SYSMEM, vka_oqsys.h)

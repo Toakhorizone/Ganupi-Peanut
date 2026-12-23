@@ -275,8 +275,25 @@ void vka_oq_pass_end(void) { oq_close(); }   // vka_draw.c: the pass ends, or a 
 int vka_oq_will_begin(void) { return g_oq == 1 && g_oq_count && !g_oq_open && g_cb && g_oq_head < atomic_load_explicit(&g_oq_ready, memory_order_acquire); }
 void vka_oq_sysmem_note(void) { if (!g_oqs_sys++) VLOG("occlusion queries: the first pass announced as a feedback loop for its query (DM_VK_OQ_SYSMEM)"); }
 // PEANUTS end
+// GANUPI: DM_VK_OQ_KEEP=<token>,... (live, with DM_VK_OQ_NONE=1, default se): the draws that begin a query all the same. Without one around the skinned draws that compare
+// EQUAL, Qualcomm 842.31 left white pieces of Link and Mido undrawn (rendering.md "Ocarina of Time's occlusion queries on an Adreno 840"). 0: none. A token is a vertex or mesh shader key, or letters that must all hold:
+// s skinned (vka_shader.ub_dyn), w writes depth, e compares EQUAL, m mesh, a every draw
+const vka_shader *vka_oq_sh; int vka_oq_cls;
+static int oq_kept(void) {
+    const char *t = VKA_ENV_STR("DM_VK_OQ_KEEP"); if (!vka_oq_sh) return 0;
+    if (!t || !*t) return vka_oq_sh->ub_dyn && (vka_oq_cls & 2);
+    while (*t) {
+        size_t n = strcspn(t, ","); int ok = n > 0;
+        if (n == 16) ok = strtoull(t, NULL, 16) == vka_oq_sh->key;
+        else for (size_t i = 0; i < n; i++) ok &= t[i] == 's' ? vka_oq_sh->ub_dyn : t[i] == 'w' ? vka_oq_cls & 1 : t[i] == 'e' ? vka_oq_cls >> 1 & 1 : t[i] == 'm' ? vka_oq_cls >> 2 & 1 : t[i] == 'a';
+        if (ok) return 1;
+        t += n; if (*t) t++;
+    }
+    return 0;
+}
 void vka_oq_draw(void) {   // vka_draw.c: a draw about to be recorded in the open pass; while counting, the pass's first draw (or the first after a report or a clear) begins a query
     if (!g_oq_count || g_oq_open || !g_cb) return;
+    if (VKA_ENV("DM_VK_OQ_NONE", 0)) { g_oq_lost++; if (!oq_kept()) return; }   // GANUPI: no query, the draw counts 1 sample
     uint64_t ready = atomic_load_explicit(&g_oq_ready, memory_order_acquire);
     if (g_oq_head >= ready) { g_oq_lost++; g_oqs_full++; return; }   // the ring is full: this draw counts 1
     if (g_oq_head + 1 - (ready - OQ_N) > g_oqs_fly) g_oqs_fly = g_oq_head + 1 - (ready - OQ_N);

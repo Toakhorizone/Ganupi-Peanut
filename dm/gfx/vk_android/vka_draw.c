@@ -3892,6 +3892,7 @@ static void draw_body(vka_dstate *d, const p_set_rt *rt, int has_rt, const p_sci
                  (unsigned long long)(sh[1] ? sh[1]->key : 0), DY.vp.x, DY.vp.y, DY.vp.width, DY.vp.height, DY.vp.minDepth, DY.vp.maxDepth, DY.sc.offset.x, DY.sc.offset.y, DY.sc.extent.width, DY.sc.extent.height);
     }
     g_zpart_d++;
+    vka_oq_sh = mesh ? sh[7] : sh[0]; vka_oq_cls = (depth_writes(d) ? 1 : 0) | (d->ds.dt && d->ds.df == NVN_DEPTH_FUNC_EQUAL ? 2 : 0) | (mesh ? 4 : 0);   // GANUPI
     vka_oq_draw();   // counting samples passed: the pass's first draw (or the first after a report, a reset or a clear) begins an occlusion query
 
     PT(7);
