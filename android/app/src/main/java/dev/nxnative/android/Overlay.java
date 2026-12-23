@@ -46,6 +46,7 @@ import java.util.concurrent.Executors;
  * <li>red: thermal status MODERATE or worse (PowerManager.getCurrentThermalStatus() >= 2), or thermal headroom >= 1.0 (getThermalHeadroom(10): 1.0 is SEVERE, where the system
  *     throttles hard), or the main CPU cluster capped below 65 % of its top clock;</li>
  * <li>yellow: thermal status LIGHT (1), or headroom >= 0.85 (the PNM-N49 sits at 0.69-0.75 with full clocks), or the main cluster capped below 85 %;</li>
+ * <li>the cap counts only while the phone does not say it is cool (status 0 and headroom below 0.85): a power mode or a limit the player set lowers it too;</li>
  * <li>green otherwise; grey when nothing could be read.</li>
  * </ul>
  * The main cluster is the cpufreq policy with the most cores (the one the game's threads run on), its cap scaling_max_freq / cpuinfo_max_freq. On the Honor PNM-N49
@@ -180,6 +181,7 @@ final class Overlay {
     private int level() {
         float cap = mainCap();
         if (thermal < 0 && Float.isNaN(headroom) && Float.isNaN(cap)) return -1;
+        if (thermal == PowerManager.THERMAL_STATUS_NONE && headroom < 0.85f) cap = Float.NaN;   // GANUPI: cool by both readings: a low cap is a limit the player or a power mode set, not heat
         int lv = 0;
         if (thermal >= PowerManager.THERMAL_STATUS_MODERATE || headroom >= 1.0f || cap < 0.65f) lv = 2;
         else if (thermal >= PowerManager.THERMAL_STATUS_LIGHT || headroom >= 0.85f || cap < 0.85f) lv = 1;

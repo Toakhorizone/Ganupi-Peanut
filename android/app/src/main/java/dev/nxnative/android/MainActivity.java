@@ -65,6 +65,8 @@ public final class MainActivity extends Activity {
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         Prefs.dropXboxSwap(this);   // PEANUTS: Xbox button label swap removed
+        seen = new Configuration(getResources().getConfiguration());
+        if (saved != null && saved.getString("pending_game") != null) { pendingGame = new File(saved.getString("pending_game")); pendingId = saved.getString("pending_id"); }
         if (saved != null) settingsPage = saved.getBoolean("settings");
         if (saved != null && saved.getString("game_settings") != null)   // a fold or unfold makes the activity again: the game's settings page stays open
             for (Game g : Game.load(this)) if (g.gameDir.equals(saved.getString("game_settings")) && !GameList.otherProgram(g.titleId, saved.getString("game_settings_id"), g.gameDir)) { settingsGame = g; break; }
@@ -100,13 +102,20 @@ public final class MainActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         out.putBoolean("settings", settingsPage);
+        if (pendingGame != null) { out.putString("pending_game", pendingGame.getPath()); out.putString("pending_id", pendingId); }   // GANUPI: a picker is open: its answer may come to the activity made again
         if (settingsGame != null) { out.putString("game_settings", settingsGame.gameDir); out.putString("game_settings_id", settingsGame.titleId); }   // PEANUTS: the title too: a collection's games share one .nup
         if (!onHome()) dev.peanuts.ui.PagePlace.save(out, pageScroll(), advancedOpen);   // PEANUTS: the page's scroll position and focused row (dev.peanuts.ui.PagePlace)
     }
 
+    private Configuration seen;   // GANUPI: the configuration the page was laid out for
+
     /** Rotation, a window resize: the same page again */
     @Override public void onConfigurationChanged(Configuration c) {
         super.onConfigurationChanged(c);
+        int input = android.content.pm.ActivityInfo.CONFIG_KEYBOARD | android.content.pm.ActivityInfo.CONFIG_KEYBOARD_HIDDEN | android.content.pm.ActivityInfo.CONFIG_NAVIGATION;
+        boolean onlyInput = seen != null && (seen.diff(c) & ~input) == 0;
+        seen = new Configuration(c);
+        if (onlyInput) return;   // GANUPI: a controller or a keyboard came or went: the page stays as it is
         libraryPlace = null;   // Home may have a different number of columns
         int y = settingsGame != null ? scrollY() : 0;
         dev.peanuts.ui.PagePlace place = onHome() ? null : dev.peanuts.ui.PagePlace.of(pageScroll());   // PEANUTS: Settings and Advanced keep their place too, and every page its focused row (dev.peanuts.ui.PagePlace)
@@ -1232,7 +1241,10 @@ public final class MainActivity extends Activity {
             if (settingsGame != null) gameSettingsAgain();
             return;
         }
-        if (result != RESULT_OK || data == null || data.getData() == null) return;
+        if (result != RESULT_OK || data == null || data.getData() == null) {
+            if (request == PICK_GAME || request == PICK_NUP || request == PICK_NUP_HERE) relinkFor = null;   // GANUPI: "pick the file again" was cancelled: the next Add game is not for that card
+            return;
+        }
         if (request == PICK_DRIVER) { GpuDriver.picked(this, data.getData()); return; }
         if (GameCopy.activityResult(this, request, data)) return;
         if (PackUi.documentResult(this, request, data.getData())) return;
@@ -1246,8 +1258,14 @@ public final class MainActivity extends Activity {
             return;
         }
         if (request == PICK_DLL) {
-            String err = Lsfg.install(this, data.getData());
-            dev.peanuts.ui.Toasts.makeText(this, err == null ? "Lossless.dll installed" : "Lossless.dll not installed: " + err, Toast.LENGTH_LONG).show();
+            Uri dll = data.getData();
+            new Thread(() -> {   // GANUPI: copied and checked off the main thread: a file from the cloud or a slow card stopped the screen
+                String err = Lsfg.install(this, dll);
+                runOnUiThread(() -> {
+                    dev.peanuts.ui.Toasts.makeText(this, err == null ? "Lossless.dll installed" : "Lossless.dll not installed: " + err, Toast.LENGTH_LONG).show();
+                    if (!isFinishing() && !isDestroyed()) refreshSettings();
+                });
+            }, "nx-lossless").start();
             return;
         }
         String path = PathUtil.treeToPath(data.getData());
@@ -1266,14 +1284,20 @@ public final class MainActivity extends Activity {
     private void gamePicked(File game) {
         if (relinkFor != null) { Game g = relinkFor; relinkFor = null; relinkTo(g, game); return; }
         if (Nup.isNup(game) || Nup.wrongCase(game)) { nupPicked(game); return; }
-        if (Pack.npdmOf(game) != null) { addAll(List.of(game), true); return; }
-        List<File> found = PackFind.gamesIn(game);
-        if (found.size() == 1) { gamePicked(found.get(0)); return; }
-        if (found.isEmpty()) {
-            error(game + " has no main.npdm (base/exefs/, updates/<version>/exefs/ or exefs/), no .nup file and no game folder in it. Pick the game's own folder, its .nup file, or the folder that holds your games.");
-            return;
-        }
-        addAll(found, false);
+        new Thread(() -> {   // GANUPI: the folder looked through off the main thread: one with many files on a card took seconds, and Android offered to close the app
+            boolean one = Pack.npdmOf(game) != null;
+            List<File> found = one ? List.of(game) : PackFind.gamesIn(game);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (one) { addAll(found, true); return; }
+                if (found.size() == 1 && !found.get(0).equals(game)) { gamePicked(found.get(0)); return; }
+                if (found.isEmpty()) {
+                    error(game + " has no main.npdm (base/exefs/, updates/<version>/exefs/ or exefs/), no .nup file and no game folder in it. Pick the game's own folder, its .nup file, or the folder that holds your games.");
+                    return;
+                }
+                addAll(found, false);
+            });
+        }, "nx-pick-game").start();
     }
 
     /** A single .nup (NUP.md): its name and access checked here, the rest as every game (addAll) */

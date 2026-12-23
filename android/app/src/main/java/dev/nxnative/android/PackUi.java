@@ -186,8 +186,7 @@ final class PackUi {
             Object fr = r;
             a.runOnUiThread(() -> {
                 give(g.titleId);
-                w.dismiss();
-                done.done(fr, fe);
+                dev.peanuts.ui.PUi.answer(a, w, () -> done.done(fr, fe));
             });
         }, "nx-pack-zip").start();
     }

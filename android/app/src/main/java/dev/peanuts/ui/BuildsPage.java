@@ -113,6 +113,7 @@ public final class BuildsPage {
 
     /** GANUPI: Now and History into Settings › Library's card (SettingsGames' Queue): no header, no cards of its own, the focus left where it is */
     static void embed(Activity a, LinearLayout content) {
+        if (showing()) return;   // GANUPI: the page itself is on screen: its state is not taken from under it
         open = false;
         embedded = true;
         owner = a;
@@ -120,6 +121,14 @@ public final class BuildsPage {
         expanded = null;
         render();
         watch();
+    }
+
+    /** GANUPI: Home's place is Home again (a game starts from Settings that was opened on the Builds page): nothing drawn, the caller draws */
+    static void leave() {
+        if (!open) return;
+        open = false;
+        if (observer != null) BuildPipeline.unobserve(observer);
+        observer = null;
     }
 
     /** GANUPI: Settings › Library shows its games again: the queue no longer followed there */

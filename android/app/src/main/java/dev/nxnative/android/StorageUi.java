@@ -73,7 +73,7 @@ final class StorageUi {
             StorageScan.Roots r = roots(app, games);
             List<StorageScan.Item> items = StorageScan.scan(r, listed(games), BuildConfig.NX_DMSH_VK_CHAIN, Updater.pending());
             a.runOnUiThread(() -> {
-                wait.dismiss();
+                dev.peanuts.ui.PUi.close(wait);
                 if (!gone(a)) show(a, r, games, items);
             });
         }, "nxstorage-scan").start();
@@ -144,7 +144,7 @@ final class StorageUi {
             new Thread(() -> {
                 StorageScan.Result res = StorageScan.delete(r, l);
                 a.runOnUiThread(() -> {
-                    wait.dismiss();
+                    dev.peanuts.ui.PUi.close(wait);
                     if (gone(a)) return;
                     a.refresh();
                     String done = StorageScan.bytes(res.freed) + " freed.";

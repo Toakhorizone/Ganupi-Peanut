@@ -856,9 +856,9 @@ public final class Library {
         Row r = rowOf(a, id);
         if (r == null) return;
         if (r.status() == READY && !current.isBuilding(r)) {
+            BuildsPage.leave();   // Settings opened from the Builds page: Home in its place, not that page
             dev.nxnative.android.GamePagePort.showHome(a);
-            Library l = current;
-            if (l != null) l.box.post(() -> l.play(r));
+            a.getWindow().getDecorView().post(() -> { Library l = current; if (l != null && l.a == a && !a.isFinishing()) l.play(r); });
         } else { GamePage.fromSettings(); GameSheet.open(a, id); }
     }
 
@@ -1655,7 +1655,7 @@ public final class Library {
             } finally {
                 UI.post(() -> {
                     UI.removeCallbacks(show);
-                    if (wait.isShowing()) wait.dismiss();
+                    PUi.close(wait);
                     for (Map.Entry<String, Boolean> e : read.entrySet()) if (!packsBuilt.contains(e.getKey())) packFits.put(e.getKey(), e.getValue());   // Home's offer knows them too
                     if (buildAllRun != run) return;   // cancelled (a check started after a Cancel is another one's)
                     if (a.isFinishing() || a.isDestroyed()) buildAllRun = null;
@@ -3397,7 +3397,7 @@ public final class Library {
         r.onReceive(a, a.registerReceiver(null, f));   // the sticky state now, before the first change
         h.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
             boolean on;
-            @Override public void onViewAttachedToWindow(View v) { if (!on) { a.registerReceiver(r, f); on = true; } }
+            @Override public void onViewAttachedToWindow(View v) { if (!on) { dev.peanuts.InternalBroadcast.register(a, r, f); on = true; } }
             @Override public void onViewDetachedFromWindow(View v) { if (on) { try { a.unregisterReceiver(r); } catch (RuntimeException ignored) {} on = false; } }
         });
         return h;

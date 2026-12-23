@@ -47,6 +47,18 @@ public final class PUi {
 
     public static final int GAP = 12, SECTION_GAP = 24;
 
+    /** GANUPI: a dialog closed whose activity may have been made again while it showed: its window went with that activity, and dismiss() then ends the app */
+    public static void close(android.app.Dialog d) {
+        try { if (d != null) d.dismiss(); } catch (RuntimeException e) { /* its window is gone already */ }
+    }
+
+    /** GANUPI: a wait dialog closed and its answer given; with the activity gone meanwhile the answer still does its work, only its dialogs cannot show */
+    public static void answer(android.app.Activity a, android.app.Dialog wait, Runnable answer) {
+        close(wait);
+        if (!a.isFinishing() && !a.isDestroyed()) { answer.run(); return; }
+        try { answer.run(); } catch (RuntimeException e) { android.util.Log.w("peanuts", "an answer without its screen: " + e); }
+    }
+
     public static int dp(Context c, float v) { return Math.round(v * c.getResources().getDisplayMetrics().density); }
     public static int col(Context c, int res) { return c.getColor(res); }
 

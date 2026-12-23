@@ -1215,7 +1215,7 @@ public final class SettingsPage {
      * Advanced's own rows that match. A row of Settings jumps to its place; one of Advanced's opens Advanced with the words typed in
      */
     private static void openSearch(Activity a) {
-        if (search != null && search.isShowing()) return;
+        if (search != null && search.isShowing() && search.getWindow().getDecorView().isAttachedToWindow()) return;   // GANUPI: attached: not one of an activity Android made again
         Sheet.Body box = new Sheet.Body(a);
         android.widget.EditText q = new android.widget.EditText(a);
         q.setHint("Search every setting");

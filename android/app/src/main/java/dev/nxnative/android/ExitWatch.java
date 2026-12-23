@@ -257,7 +257,7 @@ final class ExitWatch {
 
     /** One check; true: look again later (a game runs, or its end is not known to Android yet) */
     private static boolean check(MainActivity a) {
-        if (showing != null && showing.isShowing() || digesting) return false;
+        if (showing != null && showing.isShowing() && showing.getWindow().getDecorView().isAttachedToWindow() || digesting) return false;   // GANUPI: attached: not one of an activity Android made again
         Map<String, String> rec = read(a);
         if (!ExitNotice.pending(rec)) return false;
         int pid = (int) num(rec.get("pid"));

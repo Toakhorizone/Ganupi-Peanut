@@ -98,9 +98,7 @@ final class SaveUi {
             Object fr = r;
             a.runOnUiThread(() -> {
                 give(g.titleId);
-                w.dismiss();
-                done.done(fr, fe);
-                UserSaves.changed(a, g);   // PEANUTS: the Saves tab's user cards again (their sizes)
+                dev.peanuts.ui.PUi.answer(a, w, () -> { done.done(fr, fe); UserSaves.changed(a, g); });   // PEANUTS: the Saves tab's user cards again (their sizes)
             });
         }, "nx-save").start();
     }

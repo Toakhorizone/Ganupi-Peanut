@@ -489,7 +489,7 @@ public final class GanupiHome {
         if (from != null) {
             st.edit().remove("restored_from").apply();
             if (Environment.isExternalStorageManager()) reinstallDrivers(a, new File(from));
-            if (dev.peanuts.PeanutsPrefs.keysFile(a).isFile()) Toast.makeText(a, "Settings loaded from " + from, Toast.LENGTH_LONG).show();
+            if (dev.peanuts.PeanutsPrefs.keysFile(a).isFile()) Toasts.makeText(a, "Settings loaded from " + from, Toast.LENGTH_LONG).show();
             else new dev.peanuts.ui.Sheet(a).setTitle("Settings loaded")
                     .setMessage("Your settings, games and builds were loaded from " + from + ".\n\nAdd your prod.keys and the firmware again in Settings › Console: "
                             + "they are never kept in the Ganupi folder.")
@@ -538,7 +538,7 @@ public final class GanupiHome {
             apply(a, prefs);
         } catch (JSONException | RuntimeException e) {
             Log.w(TAG, "settings.ini not applied: " + e);
-            Toast.makeText(a, "The settings in " + file.getParent() + " could not be read", Toast.LENGTH_LONG).show();
+            Toasts.makeText(a, "The settings in " + file.getParent() + " could not be read", Toast.LENGTH_LONG).show();
             state(a).edit().putBoolean("checked", true).apply();
             return;
         }
@@ -582,7 +582,7 @@ public final class GanupiHome {
                 catch (IOException | RuntimeException e) { Log.w(TAG, "driver " + z + " not installed: " + e); }
             }
             int n = ok;
-            if (n > 0) a.runOnUiThread(() -> Toast.makeText(app, n + (n == 1 ? " GPU driver" : " GPU drivers") + " installed from " + DIR + "/" + DRIVERS, Toast.LENGTH_LONG).show());
+            if (n > 0) a.runOnUiThread(() -> Toasts.makeText(a, n + (n == 1 ? " GPU driver" : " GPU drivers") + " installed from " + DIR + "/" + DRIVERS, Toast.LENGTH_LONG).show());
         }, "ganupi-home-drivers").start();
     }
 

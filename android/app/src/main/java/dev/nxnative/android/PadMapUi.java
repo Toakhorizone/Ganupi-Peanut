@@ -33,8 +33,9 @@ final class PadMapUi {
 
     /** The value a settings row shows */
     static String label(Activity a, String titleId) {
-        if (titleId == null) return PadMap.summary(Prefs.padMap(a));
-        return PadMap.gameLabel(Prefs.ownPadMap(a, titleId), Prefs.padMap(a, titleId));
+        String spec = titleId == null ? Prefs.padMap(a) : Prefs.padMap(a, titleId);
+        if (spec.equals(Prefs.appPadMap())) spec = "";   // the app's own default (the face buttons by name): nothing the player moved
+        return titleId == null ? PadMap.summary(spec) : PadMap.gameLabel(Prefs.ownPadMap(a, titleId), spec);
     }
 
     private static void edit(Activity a, String title, String note, String spec, int labelled, Consumer<String> save, String resetName, Runnable reset) {
