@@ -205,7 +205,9 @@
     "0100E65002BB8000",
     "010056B015FE8000",
     "01004B10157F2000",
-    "0100B1A00D8CE000"
+    "0100B1A00D8CE000",
+    "010029B0118E8000",
+    "0400486024DEC000"
   ],
   "games": [
     {
@@ -2635,6 +2637,26 @@
       "note": "dm/games/0100CBF022E18000/README.md"
     },
     {
+      "title_id": "010029B0118E8000",
+      "name": "Need for Speed: Hot Pursuit Remastered",
+      "profile_name": "Need For Speed™ Hot Pursuit Remastered",
+      "builds": [
+        {
+          "version": "v196608",
+          "number": 196608,
+          "display": "1.0.3"
+        }
+      ],
+      "readme_update": "1.0.3",
+      "package": "v196608",
+      "companion": false,
+      "since": null,
+      "contributors": [],
+      "aka": [],
+      "profile": "dm/games/010029B0118E8000/game.tsv",
+      "note": "dm/games/010029B0118E8000/README.md"
+    },
+    {
       "title_id": "0100F4300BF2C000",
       "name": "New Pokémon Snap",
       "profile_name": "New Pokemon Snap",
@@ -4272,6 +4294,26 @@
       "aka": [],
       "profile": "dm/games/01006BB00C6F0000/game.tsv",
       "note": "dm/games/01006BB00C6F0000/README.md"
+    },
+    {
+      "title_id": "0400486024DEC000",
+      "name": "The Legend of Zelda: Ocarina of Time (Switch 2)",
+      "profile_name": "The Legend of Zelda: Ocarina of Time",
+      "builds": [
+        {
+          "version": "v131072",
+          "number": 131072,
+          "display": "v131072"
+        }
+      ],
+      "readme_update": "1.1.1",
+      "package": "v131072",
+      "companion": false,
+      "since": null,
+      "contributors": [],
+      "aka": [],
+      "profile": "dm/games/0400486024DEC000/game.tsv",
+      "note": "dm/games/0400486024DEC000/README.md"
     },
     {
       "title_id": "01002DA013484000",

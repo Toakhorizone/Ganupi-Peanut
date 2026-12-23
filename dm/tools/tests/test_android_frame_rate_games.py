@@ -203,6 +203,7 @@ EXPECTED = {
     '010056B015FE8000': ('name', 'target', '-', 'own', 'own', 'own', 'profile 60', '-'),
     '01004B10157F2000': ('name', 'limit', '-', 'own,60,45,40,30,20', 'own,90,60,45,40,30,20', 'own,120,90,60,45,40,30,20', '-', 'high'),
     '0100B1A00D8CE000': ('name', 'limit', '-', 'own,60,45,40,30', 'own,60,45,40,30', 'own,60,45,40,30', '-', '-'),
+    '010029B0118E8000': ('Need for Speed Hot Pursuit Remastered', 'target', '-', 'own,60,45,40,30,20,15', 'own,60,45,40,30,20,15', 'own,60,45,40,30,20,15', 'profile 60', '-'),   # PEANUTS
     '0400486024DEC000': ('name', 'limit', 'steps', 'own,60,30,20', 'own,60,30,20', 'own,60,30,20', '-', '-'),
 
     '0100000000010000': ('Super Mario Odyssey', 'target', '-', 'own', 'own', 'own', '60', '-'),
