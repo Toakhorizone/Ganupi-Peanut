@@ -1,0 +1,41 @@
+# Game profile of Taxi Chaos 2 (Switch, update 1.0.5 = v327680 over the base game v0)
+# Format: see dm/games/README.md
+# PEANUTS: a Ganupi profile (neither Banana Native nor Peanuts Native has one for this title); whole file its own
+# Unreal Engine 5.6.0 (SDK MW+EpicGames+UnrealEngine-5_6_0 in main; SF_GLSL_SWITCH shaders in two IoStore shader libraries), SDK 20.5.13, NVN.
+# Status: provisional profile (dm/games/profile_guess.py from the survey); the note (README.md) says what is a guess
+
+# ---- Identity ----
+title_id	0100FDE0228C6000
+program_id	0100FDE0228C6000
+
+# ---- App ----
+name	Taxi Chaos 2
+ipa	TaxiChaos2.ipa
+app_category	public.app-category.racing-games
+
+# ---- Versions ----
+build	v327680	1.0.5	main=61f6d5009319cc558b7359d79eee524a	subsdk0=6db90ae96f28567e23c3f67646ea21f7	sdk=66ff3d707054efecbdebf9c8ef78b621
+package	v327680
+shader_versions	v327680
+
+# ---- Files ----
+# every module main imports from (subsdk0: NintendoSDK_movie)
+modules	main subsdk0 sdk
+romfs_marker	Mango/Content/Paks/Mango-Switch.ucas
+zip_store	.mp4:.pak:.ttf:.txt:.ucas:.utoc:.metallib
+
+# ---- Memory ----
+# guess: Unreal: nninitStartup reserves a 62 GB address region and its FMallocBinned3 takes 37 GB of it, so a 64 GB alias region. The rewriter cuts the allocator in any Unreal 4 / 5 main (dm/tools/ue_malloc.py)
+mem_reserve	0x1028000000
+mem_alias	0x1000000000
+mem_stack	0x10000000
+app_pool	0xCD500000
+# the NPDM declares 20 MB of system resource and a 39-bit address space
+sys_resource	0x1400000
+address_space	39
+baseline	2
+
+# ---- Shader split ----
+# the shader libraries of the IoStore container Mango-Switch.utoc / .ucas (uepak.py; Oodle Mermaid): the engine's global shaders and the game's material shaders
+shader_groups	ShaderArchive-Global-=global ShaderArchive-=game
+shader_note	Taxi Chaos 2 shaders
