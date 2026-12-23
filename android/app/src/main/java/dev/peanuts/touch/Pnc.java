@@ -423,7 +423,7 @@ public final class Pnc {
         Map<?, ?> m = (Map<?, ?>) root;
         Object v = m.get("version");
         if (!(v instanceof Integer) || (Integer) v < 2) throw damaged("its version is not one");
-        if ((Integer) v > VERSION) throw new IllegalArgumentException("This layout was made by a newer version of Peanuts. Update the app to use it.");
+        if ((Integer) v > VERSION) throw new IllegalArgumentException("This layout was made by a newer version of the app. Update the app to use it.");
         b.whole = true;
         b.revision = m.get("revision") instanceof Integer ? (Integer) m.get("revision") : 2;
         for (Map.Entry<?, ?> e : m.entrySet()) if (!ROOT_FIELDS.contains(String.valueOf(e.getKey()))) b.keep.put(String.valueOf(e.getKey()), e.getValue());

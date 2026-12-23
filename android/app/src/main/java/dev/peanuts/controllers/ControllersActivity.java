@@ -851,7 +851,7 @@ public final class ControllersActivity extends Activity implements InputManager.
 
     /** A press while a row waits for one: that key now presses the row's Switch button */
     private void captured(InputDevice d, String src) {
-        if (!SetupSteps.mappable(src)) { say("Peanuts cannot use this button yet. Pick another."); Feel.refused(this); return; }
+        if (!SetupSteps.mappable(src)) { say("Ganupi cannot use this button yet. Pick another."); Feel.refused(this); return; }
         PadSetup s = PadPrefs.get(this, d);
         s.map = PadSetup.change(base(), s.map, capture, src);
         PadPrefs.put(this, d, s);
@@ -1163,7 +1163,7 @@ public final class ControllersActivity extends Activity implements InputManager.
     private String note() {
         int at = wizard.at();
         if (at < SetupSteps.LAYOUT_STEP) return "The one that lights up. Any letter is fine.";
-        if (at == SetupSteps.LAYOUT_STEP) return "So Peanuts knows where your controller has its A.";
+        if (at == SetupSteps.LAYOUT_STEP) return "So Ganupi knows where your controller has its A.";
         if (at >= 9 && at <= 12) return "All the way, then let go.";
         return "Hold B for two seconds to stop.";
     }
@@ -1222,7 +1222,7 @@ public final class ControllersActivity extends Activity implements InputManager.
         LinearLayout col = new LinearLayout(c);
         col.setOrientation(LinearLayout.VERTICAL);
         if (c != this) { int p = PUi.dp(c, 16); col.setPadding(p, p, p, p); }
-        col.addView(PUi.text(c, "What Peanuts keeps for this controller", 13, R.color.bn_text_2, 700));
+        col.addView(PUi.text(c, "What Ganupi keeps for this controller", 13, R.color.bn_text_2, 700));
         LinearLayout list = PUi.add(col, PUi.listCard(c), 8);
         int bf = wizard.buttonsFound(), bs = wizard.buttons() - bf, l = wizard.foundIn(9, 11), r = wizard.foundIn(11, 13);
         String[][] rows = {

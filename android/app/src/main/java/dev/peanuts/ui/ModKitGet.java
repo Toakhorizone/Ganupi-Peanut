@@ -47,7 +47,7 @@ public final class ModKitGet {
                 }
             }
             ModKits.Kit newest = ModKits.newest(app, mod.titleId, mod.port, false);
-            if (newest == null) throw new NoKit("The mod kit of " + mod.name + " needs a newer Peanuts Native. Nothing was changed.");
+            if (newest == null) throw new NoKit("The mod kit of " + mod.name + " needs a newer version of the app. Nothing was changed.");
             ModPort here = ModKits.here(app, mod.titleId, mod.port, log);
             boolean ask = here == null || !may && ModKits.fetches() && !offered && !picked;
             if (!ask) { say.accept("Mod kit " + here.version + "."); return here; }

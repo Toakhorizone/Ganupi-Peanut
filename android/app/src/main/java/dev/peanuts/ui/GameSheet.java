@@ -765,15 +765,15 @@ public final class GameSheet {
         for (File f : extraDlc) { boolean known = false; for (LibraryScanner.Source d : title.dlcs) if (d.file.equals(f)) known = true; if (!known) { names.add(f.getName()); added.add(f); } }
         int dlcAll = names.size() + left.size();
         String dlcValue = dlcAll == 0 ? "None found" : left.isEmpty() ? (dlcAll == 1 ? "1 found" : dlcAll + " found") : names.isEmpty() ? "None of " + dlcAll : names.size() + " of " + dlcAll;
-        String dlcLine = dlcAll == 0 ? "" : names.isEmpty() ? "Left out by you" : String.join(", ", names);
+        String dlcLine = dlcAll == 0 ? "" : names.isEmpty() ? "Left out by you" : inFiles(names);
         String dlcAct = found.isEmpty() ? "Add" : "Choose";
         View.OnClickListener add = building ? null : v -> { Haptics.play(v, Haptics.Word.TICK); chooseDlc(); };
         String note = without == null ? null : String.format(Locale.getDefault(), "Built without %,d of its %,d shaders", without[0], without[1]);
         View dlc = fileCard(wide, "dlc", wide ? "DLC" : "DLC", wide ? dlcValue : (dlcAll == 0 ? "None found" : left.isEmpty() ? dlcLine : dlcValue + ". " + dlcLine), wide ? dlcLine : null, 0, null,
                 note == null ? null : new Object[] {note, R.color.bn_danger}, add == null ? null : new Object[] {dlcAct, add});
         place(row, list, dlc, 2);
-        explain(dlc, () -> show(start("dlc", "dlc", "DLC", (dlcAll == 0 ? "No DLC was found for this game." : names.isEmpty() ? "No DLC goes in, as you chose." : (left.isEmpty() ? "Found: " : "Goes in: ") + String.join(", ", names) + ".")
-                + (left.isEmpty() ? "" : " Left out: " + String.join(", ", left) + ".") + (note == null ? "" : " " + note + ". They come with DLC that was not imported: the base game runs, and what the DLC adds is drawn without them. "
+        explain(dlc, () -> show(start("dlc", "dlc", "DLC", (dlcAll == 0 ? "No DLC was found for this game." : names.isEmpty() ? "No DLC goes in, as you chose." : (left.isEmpty() ? "Found: " : "Goes in: ") + inFiles(names) + ".")
+                + (left.isEmpty() ? "" : " Left out: " + inFiles(left) + ".") + (note == null ? "" : " " + note + ". They come with DLC that was not imported: the base game runs, and what the DLC adds is drawn without them. "
                 + "Import again takes the DLC found now.") + (found.isEmpty() ? " Add picks a DLC file yourself." : " Choose leaves one out or adds a file."), null),
                 keys(building ? null : new String[] {"A", dlcAct}, yKey(), new String[] {"B", "Back"})));
         // the DLC added here: each can be taken out again
@@ -827,6 +827,19 @@ public final class GameSheet {
             if (was == null || !was.needsImport() && d.needsImport()) by.put(d.titleId, d);
         }
         return new ArrayList<>(by.values());
+    }
+
+    /** The names in one line; several add-ons of one file (dlcName puts their title IDs behind its name) as "file.nup (13 add-ons)" */
+    static String inFiles(List<String> names) {
+        java.util.Map<String, Integer> n = new java.util.LinkedHashMap<>();
+        for (String s : names) n.merge(s.replaceFirst(" \\([0-9A-Fa-f]{16}\\)$", ""), 1, Integer::sum);
+        List<String> out = new ArrayList<>();
+        for (String s : names) {
+            String file = s.replaceFirst(" \\([0-9A-Fa-f]{16}\\)$", "");
+            Integer k = n.remove(file);
+            if (k != null) out.add(k == 1 ? s : file + " (" + k + " add-ons)");
+        }
+        return String.join(", ", out);
     }
 
     /** A DLC's name, else its file's; with its title ID when another one found is named the same (several in one file) */

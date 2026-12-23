@@ -229,7 +229,7 @@ public final class ModCatalogUi {
     private static void get(Activity a, Game g, ModCatalog.Entry e) {
         ModSource src = e.source();
         LinearLayout box = column(a);
-        PUi.add(box, PUi.body(a, e.name + " comes from its makers' site, " + host(src.link()) + ". Download it there, then open the download with Add mod, or share it with Peanuts Native."), 0);
+        PUi.add(box, PUi.body(a, e.name + " comes from its makers' site, " + host(src.link()) + ". Download it there, then open the download with Add mod, or share it with Ganupi Native."), 0);
         if (e.kit != null) PUi.add(box, PUi.small(a, "It was made for another version of " + g.name + ". Its mod kit converts it for yours when you add it."), 6);
         PUi.sheet(a, "Get " + e.name, box).setPositiveButton("Open the download page", (x, w) -> open(a, src.link())).setNegativeButton("Cancel", null).show();
     }

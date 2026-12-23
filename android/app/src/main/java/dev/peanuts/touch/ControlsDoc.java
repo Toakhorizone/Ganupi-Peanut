@@ -174,7 +174,7 @@ public final class ControlsDoc {
         Map<?, ?> m = (Map<?, ?>) root;
         Object v = m.get("version");
         if (!(v instanceof Integer) || (Integer) v < 1) throw bad();
-        if ((Integer) v > VERSION) throw new IllegalArgumentException("This layout was made by a newer version of Peanuts. Update the app to use it.");
+        if ((Integer) v > VERSION) throw new IllegalArgumentException("This layout was made by a newer version of the app. Update the app to use it.");
         ControlsDoc d = new ControlsDoc();
         if (m.get("name") instanceof String) d.name = (String) m.get("name");
         if (m.get("look") instanceof Map) d.look = readLook((Map<?, ?>) m.get("look"));

@@ -189,7 +189,7 @@ public final class PncRoundTripJvmTest {
             Map<String, Object> newer = new LinkedHashMap<>(root);
             newer.put("version", 3);
             try { read("V3.pnc", zip(Pnc.ENTRY, Json.write(newer))); throw new AssertionError("version 3 read"); }
-            catch (IllegalArgumentException e) { check(e.getMessage().contains("newer version of Peanuts"), "a newer version: refused in the player's words"); }
+            catch (IllegalArgumentException e) { check(e.getMessage().contains("newer version of the app"), "a newer version: refused in the player's words"); }
         } finally {
             deleteTree(tmp);
         }

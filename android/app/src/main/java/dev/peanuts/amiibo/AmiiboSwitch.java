@@ -8,7 +8,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * amiibo as an opt-in (igawa6/peanuts-native#582): a game finds amiibo on Peanuts' stand only when the player turned it on, for every game (Settings ›
+ * amiibo as an opt-in (igawa6/peanuts-native#582): a game finds amiibo on Ganupi's stand only when the player turned it on, for every game (Settings ›
  * Users › amiibo, off by default) or for this one (the game's own amiibo switch in its Game options, which comes first). A game started with it on gets
  * PN_AMIIBO=1, and the host's loader gives it dm/peanuts/peanuts_amiibo.c's nfc and nfp; every other game gets hle_sdk16.c's own block, as without amiibo.
  * A change counts from the game's next start. In a file of its own (MODE_MULTI_PROCESS): the launcher writes it, the game's process reads it as it starts.
@@ -18,7 +18,7 @@ public final class AmiiboSwitch {
 
     static final String PREFS = "peanuts_amiibo", ALL = "all";
     /** The rows' words: GameSettings' switch (says) and Settings' row (LibrarySettings) */
-    public static final String ON = "Your amiibo on Peanuts' stand, from the next start", OFF = "No amiibo: the game finds none, as before";
+    public static final String ON = "Your amiibo on Ganupi's stand, from the next start", OFF = "No amiibo: the game finds none, as before";
 
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, Context.MODE_MULTI_PROCESS); }
     private static String key(String titleId) { return "t." + titleId.toUpperCase(Locale.ROOT); }

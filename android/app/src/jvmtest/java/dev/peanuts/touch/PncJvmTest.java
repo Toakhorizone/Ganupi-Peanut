@@ -235,7 +235,7 @@ public final class PncJvmTest {
 
             // ---- refused
             refused("These files hold more than one layout. Pick one layout, and its skin when it has one.", "a.touch.json", profile, "b.cfg", cfg);
-            refused("This layout was made by a newer version of Peanuts. Update the app to use it.", "New.pnc", zip("controls.json", "{\"format\":\"peanuts-controls\",\"version\":3}"));
+            refused("This layout was made by a newer version of the app. Update the app to use it.", "New.pnc", zip("controls.json", "{\"format\":\"peanuts-controls\",\"version\":3}"));
             refused("This file is not an on-screen controller layout.", "x.json", "{\"hello\":1}");
             refused("This file is not an on-screen controller layout.", "broken.pnc", new byte[] {'P', 'K', 3, 4, 1, 2});
             refused("It has no pictures for the controls. A skin's pictures are named after the control (a.png, dpad.png, stick_knob.png), "

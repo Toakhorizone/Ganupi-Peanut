@@ -16,7 +16,7 @@ final class GfxProfile {
     /** GANUPI: the row says which settings the game is using now, and what the other choice would do (owner 2026-12-20: "This game" alone was unclear) */
     static final String[] SHORT = {"Custom", "Global"};   // GANUPI: Custom, not "This game" (owner 2026-12-21)
     static final String[] NOTES = {
-            "A change below is for this game alone; a row marked (default) follows Settings › Graphics until it is changed here. Choose Global to use Settings for every row.",
+            "A change below is for this game alone; a row marked (default) follows Settings › Graphics until it is changed here. Choose Global and the choices made here move to Settings, for every game.",
             "The rows below are Settings › Graphics, the same for every game. A change here makes this game Custom, with its own settings; Settings stays as it is."};
 
     /** A game's graphics setting and the Settings key that holds its value for every game (the same name, but Display's Fill) */

@@ -98,7 +98,7 @@ public final class SetupSteps {
             got[at++] = src;
             return null;
         }
-        if (!axis && !mappable(src)) return "Peanuts cannot use this button yet. Skip it.";
+        if (!axis && !mappable(src)) return "Ganupi cannot use this button yet. Skip it.";
         for (int i = 0; i < at; i++) if (i != LAYOUT_STEP && src.equals(got[i])) return "That one is already set. Press another, or Skip.";
         got[at++] = src;
         return null;

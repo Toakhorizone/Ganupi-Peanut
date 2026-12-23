@@ -50,7 +50,7 @@ user.
 ### Why can't I join a room?
 
 A room you cannot join says why in the list: **Other version**, **Different mods**, **Other game**, **Build first**, **Full**,
-**Needs a newer Peanuts** or **Host needs to update Peanuts**. Tap the room for what to do. **No rooms on this Wi-Fi yet** or
+**Needs a newer Ganupi** or **Host needs to update Ganupi**. Tap the room for what to do. **No rooms on this Wi-Fi yet** or
 **Couldn't reach the room** usually means the devices are kept apart by the network: type the room code, or use a phone's hotspot.
 More in [When something goes wrong](../../multiplayer/local/README.md#when-something-goes-wrong).
 

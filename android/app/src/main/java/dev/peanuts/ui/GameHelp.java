@@ -23,7 +23,7 @@ public final class GameHelp {
         m.put("3D scene", "The size of the game's 3D scene inside its window. Menus and text stay sharp. From the next start.");
         m.put("Console mode", "Docked draws as on a TV, up to 1080p. Handheld draws as on the Switch's own screen, which is lighter, and turns on its touch screen.");
         m.put("CRT filter", "Draws the picture as a CRT shows it: scanlines, a mask and a vignette. Default follows Settings; the quick menu changes it live.");
-        m.put("Settings profile", "Global, the default, uses Settings › Graphics for every game; This game keeps its own graphics settings. The profile in use shows beside the title.");
+        m.put("Settings profile", "Global, the default, follows Settings › Graphics. Custom keeps this game's own. Choosing Global takes this game's choices to Settings, for every game.");
         m.put("Picture preset", "Sets Console mode, Resolution scale and Output resolution together, from the sharpest picture to the lightest. The Upscaler stays yours. From the next start.");
         m.put("Output resolution", "The size of the finished picture, which the upscaler makes from the game's smaller one. The screen scales it to its own size, so smaller is lighter. From the next start.");
         m.put("Resolution scale", "Draws the game's picture at a multiple of the size it asks for. Above 1x is sharper and heavier, below 1x is lighter. From the next start.");
@@ -38,7 +38,7 @@ public final class GameHelp {
         m.put("Hold 60 fps", "Keeps the game at 60 when a frame is late, instead of dropping to 30.");
         m.put("Full game speed", "Keeps the game at its normal speed when the frame rate drops. Off, it slows down with the frame rate, as on the console.");
         m.put("Dynamic resolution", "Lets the game draw smaller while a scene is heavy, so its frame rate holds.");
-        m.put("Frame generation", "Draws frames between the game's own, for smoother motion with a little more input delay. A Snapdragon 8 Elite Gen 5 makes them itself; elsewhere it needs your Lossless.dll. Default follows Settings.");
+        m.put("Frame generation", "Draws frames between the game's own: smoother motion, a little more input delay. A Snapdragon 8 Elite Gen 5 does it itself; others need your Lossless.dll.");
         // Game options
         m.put("Switch 2 Edition", "Which game Play starts: the Switch game or its Switch 2 Edition. Both use one save.");
         m.put("Full vegetation", "All grass and foliage, or less of it for less work on the GPU.");
@@ -50,7 +50,7 @@ public final class GameHelp {
         m.put("Button mapping", "Which button of your controller presses which Switch button, for this game. Default follows Settings.");
         m.put("On-screen controller", "The touch buttons for this game: its own Show, Size, sticks and layout. What is not set here follows Settings.");
         m.put("Motion sensitivity", "How far the phone's gyro turns the aim. From the next start.");
-        m.put("amiibo", "Lets this game find your amiibo on Peanuts' own stand. Off, it finds none, as before. Default follows Settings › Users › amiibo. From the next start.");
+        m.put("amiibo", "Lets this game find your amiibo on Ganupi's own stand. Off, it finds none, as before. Default follows Settings › Users › amiibo. From the next start.");
         // Companion
         m.put("Dual-screen companion", "The second screen's page made for this game: install it, update it or remove it.");
         m.put("Install from file", "Installs a companion for this game from a .dsmod.zip on this device.");

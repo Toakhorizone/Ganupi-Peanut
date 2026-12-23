@@ -120,7 +120,7 @@ public final class ControllersJvmTest {
         eq(w.take("BUTTON_THUMBL"), "Move the stick, not a button.", "a button on a stick step");
         for (String k : new String[] {"AXIS_X+", "AXIS_Y+", "AXIS_Z+", "AXIS_RZ+"}) eq(w.take(k), null, k);
         eq(w.take("BUTTON_THUMBL"), null, "LS"); w.skip();
-        eq(w.take("BUTTON_99"), "Peanuts cannot use this button yet. Skip it.", "a key the host cannot map");
+        eq(w.take("BUTTON_99"), "Ganupi cannot use this button yet. Skip it.", "a key the host cannot map");
         eq(w.take("DPAD_UP"), null, "up"); eq(w.take("DPAD_RIGHT"), null, "right"); eq(w.take("BUTTON_START"), null, "+"); eq(w.take("BUTTON_SELECT"), null, "-");
         eq(w.done(), true, "done");
         eq(w.found(), 18, "one skipped");

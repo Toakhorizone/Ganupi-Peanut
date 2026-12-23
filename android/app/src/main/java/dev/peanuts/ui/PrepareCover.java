@@ -143,7 +143,7 @@ public final class PrepareCover extends FrameLayout {
         if (done > total) done = total;
         bar.setMax(total);
         bar.setProgress(done);
-        count.setText("Preparing shaders · " + (int) (100L * done / total) + "%");   // GANUPI: what it prepares, then the percent
+        count.setText(PUi.joined("Preparing shaders", (int) (100L * done / total) + " %"));   // GANUPI: what it prepares, then the percent
     }
 
     @Override protected void onDetachedFromWindow() { back.setRunning(false); super.onDetachedFromWindow(); }

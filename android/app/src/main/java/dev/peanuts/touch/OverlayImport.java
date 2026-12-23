@@ -41,7 +41,7 @@ public final class OverlayImport {
     public static Result read(String text, float w, float h) {
         Map<String, String> kv = keys(text);
         int overlays = count(kv.get("overlays"), MAX_OVERLAYS);
-        if (overlays == 0) throw new IllegalArgumentException("This file is neither a Peanuts controller (.pnc) nor a RetroArch overlay.");
+        if (overlays == 0) throw new IllegalArgumentException("This file is neither a controller (.pnc) nor a RetroArch overlay.");
         Result best = null;
         for (int i = 0; i < overlays; i++) {
             Result r = overlay(kv, "overlay" + i + "_", w, h);

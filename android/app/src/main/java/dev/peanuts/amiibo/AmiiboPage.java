@@ -378,7 +378,7 @@ public final class AmiiboPage {
     private static void importSheet(Activity a) {
         Sheet.Body box = new Sheet.Body(a);
         AlertDialog[] d = new AlertDialog[1];
-        box.text("Your own amiibo, from this device. Peanuts reads which amiibo each file is; it needs no keys and never downloads any.");
+        box.text("Your own amiibo, from this device. Ganupi reads which amiibo each file is; it needs no keys and never downloads any.");
         PUi.Setting files = new PUi.Setting(a, "", "Files", Feel.row(v -> { d[0].dismiss(); pick(a, false); })).value(".bin files, or ZIP packs of them").chevron(a);
         Icons.tile((TextView) files.view.getChildAt(0), "list");
         box.row(files.view);

@@ -64,8 +64,8 @@ a glance at another app is fine, but after about five seconds (another app, or t
 
 1. Start nothing yet. On the game's page, tap **Peanuts Local**, then **Join a room**.
 2. **Rooms nearby** lists the rooms on your Wi-Fi with the host's name and how many play. Tap the host's room. A room you cannot join
-   says why: **Other version**, **Different mods**, **Other game**, **Build first**, **Full**, or **Needs a newer Peanuts** /
-   **Host needs to update Peanuts**.
+   says why: **Other version**, **Different mods**, **Other game**, **Build first**, **Full**, or **Needs a newer Ganupi** /
+   **Host needs to update Ganupi**.
 3. If the room is not in the list, type the host's **Room code** (or their address) under **Join with code or address**, then
    **Join**.
 4. In the game, open its local play and pick the host's session, as on a Switch.

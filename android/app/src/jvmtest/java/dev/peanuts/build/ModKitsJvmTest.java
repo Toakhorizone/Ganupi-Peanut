@@ -185,7 +185,7 @@ public final class ModKitsJvmTest {
         check(ModKits.importBytes(c, cut) == null && !ModKits.here(c, k), "a kit file no list names");
         check(ModKits.importBytes(c, z).version.equals("1.1.0") && ModKits.here(c, k), "a kit file a list names");
         Files.write(new File(Kits.dir(c), "modkits.tsv").toPath(), (good + row("2.0.0", ModPort.LEVEL + 1, z2)).getBytes(StandardCharsets.UTF_8));
-        try { ModKits.importBytes(c, z2); throw new AssertionError("taken"); } catch (IOException e) { check(e.getMessage().equals("Version 2.0.0 of this mod kit needs a newer Peanuts Native."), "too new by hand: " + e.getMessage()); }
+        try { ModKits.importBytes(c, z2); throw new AssertionError("taken"); } catch (IOException e) { check(e.getMessage().equals("Version 2.0.0 of this mod kit needs a newer version of the app."), "too new by hand: " + e.getMessage()); }
 
         // an update of the app brings the newest kit only: the one a mod was installed with stays, to go back to
         File baked = new File(assets, "kits/mods/" + base.file);

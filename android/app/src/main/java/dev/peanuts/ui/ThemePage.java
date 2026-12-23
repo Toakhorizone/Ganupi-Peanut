@@ -225,7 +225,7 @@ public final class ThemePage extends Activity {
         if (out == 0 || in == 0) return null;
         if (custom) r.addView(fileButton(out, "pack_out", "Export Custom to a file", v -> {
             Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip")
-                    .putExtra(Intent.EXTRA_TITLE, "Peanuts Custom theme.zip");
+                    .putExtra(Intent.EXTRA_TITLE, "Ganupi Custom theme.zip");
             pick(i, REQ_EXPORT);
         }));
         r.addView(fileButton(in, "pack_in", "Import a theme from a file", v ->
