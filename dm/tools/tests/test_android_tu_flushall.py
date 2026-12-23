@@ -5,7 +5,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 ACT = REPO / 'android/app/src/main/java/dev/nxnative/android/GameActivity.java'
-LINE = 'if (env.contains("DM_VK_TU_FLUSHALL=1")) env.add("TU_DEBUG=flushall");'
+LINE = 'if (env.contains("DM_VK_TU_FLUSHALL=1")) tu.add("flushall");'
 
 
 class TuFlushall(unittest.TestCase):

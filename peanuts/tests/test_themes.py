@@ -399,7 +399,8 @@ class Parts(unittest.TestCase):
         body = re.search(r'static Look lookOf\(Context c, String k\) \{(.*?)\n    \}', self.src('ThemeParts.java'), re.S).group(1)
         lines = [l.strip() for l in body.strip().splitlines() if not l.strip().startswith(('/**', '*'))]
         self.assertEqual(lines, ['boolean glass = Themes.bends(k) && PeanutsPrefs.glassPanels(c);', 'if (Themes.CUSTOM.equals(k)) return CustomTheme.look(c, glass);',
-                                 'if (glass) return GLASS;', 'return Look.BUILT;'])
+                                 'if (glass) return GLASS;',
+                                 "if (Themes.SLATE.equals(k) || Themes.CHALK.equals(k)) return FLUENT;   // GANUPI: Ganupi's two themes are Fluent", 'return Look.BUILT;'])
         prefs = (APP / 'main/java/dev/peanuts/PeanutsPrefs.java').read_text(encoding='utf-8')
         self.assertIn('public static boolean glassPanels(Context c) { return of(c).getBoolean("glass_panels", false); }', prefs)
         themes = THEMES_JAVA.read_text(encoding='utf-8')

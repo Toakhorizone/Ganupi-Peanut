@@ -109,7 +109,7 @@ class Wiring(unittest.TestCase):
         self.assertIn('d.look = Colors.replace(d.look, look);', t)
         self.assertIn('d.look = Colors.replace(d.look, look);', (VIEW.parent / 'TouchColors.java').read_text(encoding='utf-8'))
         # a file of a later revision says what happens to what this version does not use
-        self.assertIn('if (b.revision > Pnc.REVISION) m.append(" Made by a newer Peanuts: what this version does not use is kept and goes out again with Export.");', page)
+        self.assertIn('if (b.revision > Pnc.REVISION) m.append(" Made by a newer version of the app: what this version does not use is kept and goes out again with Export.");', page)
         # a .pnc's designs replacing one of the player's own are named before anything changes
         self.assertIn('List<String> designs = Pnc.replacedDesigns(b, prefs().getAll());', page)
 

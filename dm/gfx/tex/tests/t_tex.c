@@ -1,6 +1,6 @@
 // Block-linear deswizzle unit tests (seconds). A round trip; B hand-calculated addresses; E hand-built 3D.
 // Usage: t_tex
-#include "../nvn_deswizzle.h"
+#include "nvn_deswizzle.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -496,14 +496,14 @@ int main(void) {
     // (2,183 unpadded). Level 1 (86 = 22 GOBs → 32, 2 block rows) is 4 tiles; level 2 (43 block columns, less than a tile's 64) starts the mip tail, packed as before; storage in whole tiles
     printf("S sparse layout (64 KB tiles: tiled levels padded to whole tiles, then the mip tail)\n");
     {
-        nvn_texdesc d = {1, 0x8B, 0x20, 0, 1024, 1024, 1, 8, 0, 4}; nvn_texlayout L; nvn_tex_layout(&d, &L);
+        nvn_texdesc d = {1, 0x8B, 0x20, 0, 1024, 1024, 1, 8, 0, 4 | 4 << 16}; nvn_texlayout L; nvn_tex_layout(&d, &L);
         static const uint64_t off[8] = {0, 0x90000, 0xD0000, 0xDB000, 0xDE000, 0xDEC00, 0xDF000, 0xDF200};
         static const uint32_t gobs[3] = {48, 32, 11};
         for (unsigned l = 0; l < 8; l++) CHECK(nvn_tex_level_offset(&d, l) == off[l], "S level %u offset %#llx expected %#llx", l, (unsigned long long)nvn_tex_level_offset(&d, l), (unsigned long long)off[l]);
         for (unsigned l = 0; l < 3; l++) CHECK(nvn_tex_level_gobs(&d, l) == gobs[l], "S level %u laid out %u GOBs wide, expected %u", l, nvn_tex_level_gobs(&d, l), gobs[l]);
         CHECK(L.size == 0xE0000 && L.align == 0x10000, "S storage %#llx alignment %#x, expected 0xe0000 / 0x10000", (unsigned long long)L.size, L.align);
         printf("  S 1024×1024 ASTC 6×6 sparse: levels at 0, %#llx, %#llx …, storage %#llx (expected 0x90000, 0xd0000, 0xe0000)\n", (unsigned long long)nvn_tex_level_offset(&d, 1), (unsigned long long)nvn_tex_level_offset(&d, 2), (unsigned long long)L.size);
-        d.flags = 0; nvn_tex_layout(&d, &L);   // the same texture not sparse keeps the packed layout
+        d.flags = 0; d.pkg_block_h = 4; nvn_tex_layout(&d, &L);   // the same texture not sparse keeps the packed layout
         CHECK(nvn_tex_level_offset(&d, 1) == 0x81000 && L.size == 0xBC400 && nvn_tex_level_gobs(&d, 0) == 43, "S not sparse: level 1 %#llx storage %#llx, expected 0x81000 / 0xbc400",
               (unsigned long long)nvn_tex_level_offset(&d, 1), (unsigned long long)L.size);
     }
@@ -538,7 +538,7 @@ int main(void) {
     // without byte 1 (the layout before), level 0 had the 2,183 all-zero blocks a device dump showed: block columns 0-19 of rows 64-127 and 19-39 of rows 128-170
     printf("P packaged in tiles (packaged byte 1), no SPARSE flag\n");
     {
-        nvn_texdesc g = {1, 0x7D, 0x20, 0, 1024, 1024, 1, 4, 0, 4}, d = {1, 0x7D, 0x4, 0, 1024, 1024, 1, 4, 0, 4 | 4 << 16}, old = d; old.pkg_block_h = 4;
+        nvn_texdesc g = {1, 0x7D, 0x20, 0, 1024, 1024, 1, 4, 0, 4 | 4 << 16}, d = {1, 0x7D, 0x4, 0, 1024, 1024, 1, 4, 0, 4 | 4 << 16}, old = d; old.pkg_block_h = 4;
         nvn_texlayout Lg, L; nvn_tex_layout(&g, &Lg); nvn_tex_layout(&d, &L);
         for (unsigned l = 0; l <= 4; l++) CHECK(nvn_tex_level_offset(&d, l) == nvn_tex_level_offset(&g, l), "P level %u at %#llx, the file's at %#llx", l, (unsigned long long)nvn_tex_level_offset(&d, l), (unsigned long long)nvn_tex_level_offset(&g, l));
         CHECK(nvn_tex_level_gobs(&d, 0) == 48 && nvn_tex_level_gobs(&d, 1) == 32 && nvn_tex_level_gobs(&d, 2) == 11, "P GOB columns %u/%u/%u, expected 48/32/11", nvn_tex_level_gobs(&d, 0), nvn_tex_level_gobs(&d, 1), nvn_tex_level_gobs(&d, 2));
@@ -561,13 +561,11 @@ int main(void) {
         }
         d.pkg_block_h = 4; nvn_tex_layout(&d, &L);   // byte 1 0: packed as before
         CHECK(nvn_tex_level_offset(&d, 1) == 0x81000 && nvn_tex_level_gobs(&d, 0) == 43, "P byte 1 0: level 1 %#llx, %u GOBs, expected 0x81000 / 43", (unsigned long long)nvn_tex_level_offset(&d, 1), nvn_tex_level_gobs(&d, 0));
-        // SPARSE with a packaged layout: byte 1 is not read, the tile width stays 128 >> (block height + depth). Byte 1 = 5 (32 GOBs) would put level 1 elsewhere if it were
+        // SPARSE with a packaged layout follows byte 1 as well (e0d43ae0): 0 is packed, 5 is tiles 32 GOBs wide; the alignment stays the flag's
         nvn_texdesc sp = {1, 0x7D, 0x20, 0, 1024, 1024, 1, 4, 0, 4 | 5 << 16}, sp0 = sp; sp0.pkg_block_h = 4; nvn_texlayout Ls, Ls0; nvn_tex_layout(&sp, &Ls); nvn_tex_layout(&sp0, &Ls0);
-        for (unsigned l = 0; l <= 4; l++) CHECK(nvn_tex_level_offset(&sp, l) == nvn_tex_level_offset(&sp0, l) && nvn_tex_level_gobs(&sp, l) == nvn_tex_level_gobs(&sp0, l),
-                                               "P SPARSE byte 1 = 5: level %u at %#llx, %u GOBs; byte 1 = 0: %#llx, %u GOBs", l, (unsigned long long)nvn_tex_level_offset(&sp, l),
-                                               nvn_tex_level_gobs(&sp, l), (unsigned long long)nvn_tex_level_offset(&sp0, l), nvn_tex_level_gobs(&sp0, l));
-        CHECK(Ls.size == Ls0.size && Ls.align == Ls0.align && nvn_tex_level_offset(&sp, 1) == 0x90000, "P SPARSE byte 1 = 5: storage %#llx align %#x level 1 %#llx, expected byte 1 = 0's %#llx / %#x / 0x90000",
-              (unsigned long long)Ls.size, Ls.align, (unsigned long long)nvn_tex_level_offset(&sp, 1), (unsigned long long)Ls0.size, Ls0.align);
+        CHECK(nvn_tex_level_gobs(&sp, 0) == 64 && nvn_tex_level_offset(&sp, 1) == 0xC0000, "P SPARSE byte 1 = 5: %u GOBs, level 1 at %#llx, expected 64 / 0xc0000", nvn_tex_level_gobs(&sp, 0), (unsigned long long)nvn_tex_level_offset(&sp, 1));
+        CHECK(nvn_tex_level_gobs(&sp0, 0) == 43 && nvn_tex_level_offset(&sp0, 1) == 0x81000, "P SPARSE byte 1 = 0: %u GOBs, level 1 at %#llx, expected 43 / 0x81000", nvn_tex_level_gobs(&sp0, 0), (unsigned long long)nvn_tex_level_offset(&sp0, 1));
+        CHECK(Ls.align == 0x10000 && Ls0.align == 0x10000 && Ls.size % 0x10000 == 0 && Ls0.size == 0xC0000, "P SPARSE storage %#llx / %#llx, alignment %#x / %#x", (unsigned long long)Ls.size, (unsigned long long)Ls0.size, Ls.align, Ls0.align);
         printf("  P 1024x1024 ASTC 6x6, bytes 03 04: levels at the file's offsets (0x90000, 0xd0000, 0xdb000), every block read back %s; without byte 1, %d all-zero blocks in level 0\n", whole ? "whole" : "WRONG", zold);
         checks++; if (!whole) fails++;
         free(st); free(lin); free(ref);

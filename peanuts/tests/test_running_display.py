@@ -55,6 +55,7 @@ import dev.peanuts.display.RunningDisplayPolicy;
 import dev.peanuts.display.RunningDisplayPolicy.Mode;
 class Native {
     static Activity activity; static int calls;
+    static void frameGenEngine(int engine) {}
     static void frameGenSet(boolean on,int mult,int target,int flow) {
         if(on && activity!=null && activity.window.attrs.preferredDisplayModeId!=0)
             throw new AssertionError("native enable preceded request release");
@@ -66,6 +67,7 @@ class Lsfg {
     static int multiplier(Context c){return 2;}
     static int target(Context c){return 0;}
     static int flow(Context c){return 50;}
+    static int engine(Context c){return 0;}
 '''+push+'''
 }
 public class DisplayTest {

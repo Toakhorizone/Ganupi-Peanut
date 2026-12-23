@@ -22,7 +22,7 @@ public final class UpdateCheckJvmTest {
     static final String HEX = "ad232b1c519e8f14d1f6dbeaa2569847002714306bc93f18924dd3a7e8abe23e";
 
     static UpdateCheck.Asset apk(String tag) {
-        return new UpdateCheck.Asset("banana-native-" + tag + ".apk", "https://github.com/igawa6/peanuts-native/releases/download/" + tag + "/banana-native-" + tag + ".apk", 123456789, "sha256:" + HEX);
+        return new UpdateCheck.Asset("banana-native-" + tag + ".apk", "https://github.com/Toakhorizone/Ganupi-Peanut/releases/download/" + tag + "/banana-native-" + tag + ".apk", 123456789, "sha256:" + HEX);
     }
     static UpdateCheck.Release rel(String tag, boolean draft, boolean pre, UpdateCheck.Asset... as) { return new UpdateCheck.Release(tag, draft, pre, "notes of " + tag, Arrays.asList(as)); }
     static String pick(int[] cur, UpdateCheck.Release... rs) { UpdateCheck.Update u = UpdateCheck.pick(Arrays.asList(rs), cur); return u == null ? null : u.tag(); }
@@ -91,7 +91,7 @@ public final class UpdateCheckJvmTest {
     static final UpdateCheck.Source GH = UpdateCheck.SOURCES.get(0), FJ = UpdateCheck.forgejo(UpdateCheck.REPO);
 
     static UpdateCheck.Asset fjApk(String tag) {
-        return new UpdateCheck.Asset("banana-native-" + tag + ".apk", "https://git.eden-emu.dev/igawa6/peanuts-native/releases/download/" + tag + "/banana-native-" + tag + ".apk", 44791088, null);
+        return new UpdateCheck.Asset("banana-native-" + tag + ".apk", "https://git.eden-emu.dev/Toakhorizone/Ganupi-Peanut/releases/download/" + tag + "/banana-native-" + tag + ".apk", 44791088, null);
     }
     static UpdateCheck.Release ghRel(String tag) { return new UpdateCheck.Release(tag, false, true, "", Arrays.asList(apk(tag)), GH); }
     static UpdateCheck.Release fjRel(String tag) { return new UpdateCheck.Release(tag, false, false, "", Arrays.asList(fjApk(tag)), FJ); }
@@ -102,10 +102,10 @@ public final class UpdateCheckJvmTest {
     static void sources(String fixture) throws java.io.IOException {
         eq(1, UpdateCheck.SOURCES.size(), "one source");
         eq("GitHub", GH.name, "GitHub first");
-        eq("https://api.github.com/repos/igawa6/peanuts-native/releases?per_page=10", GH.api, "GitHub's API");
+        eq("https://api.github.com/repos/Toakhorizone/Ganupi-Peanut/releases?per_page=10", GH.api, "GitHub's API");
         eq("git.eden-emu.dev", FJ.name, "then the Forgejo mirror");
-        eq("https://git.eden-emu.dev/api/v1/repos/igawa6/peanuts-native/releases?limit=10", FJ.api, "Forgejo's API");
-        eq("https://git.eden-emu.dev/igawa6/peanuts-native/releases", FJ.page, "Forgejo's release page");
+        eq("https://git.eden-emu.dev/api/v1/repos/Toakhorizone/Ganupi-Peanut/releases?limit=10", FJ.api, "Forgejo's API");
+        eq("https://git.eden-emu.dev/Toakhorizone/Ganupi-Peanut/releases", FJ.page, "Forgejo's release page");
 
         // Forgejo's real answer (v0.2.0)
         String json = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(fixture)), java.nio.charset.StandardCharsets.UTF_8);
@@ -162,7 +162,7 @@ public final class UpdateCheckJvmTest {
         eq("v0.10.0@git.eden-emu.dev", where(all(cur, Arrays.asList(ghRel("v0.9.0")), Arrays.asList(fjRel("v0.10.0")))), "numeric across sources");
 
         // asset hosts: only the source's own, https, port 443
-        String fjUrl = "https://git.eden-emu.dev/igawa6/peanuts-native/releases/download/v0.2.1/x.apk", ghUrl = "https://github.com/igawa6/peanuts-native/releases/download/v0.2.1/x.apk";
+        String fjUrl = "https://git.eden-emu.dev/Toakhorizone/Ganupi-Peanut/releases/download/v0.2.1/x.apk", ghUrl = "https://github.com/Toakhorizone/Ganupi-Peanut/releases/download/v0.2.1/x.apk";
         eq(true, UpdateCheck.allowedAsset(ghUrl, GH), "github.com");
         eq(true, UpdateCheck.allowedAsset("https://objects.githubusercontent.com/x/y.apk", GH), "GitHub's object storage");
         eq(true, UpdateCheck.allowedAsset("https://GitHub.com/a/b.apk", GH), "host case");
@@ -251,7 +251,7 @@ public final class UpdateCheckJvmTest {
         UpdateCheck.Update all = UpdateCheck.pickAll(Arrays.asList(chan.subList(0, 1), chan.subList(1, 2)), p11, false);
         eq("v0.1.11.1", all == null ? null : all.tag(), "PEANUTS: pickAll passes beta on");
         // PEANUTS: the kits release (tag "kits", a pre-release: build kits, manifests, mod kits) is never an app update, not even with Beta updates on and an .apk in it
-        UpdateCheck.Release kitsRel = rel("kits", false, true, apk("kits"), new UpdateCheck.Asset("kits-0.1.11.tsv", "https://github.com/igawa6/peanuts-native/releases/download/kits/kits-0.1.11.tsv", 900, "sha256:" + HEX));
+        UpdateCheck.Release kitsRel = rel("kits", false, true, apk("kits"), new UpdateCheck.Asset("kits-0.1.11.tsv", "https://github.com/Toakhorizone/Ganupi-Peanut/releases/download/kits/kits-0.1.11.tsv", 900, "sha256:" + HEX));
         for (boolean beta : new boolean[] {true, false}) {
             eq(null, UpdateCheck.pick(Arrays.asList(kitsRel, rel("kits-0.2", false, true, apk("kits-0.2")), rel("modkits", false, true, apk("modkits")), rel("modkit-0100152000022000-ctgp", false, true, apk("modkit-0100152000022000-ctgp"))), p11, beta), "PEANUTS: kits (each line's) and mod kit releases, beta " + beta);
             UpdateCheck.Update withKits = UpdateCheck.pick(Arrays.asList(kitsRel, rel("v0.1.11.1", false, false, apk("v0.1.11.1"))), p11, beta);
@@ -318,7 +318,7 @@ public final class UpdateCheckJvmTest {
         eq(UpdateCheck.BAD_DIGEST, UpdateCheck.sha256("sha256:"), "no value");
 
         // cache-busting of the releases list's URL (Updater.releases asks UpdateCheck.busted(source.api, <now>))
-        String fj = "https://git.eden-emu.dev/api/v1/repos/igawa6/peanuts-native/releases?limit=10", gh = "https://api.github.com/repos/igawa6/peanuts-native/releases?per_page=10";
+        String fj = "https://git.eden-emu.dev/api/v1/repos/Toakhorizone/Ganupi-Peanut/releases?limit=10", gh = "https://api.github.com/repos/Toakhorizone/Ganupi-Peanut/releases?per_page=10";
         eq(fj + "&_=1762600000000", UpdateCheck.busted(fj, "1762600000000"), "a URL with a query: & and the token");
         eq(gh + "&_=t", UpdateCheck.busted(gh, "t"), "GitHub's too");
         eq("https://example.test/releases?_=t", UpdateCheck.busted("https://example.test/releases", "t"), "a URL without a query: ?");

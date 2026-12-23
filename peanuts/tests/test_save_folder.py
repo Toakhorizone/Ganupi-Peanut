@@ -191,7 +191,7 @@ class ThirdReview(unittest.TestCase):
         self.assertIn('throw new IOException("The save folder " + dir + " in the saves folder cannot be used', g[i - 900:i])
 
     def test_readme_names_what_a_sync_app_leaves_out(self):
-        r = (REPO / 'README.md').read_text(encoding='utf-8')
+        r = (REPO / 'peanuts-docs/players/faq/saves-and-users.md').read_text(encoding='utf-8')
         for f in ('`*.lock`', '`*.work`', '`*.new`', '`*.pend1`', '`.*.copying`'):
             self.assertIn(f, r)
 

@@ -156,7 +156,7 @@ class View(unittest.TestCase):
         v = src('RoomsView.java')
         for t in ('LocalText.NO_ROOMS', 'LocalText.empty(', 'LocalText.unreached(room.name)', 'LocalText.players(f.txt.count, f.txt.max)',
                   'LocalText.otherVersion(room.display, here.display)', 'LocalText.OTHER_GAMES', 'LocalText.LOOKING', '"Different mods"', '"Build first"',
-                  '"Not in your games"', '"Other game"', '"Full"', '"Needs a newer Peanuts"', '"Host needs to update Peanuts"'):
+                  '"Not in your games"', '"Other game"', '"Full"', '"Needs a newer Ganupi"', '"Host needs to update Ganupi"'):
             self.assertIn(t, v)
         for s in re.findall(r'"((?:[^"\\]|\\.)*)"', v):
             for bad in ('\u00b7', '\u2022', ' - ', '\u2013', '\u2014', '!', '\u2026'):

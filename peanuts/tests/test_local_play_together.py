@@ -17,7 +17,7 @@ JVM = REPO / 'android/app/src/jvmtest/java/dev/peanuts/local'
 
 # C8's texts as the boards write them (P1's Host line and P6's reach sentence are the boards' words)
 C8 = ['Play together', 'Host a room', 'Others on your Wi-Fi join you', 'Join a room', 'Start game',
-      'In the game, open its local play. Everyone else joins from Peanuts on their device.', 'No rooms on this Wi-Fi yet',
+      'In the game, open its local play. Everyone else joins from Ganupi on their device.', 'No rooms on this Wi-Fi yet',
       'Both devices need to be on the same Wi-Fi. Some Wi-Fi networks keep devices apart, often guest ones. A phone\'s hotspot works.',
       'The room is full (8 players).', 'Removed by the host.']
 
@@ -70,7 +70,7 @@ class Wiring(unittest.TestCase):
         self.assertIn('dev.peanuts.local.PlayTogether.open(a, f.titleId, f.name, f.gameDir, f.packDir, f.play)', tile)
         self.assertIn('again.run();', tile)   # a pack read only now: the page lays again with the tile
         self.assertIn('if (localTile != null && isIn(now, localTile)) { explainLocal(); return true; }', p)
-        self.assertIn('TILE = "Peanuts Local", TILE_LINE = "Play together on this Wi-Fi"', src('LocalText.java'))
+        self.assertIn('TILE = "Ganupi Local", TILE_LINE = "Play together on this Wi-Fi"', src('LocalText.java'))
 
     def test_one_check_for_page_and_card(self):
         s = src('PlayTogether.java')

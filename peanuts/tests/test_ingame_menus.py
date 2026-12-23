@@ -94,7 +94,7 @@ class Menus(unittest.TestCase):
         self.assertIn('asList(InGamePeanuts.TAB, "Performance", "Display")', mp, 'Peanuts first, then Performance and Display')
         self.assertEqual(order, ['CHEATS', 'MODS', 'PLAYERS', '"Controls"', '"General"'], 'then Cheats, Mods, Players, Controls, the settings at the bottom')
         rail = (INGAME / 'Rail.java').read_text(encoding='utf-8')
-        for tab, ic in (('Peanuts', 'peanut'), ('Performance', 'bolt'), ('Display', 'display'), ('Cheats', 'cheats'), ('Mods', 'mods'), ('Players', 'players'), ('Controls', 'controller')):
+        for tab, ic in (('Peanuts', 'gauge'), ('Performance', 'bolt'), ('Display', 'display'), ('Cheats', 'cheats'), ('Mods', 'mods'), ('Players', 'players'), ('Controls', 'controller')):
             self.assertIn(f'case "{tab}": return "{ic}";', rail, f'{tab} has the solid {ic}')
         self.assertIn('"General".equals(tab) ? "Menu settings"', rail, "General is the menu's own settings")
 

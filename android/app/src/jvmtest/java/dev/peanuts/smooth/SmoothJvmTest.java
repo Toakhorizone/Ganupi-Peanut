@@ -14,7 +14,7 @@ public final class SmoothJvmTest {
     public static void main(String[] a) {
         // ---- Smooth Experience's items ----
         eq("Smooth Experience", SmoothItems.NAME);
-        eq(3, SmoothItems.ALL.size());
+        eq(2, SmoothItems.ALL.size());
         String keys = "";
         for (SmoothItems.Item it : SmoothItems.ALL) {
             keys += it.key + " ";
@@ -22,13 +22,12 @@ public final class SmoothJvmTest {
             yes(it.line.endsWith("."), it.key + "'s line is a sentence");
             yes(SmoothItems.of(it.key) == it, it.key + " found by its key");
         }
-        eq("start_log warm skip ", keys);
+        eq("warm skip ", keys);
         yes(SmoothItems.of("nope") == null, "an unknown key");
-        yes(SmoothItems.rowLine(false, 3).startsWith("Off."), "off says so");
-        yes(SmoothItems.rowLine(true, 3).startsWith("On. A calm start"), "all picked");
-        eq("On. 2 of 3 parts below picked.", SmoothItems.rowLine(true, 2));
+        yes(SmoothItems.rowLine(false, 2).startsWith("Off."), "off says so");
+        yes(SmoothItems.rowLine(true, 2).startsWith("On. A calm start"), "all picked");
+        eq("On. 1 of 2 parts below picked.", SmoothItems.rowLine(true, 1));
         yes(SmoothItems.rowLine(true, 0).contains("nothing below is picked"), "none picked");
-        eq("Start screen", SmoothItems.of(SmoothItems.START_LOG).title);   // as Settings spells the rows (LibrarySettings, SettingsSections)
         eq("Preparing graphics notice", SmoothItems.of(SmoothItems.WARM).title);
         eq("Graphics driver notice", SmoothItems.of(SmoothItems.SKIP).title);
         // No stored key (PeanutsPrefs reads these defaults): the start log, warm and skip notices are hidden; a stored off wins

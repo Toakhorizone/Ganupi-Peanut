@@ -86,7 +86,7 @@ class Sources(unittest.TestCase):
             self.assertNotRegex(src(f), r'"\d+\.\d+\.\d+"', f.name + ' names a version')
         g = src(ROOT / 'android/app/build.gradle')
         self.assertIn("def onlinePlayOf = { String game -> tsvRows(game, 'online_play')", g)
-        self.assertIn('fpsLockOf(g), drsFloorOf(g), onlinePlayOf(g)]', g)
+        self.assertIn('fpsLockOf(g), drsFloorOf(g), onlinePlayOf(g), ', g)
         self.assertIn('p.onlinePlay = c.length > 56 ? c[56] : "";', src(APP / 'main/java/dev/nxnative/android/Profile.java'))
         self.assertIn('| `online_play` |', src(ROOT / 'dm/games/README.md'))
 

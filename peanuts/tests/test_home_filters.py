@@ -48,7 +48,7 @@ class Library(unittest.TestCase):
         self.assertLess(shown, r.index('switch (filter) {'), 'the grid shows the filter that is left')
         # GANUPI: Home shows the games ready to play, with no tabs; the tabs over every game are Settings › Library's (SettingsGames)
         self.assertNotIn('chip(chipRow, "All " + all, ALL);', r)
-        self.assertIn('default: show.addAll(rd);', r, 'Home: the games ready to play')
+        self.assertIn('default: show.addAll(bl); show.addAll(rd);', r, 'Home: the games ready to play')
         games = (Path(__file__).resolve().parents[2] / 'android/app/src/main/java/dev/peanuts/ui/SettingsGames.java').read_text(encoding='utf-8')
         for line in ('tabButton(tabs, "All " + games.size(), ALL);', 'tabButton(tabs, "Build needed " + build, Library.GameItem.BUILD);',
                      'tabButton(tabs, "Ready " + ready, Library.GameItem.READY);'):
