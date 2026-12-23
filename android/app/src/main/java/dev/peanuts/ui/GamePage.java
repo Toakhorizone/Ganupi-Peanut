@@ -77,6 +77,7 @@ public final class GamePage {
     private static String areaFor;     // the title its area is kept for
     private static String pending;     // the area the page opens at (Settings › Users: Saves)
     private static String cameFrom;    // Back from this area: its tile takes the focus
+    private static boolean opening;    // GANUPI: the page is being laid for the first time (from Home or Settings), not again after a choice
     private static boolean entering;   // another area (or the tiles) shows: it enters, and the focus starts at its top
     private static Activity owner;
     private static Facts facts;
@@ -179,7 +180,8 @@ public final class GamePage {
     public static void lay(Activity a, LinearLayout content, Facts f) {
         owner = a;
         facts = f;
-        if (!f.titleId.equals(areaFor)) { areaFor = f.titleId; area = null; cameFrom = null; }
+        opening = !f.titleId.equals(areaFor);
+        if (opening) { areaFor = f.titleId; area = null; cameFrom = null; }
         if (pending != null) { area = pending; pending = null; entering = true; }
         tileLines.clear();
         modsBody = null;
@@ -229,6 +231,16 @@ public final class GamePage {
             if (t != null) t.requestFocus();
         });
         explainRows(got);
+        if (opening && area == null && shown.contains(GameAreas.MODS)) p.postDelayed(() -> {   // GANUPI: its files are read once the page has come in, not before its first frame
+            if (pane != p || !p.isAttachedToWindow() || area != null) return;
+            TextView tl = tileLines.get(GameAreas.MODS);
+            CharSequence l = dev.peanuts.mods.CheatsPage.tileLine(a, f.titleId, f.name, f.gameDir, f.packDir);
+            if (tl == null || l == null || l.toString().contentEquals(tl.getText())) return;
+            tl.setText(l);
+            View t = tileOf(p, GameAreas.MODS);
+            if (t != null) t.setContentDescription(GameAreas.area(GameAreas.MODS).label + ". " + l);
+        }, 700);
+        opening = false;
         p.post(() -> { if (pane == p && p.isAttachedToWindow() && (a.getCurrentFocus() == null || !isIn(a.getCurrentFocus(), p) && !isIn(a.getCurrentFocus(), panelView))) explainNothing(); });   // the focus on the page explains itself (watchFocus)
         dev.peanuts.ctl.Ctl.screen();
     }
@@ -534,7 +546,7 @@ public final class GamePage {
         f.meta.accept((icon, v, p) -> a.runOnUiThread(() -> {
             if (icon != null && !chosen && cover.getDrawable() == null) { cover.setImageBitmap(icon); if (!f.titleId.equalsIgnoreCase(CoverBackdrop.shown())) cover.post(() -> CoverBackdrop.under(cover, f.titleId, icon)); }
             boolean any = false;
-            if (v != null && !v.isEmpty()) { version.setText(v); version.setVisibility(View.VISIBLE); any = true; }
+            if (v != null && !v.isEmpty()) { version.setText(v); version.setVisibility(View.VISIBLE); any = true; } else version.setVisibility(View.GONE);
             if (p != null && !p.isEmpty()) { publisher.setText(p); publisher.setVisibility(View.VISIBLE); any = true; }
             facts.setVisibility(any ? View.VISIBLE : View.GONE);
             if (f.titleId.equalsIgnoreCase(shownFor)) { if (v != null && !v.isEmpty()) shownVersion = v; if (p != null && !p.isEmpty()) shownPublisher = p; }
@@ -1377,7 +1389,7 @@ public final class GamePage {
                 case GameAreas.GRAPHICS:
                     return GameAreas.line(Boolean.TRUE.equals(f.recommended) ? "Recommended" : null, sv("Resolution"), sv("Upscaler"), sv("Frame rate cap"));
                 case GameAreas.MODS:
-                    return dev.peanuts.mods.CheatsPage.tileLine(a, f.titleId, f.name, f.gameDir, f.packDir);
+                    return opening ? dev.peanuts.mods.CheatsPage.tileLineNow(f.titleId) : dev.peanuts.mods.CheatsPage.tileLine(a, f.titleId, f.name, f.gameDir, f.packDir);
                 case GameAreas.AMIIBO:
                     return dev.peanuts.amiibo.AmiiboPage.tileLine(a, f.titleId);
                 case GameAreas.ONLINE:

@@ -79,6 +79,8 @@ public final class SettingsSections {
                     new Group("Builds", r("Load NSP / XCI directly", "storage"), r("Only while charging", "battery"), r("Keep the screen on while preparing", "awake")),
                     new Group("Space", r("Storage", "storage"), r("Free up space", "trash")),
                     new Group("Play time", r("Played", "clock"))),
+            // GANUPI: every game's mods and cheats in one place (owner 2026-12-22); its page is ModManager's own: no rows of Settings
+            new Section("mods", "Mod Manager", "mods", "The mods and cheats of all your games in one place. A game's own page shows only its own."),
             new Section("console", "Console", "console", "What games find on a console of their own: its keys, its firmware, its language and its clock.",
                     new Group("Keys and firmware", r("Keys", "key"), r("Firmware", "firmware")),
                     new Group("Language", r("Console language", "language")),
@@ -122,7 +124,7 @@ public final class SettingsSections {
 
     /** What each section holds, in a few words: a tablet's tile of it (SettingsPage's hub) */
     private static final String[][] SUMMARY = {
-            {"library", "Your games and their builds, folders, saves, space and play time"}, {"console", "Keys, firmware, language, the clock, users, Miis and amiibo"},
+            {"library", "Your games and their builds, folders, saves, space and play time"}, {"mods", "Every game's mods and cheats: turn on or off, add and delete"}, {"console", "Keys, firmware, language, the clock, users, Miis and amiibo"},
             {"graphics", "GPU driver, picture, speed, the companion, a TV and rotation"}, {"controls", "Buttons, touch controls and the controller"},
             {"screens", "Both screens, the companion, a TV and rotation"}, {"users", "Users, Miis and amiibo"},
             {"app", "Home view, theme, haptics, motion, sounds, pop-ups, the in-game panel, updates, Smooth Experience and other apps' sound"},
@@ -186,7 +188,7 @@ public final class SettingsSections {
 
     /** What each section holds in the fewest words: a phone's card of it when it has no value to show */
     private static final String[][] BRIEF = {
-            {"library", "Games, builds and space"}, {"console", "Keys, firmware and the clock"}, {"graphics", "Driver, picture and speed"},
+            {"library", "Games, builds and space"}, {"mods", "Every game's mods and cheats"}, {"console", "Keys, firmware and the clock"}, {"graphics", "Driver, picture and speed"},
             {"controls", "Buttons, touch and controller"}, {"screens", "Companion, TV and rotation"}, {"users", "Users, Miis and amiibo"},
             {"app", "Look, feel and updates"}, {"developer", "Advanced and testing"},
             {"about", "Version, checks and help"}};

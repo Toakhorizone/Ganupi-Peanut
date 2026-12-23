@@ -92,6 +92,36 @@ To remove a mod, tap the bin at the end of its row and confirm **Delete this mod
 deleted from this device, and for a mod with code, the builds with mods made with it too. The game and its saves are not changed.
 A large mod can take minutes to delete: its row shows how far it is.
 
+### Where do I see the mods and cheats of all games?
+
+In Settings › **Mod Manager**. A game's own **Mods & Cheats** page and its in-game panel list only the mods added to that game.
+
+- Each game with mods or cheats has a card: its mods with their switches, and its cheats. Tap the game for its own page, with the
+  cheats one by one and the order of the mods. **Add** adds a mod or cheats to it.
+- The ⋯ of a mod has **Delete**, and **Move to another game** when its folder has files of several games.
+- Games with nothing yet are at the end of the list.
+- **Without a game**, at the top, has the mods no game uses: tap **Choose game**.
+- **Not built yet** has the mods of a game that is in the folder but has no build: build the game to use and change them.
+
+### Several games are in one folder. Do they share their mods?
+
+No. A mod is for the game you added it to: only that game lists it, turns it on or off and starts with it. To use the same mod in
+another game, add it there too.
+
+The files of the mods are in a folder named `mods` beside the game's file, so games whose `.nup` files are in one folder have one
+`mods` folder. Each mod's `mod.json` in it says which game the mod is for, in `title_id`.
+
+A mod added by an app version that did not write that yet has no game in its `mod.json`:
+
+- When its folder has one game, nothing changes: the mod stays as it was, on or off.
+- When its folder has several games, no game lists it or starts with it. It is in Settings › **Mod Manager** under **Without a
+  game**: tap **Choose game** and pick the one it is for. It is on or off there as it was before. Its files are not moved, changed
+  or deleted.
+- A mod with code that is on stays with the game that has a build with it. When no game has one, or two have, Play says **Choose the
+  mod's game first** and does not start a game of that folder: without the mod it could write over the save made with it.
+
+A mod added to the wrong game goes to the right one with the ⋯ of its row in Mod Manager, **Move to another game**.
+
 ### Can I add a mod straight from the browser?
 
 Yes, a mod's zip. In the browser's downloads or in a file manager, open the zip with Android's "Open with" or "Share", and pick

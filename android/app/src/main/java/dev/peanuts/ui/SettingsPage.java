@@ -66,7 +66,7 @@ public final class SettingsPage {
     /** MainActivity.buildSettings' last line (PEANUTS hook): its rows into the sections, and the section that was showing */
     public static void lay(Activity a, LinearLayout content) {
         if (owner != a) a.registerActivityLifecycleCallbacks(new Gone());   // the activity's own callbacks: they go with it
-        dev.peanuts.mods.CheatsPage.left();   // Settings shows: a game's Mods & Cheats is closed
+        if (!dev.peanuts.mods.CheatsPage.managedIn(a)) dev.peanuts.mods.CheatsPage.left();   // Settings shows: a game's Mods & Cheats is closed, GANUPI: but Mod Manager's (a rotation)
         GamePage.left();   // and a game's page opens on its tiles again
         owner = a;
         pane = content;
@@ -100,7 +100,7 @@ public final class SettingsPage {
             pages.put(s.key, column(a, s, placed.getOrDefault(s.key, new HashMap<>()), loose.getOrDefault(s.key, new ArrayList<>())));
         for (SettingsSections.Section s : SettingsSections.ALL) {   // GANUPI: Users under Console, Screens under Graphics (SettingsSections.foldedInto)
             LinearLayout host = pages.get(String.valueOf(SettingsSections.foldedInto(s))), page = pages.get(s.key);
-            if (host != null && page != null) PUi.add(host, page, 4, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            if (host != null && page != null) PUi.add(host, page, 18, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
         entries.clear();
         if (wide) sidebar(a, content);
@@ -154,6 +154,7 @@ public final class SettingsPage {
         places.clear();
         glances.clear();
         lastFocus.clear();
+        ModManager.forget();
         ScreensCard.forget(a);
     }
 
@@ -193,6 +194,7 @@ public final class SettingsPage {
     /** A phone's cards say what they are set to again, while the sections show: a scan ended (LibrarySettings.scanned) and the games count is there */
     public static void glancesNow() {   // also on resume (MainActivity.onResumeViews): a controller paired in Android's settings meanwhile
         if (atHub && !wide && pane != null && pane.isAttachedToWindow()) for (Runnable g : glances) g.run();   // not under Home: the cards are not on screen
+        ModManager.refresh();   // GANUPI: a mod switched in a game's in-game panel meanwhile
     }
 
     /** A tablet or an upright phone: the sections in the pane, where the section's page was */
@@ -200,6 +202,7 @@ public final class SettingsPage {
         if (hubPage == null || pane == null) return;
         atHub = true;
         direct = false;
+        ModManager.hidden();
         if (hubPage.getParent() != pane) {
             pane.removeAllViews();
             if (hubPage.getParent() instanceof ViewGroup) ((ViewGroup) hubPage.getParent()).removeView(hubPage);
@@ -219,7 +222,7 @@ public final class SettingsPage {
         dev.peanuts.ctl.Ctl.screen();
     }
 
-    private static boolean isIn(View v, View group) {
+    static boolean isIn(View v, View group) {
         for (View x = v; x != null; x = x.getParent() instanceof View ? (View) x.getParent() : null) if (x == group) return true;
         return false;
     }
@@ -652,6 +655,10 @@ public final class SettingsPage {
     private static LinearLayout column(Activity a, SettingsSections.Section s, Map<String, List<Item>> groups, List<Item> loose) {
         LinearLayout col = new Page(a);
         col.setOrientation(LinearLayout.VERTICAL);
+        if (s.key.equals("mods")) {   // GANUPI: Mod Manager draws its page itself: its list, or a game's Mods & Cheats
+            ModManager.fill(a, col, top(a, s), wide ? null : line(a, s.line, 13));
+            return col;
+        }
         boolean folded = SettingsSections.foldedInto(s) != null;   // GANUPI: under another section's page: no title of its own
         if (!folded) col.addView(top(a, s));
         else PUi.add(col, PUi.section(a, s.label), 14);   // GANUPI: its name over its part of the host's page (Users, Screens)
@@ -745,6 +752,7 @@ public final class SettingsPage {
         for (View e : entries) style(e, e.getTag() instanceof Entry && key.equals(((Entry) e.getTag()).key));
         if (changed && pane.getParent() instanceof ScrollView) ((ScrollView) pane.getParent()).scrollTo(0, 0);
         if (animate) Motion.enterPage(page, 1);
+        if (key.equals("mods")) ModManager.shown(); else ModManager.hidden();   // GANUPI
         if (changed) explainSection(key);
         dev.peanuts.ctl.Ctl.screen();
     }
@@ -1256,9 +1264,17 @@ public final class SettingsPage {
             }
         }
         List<Integer> hits = SettingsSearch.find(titles, texts, query);
-        if (!hits.isEmpty()) {
+        SettingsSections.Section mods = SettingsSections.section("mods");   // GANUPI: a section without rows is found by its own words
+        boolean manager = SettingsSearch.matches(mods.label + " " + SettingsSections.summary(mods, kind), SettingsSearch.words(query));
+        if (!hits.isEmpty() || manager) {
             out.group(PUi.section(a, "Settings"));
             LinearLayout card = out.under(PUi.listCard(a));
+            if (manager) {
+                PUi.Setting r = new PUi.Setting(a, "", mods.label, v -> { d.dismiss(); direct = false; show(mods.key, false); }).value(SettingsSections.brief(mods)).chevron(a);
+                likeUpstream(r.view);
+                tileIcon(r.view, icon(mods));
+                card.addView(r.view);
+            }
             for (int i : hits) {
                 View row = rows.get(i);
                 Explained x = places.get(row);
@@ -1289,7 +1305,7 @@ public final class SettingsPage {
                 card.addView(more.view);
             }
         }
-        if (hits.isEmpty() && adv.isEmpty()) out.note("Nothing matches. Try another word, or a word of what the setting does.");
+        if (hits.isEmpty() && !manager && adv.isEmpty()) out.note("Nothing matches. Try another word, or a word of what the setting does.");
     }
 
     /** A row found by the search: its section shows, scrolled to the row, the focus on it (a controller) or a calm highlight (touch), and it is explained */

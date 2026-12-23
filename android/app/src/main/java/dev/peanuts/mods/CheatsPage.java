@@ -64,6 +64,7 @@ public final class CheatsPage {
     private static boolean toTop;       // the page shows anew (opened, another tab): at its top
     private static boolean inArea;      // the page is an area of the game's page in areas (dev.peanuts.ui.GamePage): no top of its own, Back and L1 / R1 are the area's
     private static String getEntry;     // Get mods: the entry whose page shows, null: the store's cards
+    private static boolean managed;     // the page is open in Settings › Mod Manager (dev.peanuts.ui.ModManager), whose list its Back goes to
 
     /** A game as the game's page has it */
     static final class Game {
@@ -91,7 +92,7 @@ public final class CheatsPage {
 
     /** GameSettings.build's first line (PEANUTS hook): Mods & Cheats open for this game: its page is built into content instead, true */
     public static boolean build(Activity a, LinearLayout content, String titleId, String name, String gameDir, String packDir, Runnable again, Runnable close) {
-        if (inArea) return false;   // an area of the game's page (GamePage builds it)
+        if (inArea || managed) return false;   // an area of the game's page (GamePage builds it), or Mod Manager's
         if (openFor == null || !openFor.titleId.equals(titleId) || a != owner) { openFor = null; return false; }
         openFor = new Game(titleId, name, gameDir, packDir);   // its folders as the page has them now
         CheatsPage.again = again;
@@ -141,7 +142,41 @@ public final class CheatsPage {
     private static void leaveGet() { if (GET.equals(tab)) tab = MODS; getEntry = null; }
 
     /** Home or Settings shows (BottomScreen.home, SettingsPage.lay): the page is closed */
-    public static void left() { openFor = null; inArea = false; leaveGet(); dev.peanuts.settings.ModsSection.listChanged = null; }
+    public static void left() { openFor = null; inArea = false; managed = false; leaveGet(); dev.peanuts.settings.ModsSection.listChanged = null; }
+
+    // ---- Settings › Mod Manager (dev.peanuts.ui.ModManager): a game's page there, its own page with Back to the list ----
+
+    /** The game's page opens in Mod Manager, on its cheats or its mods: again builds Mod Manager's page anew, which asks {@link #managed} for it */
+    public static void manage(Activity a, String titleId, String name, String gameDir, String packDir, boolean cheats, Runnable again) {
+        inArea = false;
+        managed = true;
+        getEntry = null;
+        open(a, new Game(titleId, name, gameDir, packDir), cheats ? CHEATS : MODS, again);
+    }
+
+    /** Whether a game's page is open in Mod Manager in this activity (Settings made again keeps it) */
+    public static boolean managedIn(Activity a) { return managed && openFor != null && a == owner; }
+
+    /** The game's page into Mod Manager's column; false when none is open: the list shows */
+    public static boolean managed(Activity a, LinearLayout content) {
+        if (!managedIn(a)) return false;
+        page(a, content, openFor, true);
+        return true;
+    }
+
+    /** Whether the page that was just built shows anew (opened, another tab), so at its top; asked once */
+    public static boolean fromTop() { boolean t = toTop; toTop = false; return t; }
+
+    /** The cheats a game has for its build and how many of them are on, {0, 0} when that cannot be read: for Mod Manager's list. Reads the pack: off the main thread */
+    public static int[] counts(Context c, String titleId, String name, String gameDir, String packDir) {
+        try {
+            Model m = new Model(c, new Game(titleId, name, gameDir, packDir));
+            return new int[] {m.cheats(), m.onCount()};
+        } catch (RuntimeException e) {
+            android.util.Log.w("peanuts", "cheats: count of " + titleId + ": " + e);
+            return new int[] {0, 0};
+        }
+    }
 
     /**
      * The game's page in areas (dev.peanuts.ui.GamePage): the page's content in the area Mods &amp; Cheats (pane: the area's column under its title):
@@ -151,6 +186,7 @@ public final class CheatsPage {
     public static void area(Activity a, LinearLayout pane, String titleId, String name, String gameDir, String packDir, Runnable again) {
         owner = a;
         inArea = true;
+        managed = false;
         openFor = new Game(titleId, name, gameDir, packDir);
         CheatsPage.again = again;
         toTop = false;
@@ -170,7 +206,17 @@ public final class CheatsPage {
     public static CharSequence tileLine(Activity a, String titleId, String name, String gameDir, String packDir) {
         Game g = new Game(titleId, name, gameDir, packDir);
         dev.peanuts.settings.ModsSection.due(a, titleId, name, gameDir, packDir);   // a build with mods that is due starts as when the row showed
-        return summary(a, g);
+        CharSequence line = summary(a, g);
+        LINES.put(titleId, line);
+        return line;
+    }
+
+    private static final java.util.Map<String, CharSequence> LINES = new java.util.HashMap<>();
+
+    /** GANUPI: the tile's line while the page opens: as it was last, with no file read (the page reads it right after its movement) */
+    public static CharSequence tileLineNow(String titleId) {
+        CharSequence l = LINES.get(titleId);
+        return l == null ? "Cheats and mods from this device" : l;
     }
 
     static void open(Activity a, Game g, String which, Runnable again) {
@@ -187,8 +233,11 @@ public final class CheatsPage {
         leaveGet();
         dev.peanuts.settings.ModsSection.listChanged = null;
         BottomScreen.explain(owner, null);
+        boolean list = managed;
+        managed = false;
         if (again == null) return;
         again.run();
+        if (list) return;   // Mod Manager's list keeps its own place
         Activity a = owner;
         int y = gameScroll;
         a.getWindow().getDecorView().post(() -> { android.widget.ScrollView sv = scroller(a); if (sv != null) sv.scrollTo(0, y); });   // after the game page's own scroll (gameSettingsAgain posts it)

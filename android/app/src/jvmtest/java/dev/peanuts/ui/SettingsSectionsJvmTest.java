@@ -28,7 +28,7 @@ public final class SettingsSectionsJvmTest {
                 eq(s.key.equals("screens") ? k.icon : s.icon, SettingsSections.icon(s, k));
             eq(s.icon, SettingsSections.icon(s, DeviceScreens.Kind.TWO_SCREENS));
         }
-        eq("[Library, Console, Graphics, Controls, Screens, Users, App, Developer, About]", labels);
+        eq("[Library, Mod Manager, Console, Graphics, Controls, Screens, Users, App, Developer, About]", labels);
         eq(labels, SettingsSections.names());
 
         // the rows of the long page, by the heading they were built under

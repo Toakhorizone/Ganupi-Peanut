@@ -90,7 +90,7 @@ class Mapping(unittest.TestCase):
 
     def test_icons_are_in_the_resources(self):
         sections, rows = table()
-        self.assertEqual([s[1] for s in sections], ['Library', 'Console', 'Graphics', 'Controls', 'Screens', 'Users', 'App', 'Developer', 'About'])
+        self.assertEqual([s[1] for s in sections], ['Library', 'Mod Manager', 'Console', 'Graphics', 'Controls', 'Screens', 'Users', 'App', 'Developer', 'About'])
         icons = {s[2] for s in sections} | {i for _, i in rows} | {'menu', 'close'}
         icons |= set(re.findall(r'\("[^"]+", "([\w-]+)", "\w+"\)', (UI / 'DeviceScreens.java').read_text(encoding='utf-8')))   # Screens on each kind of device
         icons |= {i for r in by_value() for i in r[2::2]}
@@ -192,6 +192,51 @@ class Wiring(unittest.TestCase):
         # Back from Advanced builds Settings again (closeAdvanced), and lay() then shows the section it left
         self.assertIn('if (advancedOpen) closeAdvanced();', main)
         self.assertIn('if (!wide && hub) showHub(false);\n        else show(current, false);\n        atHub = hub;', page)
+
+    def test_mod_manager_draws_its_own_page(self):
+        """GANUPI: Mod Manager has no rows of Settings: SettingsPage gives it its column, tells it when it shows and when it does not, keeps a game's page
+        open in it when Settings is laid out again (a rotation), and its search finds it by its name"""
+        page = (UI / 'SettingsPage.java').read_text(encoding='utf-8')
+        self.assertIn('ModManager.fill(a, col, top(a, s), wide ? null : line(a, s.line, 13));', page)
+        self.assertIn('if (key.equals("mods")) ModManager.shown(); else ModManager.hidden();', page)
+        self.assertIn('ModManager.hidden();', between(page, 'private static void showHub(boolean animate) {', '\n    }\n'))
+        self.assertIn('if (!dev.peanuts.mods.CheatsPage.managedIn(a)) dev.peanuts.mods.CheatsPage.left();', between(page, 'public static void lay(', '\n    }\n'))
+        self.assertIn('SettingsSearch.matches(mods.label', between(page, 'private static void results(', '\n    }\n'))
+        manager = (UI / 'ModManager.java').read_text(encoding='utf-8')
+        self.assertIn('ModRuntime.strays(', manager)
+        read = between(manager, 'private static Found read(Context c) {', '\n    }\n')
+        self.assertIn('ModRuntime.mods(e.home, e.id)', read, "a game's mods as its own page lists them")
+        self.assertEqual(manager.count('read(app)'), 1)
+        self.assertIn('new Thread(() -> {\n            Found f = null;\n            try { f = read(app); }', manager, 'the packs and the mods folders are read off the main thread')
+
+    def test_a_controller_starts_on_a_tile_or_a_row(self):
+        """Android gives the focus to the first view there is: Settings opened on its Back button, and Mod Manager, opened before its games were read, on nothing"""
+        main = MAIN.read_text(encoding='utf-8')
+        self.assertIn('SettingsPage.hubStart(getCurrentFocus())', main)
+        self.assertLess(main.index('SettingsPage.hubStart('), main.index('if (getCurrentFocus() != null && frame.hasFocus()) return;'), 'asked before the focus Android gave counts')
+        draw = between((UI / 'ModManager.java').read_text(encoding='utf-8'), 'private static void draw() {', '\n    }')
+        self.assertIn('boolean first = "loading".equals(drawn)', draw)
+
+    def test_opening_settings_reads_no_saves(self):
+        """GANUPI: every opening of Settings read every game's saves for the users' cards under Console, and the first one the controller drawings: up to half a
+        second in which nothing showed. The users' part is filled when Console shows, the drawings are read ahead by Home"""
+        page = (UI / 'SettingsPage.java').read_text(encoding='utf-8')
+        self.assertRegex(page, r'later\.put\([^\n]*, \(\) -> dev\.peanuts\.users\.UsersPage\.fill\(')
+        self.assertIn('Runnable rest = later.remove(key);', between(page, 'private static void show(String key, boolean animate) {', '\n    }\n'))
+        self.assertIn('dev.peanuts.users.UsersPage.ahead(a, () -> {', between(page, 'private static void show(String key, boolean animate) {', '\n    }\n'))
+        self.assertIn('GamePagePort.warmSettings(app);', between((UI / 'Library.java').read_text(encoding='utf-8'), 'private static void preloadIcons(Activity a) {', '\n    }\n'))
+
+    def test_settings_has_the_library_when_it_shows_first(self):
+        """GANUPI: a theme picked in Settings makes the activity anew with Settings showing and no Home: Settings › Library said "No games found yet" and its
+        Rescan did nothing until Home was opened. Settings makes the library itself then, before its rows are built"""
+        main = (REPO / 'android/app/src/main/java/dev/nxnative/android/MainActivity.java').read_text(encoding='utf-8')
+        build = between(main, 'private void buildSettings(LinearLayout content) {', '\n    }\n')
+        self.assertLess(build.index('Library.ready(this, games,'), build.index('LibrarySettings.add(this, content);'))
+        lib = (UI / 'Library.java').read_text(encoding='utf-8')
+        ready = between(lib, 'public static <G> void ready(', '\n    }\n')
+        self.assertIn('if (current != null && current.a == a) return;', ready, 'the library of an open Home stays')
+        self.assertNotIn('.box =', ready)
+        self.assertIn('if (box == null) return;', between(lib, 'private void render() {', '\n    }\n'))
 
     def test_controls_card_counts_controllers(self):
         """The phone's Controls card: how many controllers are connected, in words that fit a card (the Controllers row names each one)"""

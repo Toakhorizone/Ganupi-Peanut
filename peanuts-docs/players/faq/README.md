@@ -178,6 +178,8 @@ When something goes wrong, start at [Troubleshooting](../troubleshooting/README.
 - [Can the app find or download mods for me?](mods-and-cheats.md#can-the-app-find-or-download-mods-for-me)
 - [Where are a game's mods and cheats?](mods-and-cheats.md#where-are-a-games-mods-and-cheats)
 - [How do I add or remove a mod?](mods-and-cheats.md#how-do-i-add-or-remove-a-mod)
+- [Where do I see the mods and cheats of all games?](mods-and-cheats.md#where-do-i-see-the-mods-and-cheats-of-all-games)
+- [Several games are in one folder. Do they share their mods?](mods-and-cheats.md#several-games-are-in-one-folder-do-they-share-their-mods)
 - [Can I add a mod straight from the browser?](mods-and-cheats.md#can-i-add-a-mod-straight-from-the-browser)
 - [How do I turn a mod on or off?](mods-and-cheats.md#how-do-i-turn-a-mod-on-or-off)
 - [What is a build with mods?](mods-and-cheats.md#what-is-a-build-with-mods)

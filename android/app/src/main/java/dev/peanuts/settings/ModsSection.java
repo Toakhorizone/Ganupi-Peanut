@@ -279,7 +279,44 @@ public final class ModsSection {
         }
     }
 
-    private static void renderCurrent() { if (current != null) current.render(); }
+    private static void renderCurrent() { if (current != null) current.render(); if (watch != null) watch.run(); }
+
+    // ---- Settings › Mod Manager (dev.peanuts.ui.ModManager): every game's mods in one list, with the rows, switches and questions of this section ----
+
+    /** Run whenever this section's news is rendered (a switch was saved, how far an install, a delete or a build is): Mod Manager's list follows it; null: nobody */
+    public static Runnable watch;
+
+    /** What an install, a change or a delete of a mod says now, as {title, line}; null: none runs, and the switches and bins may be used */
+    public static CharSequence[] working() {
+        if (deleteTitle != null) return new CharSequence[] {"Deleting " + deleteName, deleteText};
+        if (importTitle != null) return new CharSequence[] {changeName == null ? "Installing a mod" : changeName, importText};
+        return null;
+    }
+
+    /** A game's rows in Mod Manager: its mods as its own page has them, more in the bin's place when it is not null (what a mod's ⋯ opens) */
+    public static List<View> rows(Activity a, String titleId, String gameName, String gameDir, String packDir, List<ModStore.Mod> mods, java.util.function.Consumer<ModStore.Mod> more) {
+        List<View> out = new ArrayList<>();
+        ModsSection s = new ModsSection(a, new SectionUi(a), titleId, gameName, gameDir, packDir);
+        if (s.home == null) return out;
+        boolean built = s.built(mods), free = working() == null;
+        for (ModStore.Mod m : mods) out.add(s.modRow(m, free, s.when(m, built), more));
+        return out;
+    }
+
+    /** Whether the code mods of a game that are on have their build: Mod Manager's list is drawn again when that changes */
+    public static boolean ready(Activity a, String titleId, String gameName, String gameDir, String packDir, List<ModStore.Mod> mods) {
+        ModsSection s = new ModsSection(a, new SectionUi(a), titleId, gameName, gameDir, packDir);
+        return s.home != null && s.built(mods);
+    }
+
+    /** Whether a game is being built with its mods now: Mod Manager moves none of them meanwhile, as none is deleted */
+    public static boolean building(String titleId) { return titleId != null && titleId.equalsIgnoreCase(buildTitle); }
+
+    /** Mod Manager's delete: the question, then the delete as on the game's page. The game's, or for a mod of no game or of one without a build, one of the games of its folder */
+    public static void askDelete(Activity a, String titleId, String gameName, String gameDir, String packDir, ModStore.Mod m) {
+        ModsSection s = new ModsSection(a, new SectionUi(a), titleId, gameName, gameDir, packDir);
+        if (s.home != null) s.confirmDelete(m);
+    }
 
     // ---- A code mod's build starts by itself: a mod that needs a build gets it when it is installed or switched, without a tap on the button ----
 
@@ -357,11 +394,9 @@ public final class ModsSection {
         }
         if (importTitle == null && SWEPT.add("the app's cache")) ModImportUi.sweepStaging(a);
         if (mods.isEmpty() && !importing) body.addView(icon(ui.setting("🧩", "No mods installed", "Files, cheats and code mods from this device", null), "mods"), SectionUi.lp(0, 0));
-        boolean built = false;   // the code mods that are on have their build (the chip of a code mod says so)
-        if (ModStore.needsBuild(mods)) { try { Variant v = variant(mods); built = v.stopTitle == null && v.problem == null; } catch (RuntimeException e) { built = false; } }
+        boolean built = built(mods);
         for (ModStore.Mod m : mods) {
-            boolean raw = dev.peanuts.ui.ModKitUi.convertible(a, titleId, m) != null;   // added as it is, made for another version of the game
-            body.addView(modRow(m, !importing, raw ? null : m.misplaced() ? "Not read" : !m.hasCode() ? "Next start" : built && m.enabled ? "Built" : "Needs a build"), SectionUi.lp(0, 0));
+            body.addView(modRow(m, !importing, when(m, built), null), SectionUi.lp(0, 0));
             View kit = dev.peanuts.ui.ModKitUi.row(a, (value, tap) -> icon(ui.setting("", "Mod kit", value, tap), "kit"), titleId, m, !importing, new dev.peanuts.ui.ModKitUi.Actions() {   // its mod kit, and What's new
                 @Override public void change(dev.peanuts.build.ModKits.Kit k) { changeKit(m, k); }
                 @Override public void convert(dev.peanuts.build.ModKits.Mod of) { askConvert(m, of, null); }
@@ -387,8 +422,21 @@ public final class ModsSection {
         body.addView(buttons, SectionUi.lp(0, 4));
     }
 
-    /** One mod: its name, what it carries, when it applies (a chip: Next start, Needs a build, Built), its switch, and the bin after the switch. The switch and the bin are off while a mod is being installed (its folder is being written) */
-    private View modRow(ModStore.Mod m, boolean enabled, String when) {
+    /** Whether the code mods that are on have their build (the chip of a code mod says so) */
+    private boolean built(List<ModStore.Mod> mods) {
+        if (!ModStore.needsBuild(mods)) return false;
+        try { Variant v = variant(mods); return v.stopTitle == null && v.problem == null; } catch (RuntimeException e) { return false; }
+    }
+
+    /** When a mod applies, its chip's words; null: added as it is, made for another version of the game */
+    private String when(ModStore.Mod m, boolean built) {
+        if (dev.peanuts.ui.ModKitUi.convertible(a, titleId, m) != null) return null;
+        return m.misplaced() ? "Not read" : !m.hasCode() ? "Next start" : built && m.enabled ? "Built" : "Needs a build";
+    }
+
+    /** One mod: its name, what it carries, when it applies (a chip: Next start, Needs a build, Built), its switch, and the bin after the switch (more: a ⋯ in the
+     *  bin's place, Mod Manager's). The switch and the bin are off while a mod is being installed (its folder is being written) */
+    private View modRow(ModStore.Mod m, boolean enabled, String when, java.util.function.Consumer<ModStore.Mod> more) {
         View row = ui.toggle(m.hasCode() ? "⚙️" : "🧩", m.name, when == null ? "Not made for this version of the game" : what(m), m.enabled, (b, on) -> setEnabled(m, on, b));
         if (!enabled) setEnabledDeep(row, false);
         if (row instanceof LinearLayout && ((LinearLayout) row).getChildAt(0) instanceof TextView) dev.peanuts.ui.Icons.tile((TextView) ((LinearLayout) row).getChildAt(0), m.hasCode() ? "build" : "mods");
@@ -401,7 +449,12 @@ public final class ModsSection {
             LinearLayout r = (LinearLayout) row;
             r.addView(chip, Math.max(0, r.getChildCount() - 1), cp);
         }
-        if (row instanceof LinearLayout) {
+        if (row instanceof LinearLayout && more != null) {
+            View dots = PUi.more(a, "Options of " + m.name, dev.peanuts.ui.Feel.row(v -> more.accept(m)));
+            dots.setEnabled(enabled);
+            dots.setAlpha(enabled ? 1f : 0.4f);
+            ((LinearLayout) row).addView(dots);
+        } else if (row instanceof LinearLayout) {
             TextView bin = new TextView(a);
             bin.setText("🗑");
             bin.setTextSize(17);
@@ -431,7 +484,7 @@ public final class ModsSection {
     }
 
     /** What a mod carries, as ModStore knows it: "Files" and "Cheats" with PUi.joined's bar between, "Code: needs a build with mods" */
-    private static CharSequence what(ModStore.Mod m) {
+    public static CharSequence what(ModStore.Mod m) {
         if (m.misplaced()) return "Added where the game cannot read it. Delete it and add the mod's download again";   // added as SD card files by an earlier app (ModStore.Mod.misplaced)
         List<String> parts = new ArrayList<>();
         if (m.hasRomfs()) parts.add("Files");
@@ -539,7 +592,7 @@ public final class ModsSection {
         deleteTitle = titleId; deleteName = m.name; deleteText = "Counting its files…"; deletePct = -1;
         renderCurrent();
         File root = ModRuntime.modsRoot(home), gameHome = home;
-        String id = titleId, folder = m.dir.getName(), name = m.name;
+        String id = titleId, folder = m.dir.getName(), name = m.name, owner = m.titleId;
         android.content.Context app = a.getApplicationContext();
         ModsSection self = this;
         new Thread(() -> {
@@ -552,6 +605,7 @@ public final class ModsSection {
                 });
             } catch (IOException e) { err = e.getMessage(); }
             if (code) sweepVariants(app, id, gameHome);   // the mod is out of the list by now, also when not all of its files went
+            if (code && owner != null && !owner.equalsIgnoreCase(id)) sweepVariants(app, owner, gameHome);   // Mod Manager's: another game's mod (askDelete)
             final String ferr = err;
             MAIN.post(() -> {
                 deleteTitle = null; deleteName = null; deleteText = null; deletePct = -1;
@@ -569,17 +623,18 @@ public final class ModsSection {
     private static final java.util.Set<String> SWEPT = java.util.Collections.synchronizedSet(new java.util.HashSet<>());   // game folders whose interrupted deletes were looked for in this run
 
     /**
-     * After a code mod is deleted: the builds with mods no choice of the switches gives any more go with it (ModStore.reachableVariantIds from the mods that
-     * are left, ModdedBuild.sweepVariants). Each is a pack of its own, the modules and a copy of the shader library, which nothing else in the app removes; and
-     * a mod installed again under the same name had the deleted one's build as "Ready". On the delete's thread. Nothing goes when the mods cannot be listed
+     * After a code mod of titleId is deleted, or moved to another game (Mod Manager): the builds with mods no choice of the switches gives any more go with it
+     * (ModStore.reachableVariantIds from the mods that are left, ModdedBuild.sweepVariants). Each is a pack of its own, the modules and a copy of the shader
+     * library, which nothing else in the app removes; and a mod installed again under the same name had the deleted one's build as "Ready". On the delete's or
+     * the move's thread. Nothing goes when the mods cannot be listed
      */
-    private static void sweepVariants(android.content.Context c, String titleId, File home) {
+    public static void sweepVariants(android.content.Context c, String titleId, File home) {
         try {
             if (!ModRuntime.modsRoot(home).isDirectory()) return;
             java.util.Set<String> keep = ModStore.reachableVariantIds(titleId, ModStore.list(ModRuntime.modsRoot(home), titleId));   // a mod without a game can still become this one's: its builds stay
             File files = c.getExternalFilesDir(null);   // the app's packs/<id>, as dev.nxnative.android.AppStorage.pack (its root and packs are not public)
             int n = ModdedBuild.sweepVariants(titleId, keep, new File(files != null ? files : c.getFilesDir(), "packs"), dev.peanuts.PeanutsPrefs.buildGameDir(c, titleId), home);
-            if (n > 0) android.util.Log.i("peanuts", "mods: " + titleId + ": " + n + " build(s) with mods of a deleted mod removed");
+            if (n > 0) android.util.Log.i("peanuts", "mods: " + titleId + ": " + n + " build(s) with mods of a deleted or moved mod removed");
         } catch (RuntimeException e) {
             android.util.Log.w("peanuts", "mods: removing the builds of a deleted mod: " + e);
         }
