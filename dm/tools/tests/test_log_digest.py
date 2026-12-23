@@ -457,6 +457,8 @@ class ErrorCatalogue(unittest.TestCase):
             'save-journal': 'end kind=host_fatal rule=save-journal android=crash_native status=6 bg=0',
             'thread-slot': 'end kind=host_fatal rule=tls-slot android=crash_native status=6 bg=0',
             'address-space': 'end kind=host_fatal rule=guest-block android=crash_native status=6 bg=0',
+            'mods-rebuild': 'end kind=host_fatal rule=mods-rebuild android=crash_native status=6 bg=0',
+            'code-clash': 'end kind=host_fatal rule=code-clash android=crash_native status=6 bg=0',
             'not-supported': 'end kind=host_error rule=- android=exit_self status=1 bg=0',
             'not-responding': 'end kind=anr rule=- android=anr status=0 bg=0',
             'killed-unknown': 'end kind=killed rule=- android=signaled status=9 bg=0',

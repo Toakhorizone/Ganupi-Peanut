@@ -908,7 +908,8 @@ static void aspect_apply_plan(module_t *m) {
     if (!(n=asp_plan_of(&p,nro?'n':'m'))) return;   // GANUPI: all of them are in the other image
     uint64_t original=m->fpslocker_code_off?m->fpslocker_code_off:m->size;
     n=asp_plan_apply(&p,m->base,original,shape);
-    if (n<0) die("Aspect plan for %s failed its expected-word/bounds/width check (%d); nothing written",m->build_id,n);
+    // GANUPI: a code mod may have changed a word the rows expect (a patch keeps the build ID the launcher checks): the game starts at its own 16:9 shape then, where it stopped at every start
+    if (n<0) { LOG("[RED] aspect plan for %s failed its expected-word/bounds/width check (%d): nothing written, the picture stays 16:9 (a code mod changes the same code?)",m->build_id,n);unsetenv("DM_VK_PICTURE_ASPECT");return; }
     for (unsigned i=0;i<p.n;i++) if (p.row[i].off<m->text_end) plat_icache_invalidate(m->base+p.row[i].off,4);
     LOG("%s: aspect plan: %d words for the %.4f picture (restart to change)",m->name,n,shape);
 }
