@@ -210,6 +210,9 @@ public final class MainActivity extends Activity {
             if (e.getAction() == KeyEvent.ACTION_UP) onBackPressed();
             return true;
         }
+        // GANUPI: a controller's button after a touch: nothing has the focus then, so the first A or Y did nothing although the page says what they do
+        if (!settingsPage && !advancedOpen && bananas.isInTouchMode()
+                && (settingsGame == null ? dev.peanuts.ui.Library.padAfterTouch(this, e) : dev.peanuts.ui.GamePage.padAfterTouch(e))) return true;
         int step = PadFocus.tabStep(k);
         if (step != 0 && settingsGame != null) {
             if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0 && GameSettings.stepTab(settingsGame, step)) gameSettingsTop();
@@ -261,7 +264,10 @@ public final class MainActivity extends Activity {
         if (settingsPage || settingsGame != null) dev.peanuts.ui.CoverBackdrop.back(this);   // GANUPI: a new theme makes the window again on Settings: the cover behind it stays
         bananaTaps(frame);
         if (settingsGame != null || settingsPage || advancedOpen) frame.post(() -> {   // a controller (not touch mode): the focus starts on the page's selected tab, else its first row (Home: refresh puts it on the first tile)
-            if (frame.isInTouchMode() || getCurrentFocus() != null && frame.hasFocus()) return;
+            if (frame.isInTouchMode()) return;
+            View tile = settingsPage ? dev.peanuts.ui.SettingsPage.hubStart(getCurrentFocus()) : null;   // GANUPI: Android had given it to the page's Back button already
+            if (tile != null) { tile.requestFocus(); return; }
+            if (getCurrentFocus() != null && frame.hasFocus()) return;
             View v = PadFocus.first(PadFocus.focusables(frame));
             if (v != null) v.requestFocus();
         });

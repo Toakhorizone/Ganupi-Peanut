@@ -112,6 +112,7 @@ public class Sheet extends AlertDialog.Builder {
                 view = body;
             }
             if (view != null) super.setView(content = scrolls ? padded(view, hasTitle) : scroll(c, (Body) view, hasTitle));
+            if (!scrolls && content instanceof ScrollView) noFocus((ScrollView) content);
         }
         for (View v : new View[] {laid[0], content}) if (v != null && v.getParent() instanceof ViewGroup) ((ViewGroup) v.getParent()).removeView(v);
         AlertDialog d = super.create();
@@ -140,6 +141,19 @@ public class Sheet extends AlertDialog.Builder {
         View f = d.getCurrentFocus();
         if (f != null && !f.isInTouchMode()) f.requestFocus();   // the frame shows on what the dialog focused first
         return d;
+    }
+
+    /**
+     * GANUPI: the text's scroll view takes a controller's focus only while there is something to scroll. It is the first view there is, so Android gave it the
+     * focus in every dialog, also when the player went from the screen to the controller: it was painted grey from edge to edge, and left, right and A did nothing
+     */
+    private static void noFocus(ScrollView text) {
+        text.setDefaultFocusHighlightEnabled(false);
+        text.setFocusable(false);
+        text.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> v.post(() -> {
+            boolean scrolls = v.canScrollVertically(1) || v.canScrollVertically(-1);
+            if (scrolls != v.isFocusable()) v.setFocusable(scrolls);
+        }));
     }
 
     /** A dialog's title changes while it shows (a slider's value in it, a download that starts) */
@@ -203,6 +217,7 @@ public class Sheet extends AlertDialog.Builder {
             if (b.getVisibility() == View.VISIBLE) any = b;
         }
         if (any != null && any.getParent() instanceof ViewGroup) ((ViewGroup) any.getParent()).setPadding(dp(c, SIDE - 8), dp(c, 4), dp(c, SIDE - 8), dp(c, 12));
+        if (any != null) for (View p = any; p.getParent() instanceof View; p = (View) p.getParent()) if (p.getParent() instanceof ScrollView) noFocus((ScrollView) p.getParent());   // GANUPI: Android puts the buttons in a scroll view too
         ListView l = d.getListView();
         if (l != null && any == null) { l.setPadding(0, 0, 0, dp(c, 12)); l.setClipToPadding(false); }
     }

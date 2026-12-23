@@ -231,6 +231,12 @@ public final class SettingsPage {
         return false;
     }
 
+    /** GANUPI: where a controller starts on the sections' page: the tile of the section used last, when the focus is nowhere yet or on the page's title row */
+    public static View hubStart(View focus) {
+        if (!atHub || hubPage == null || !hubPage.isShown() || focus != null && !isIn(focus, hubPage.getChildAt(0))) return null;
+        return tileOf(hubPage, current);
+    }
+
     private static View tileOf(View v, String key) {
         if (v.getTag() instanceof Entry && key.equals(((Entry) v.getTag()).key)) return v;
         if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) { View t = tileOf(((ViewGroup) v).getChildAt(i), key); if (t != null) return t; }

@@ -2026,6 +2026,19 @@ public final class Library {
             placed = v.requestFocus();   // before the layout: the page then scrolls only as far as showing it needs, which is not at all when it did not move
             restoring = false;
         }
+        // GANUPI: Home for the first time in this window, with a controller (its theme was changed in Settings): no view to put the focus back on, so
+        // nothing was chosen and the strip had no frame until the first press
+        if (!placed && keep == null && shelf != null && !box.isInTouchMode()) {
+            View strip = shelf;
+            box.post(() -> {
+                View on = a.getCurrentFocus();
+                if (strip != shelf || strip.isInTouchMode() || on != null && on.isShown() && !(on instanceof android.widget.ScrollView)) return;
+                Haptics.quiet(200);
+                restoring = true;
+                strip.requestFocus();
+                restoring = false;
+            });
+        }
         if (!placed && !enter && page != null && scrollY > 0) {
             android.widget.ScrollView sv = page;
             android.view.ViewTreeObserver vto = sv.getViewTreeObserver();   // removed from the observer it was added to, also when the page was built anew before the layout
@@ -3532,6 +3545,20 @@ public final class Library {
     }
 
     public static boolean allShowing() { return allGames; }
+
+    /**
+     * GANUPI: a controller's button on Home while a finger was used last, so nothing has the focus. The strip shows its chosen game lit all the same: it takes
+     * the focus and the button does what the key bar says at once. All games shows no chosen cover then: the button lights the last one, and is used up (true)
+     */
+    public static boolean padAfterTouch(Activity a, android.view.KeyEvent e) {
+        Library l = current;
+        if (l == null || l.a != a || l.box == null || !l.box.isShown() || e.getAction() != android.view.KeyEvent.ACTION_DOWN || e.getRepeatCount() != 0) return false;
+        int k = e.getKeyCode();
+        if (k != android.view.KeyEvent.KEYCODE_BUTTON_A && k != android.view.KeyEvent.KEYCODE_BUTTON_X && k != android.view.KeyEvent.KEYCODE_BUTTON_Y) return false;
+        View v = l.shelf != null ? l.shelf : l.chosenId == null ? null : l.keyed.get("cover:" + l.chosenId);
+        if (v == null) v = l.firstCover;
+        return v != null && v.requestFocusFromTouch() && v != l.shelf;
+    }
 
     /** The strip's last card: the library's squares, nearly half as wide as the card, and its name on glass, as large as a cover */
     private View allCard() {

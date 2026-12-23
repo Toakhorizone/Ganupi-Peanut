@@ -441,7 +441,9 @@ public final class GamePage {
             int w = a.getResources().getDisplayMetrics().widthPixels;
             int gutter = PUi.dp(a, a.getResources().getConfiguration().screenWidthDp < 360 ? 16 : 20);
             int edge = Math.max(gutter, (w - i.left - i.right - PUi.dp(a, 1040)) / 2);
-            v.setPadding(edge + i.left + PUi.dp(a, PANEL_DP + GAP_DP), i.top + PUi.dp(a, 8), edge + i.right, i.bottom + PUi.dp(a, 24 + Library.KEYS_DP));   // GANUPI: + the key bar
+            v.setPadding(edge + i.left + PUi.dp(a, PANEL_DP + GAP_DP), i.top + PUi.dp(a, 8), edge + i.right, 0);
+            content.setPadding(0, 0, 0, PUi.dp(a, 24));
+            ((PageScroll) v).endAbove(PUi.dp(a, Library.KEYS_DP) + i.bottom);   // GANUPI: the key bar
             side.setPadding(0, i.top + PUi.dp(a, 8), 0, i.bottom + PUi.dp(a, 16 + Library.KEYS_DP));
             FrameLayout.LayoutParams kl = (FrameLayout.LayoutParams) keys.getLayoutParams();
             if (keys.getPaddingBottom() != i.bottom) {   // to the screen's bottom edge: the keys in the middle between the hairline and the edge
@@ -645,6 +647,9 @@ public final class GamePage {
         if (playPress.released(e.getKeyCode(), e.getAction(), e.getRepeatCount(), e.getDownTime(), e.getFlags())) play.performClick();
         return true;
     }
+
+    /** GANUPI: Y plays also when a finger was used last: no view has the focus then, and the page's two sides do not see the key */
+    public static boolean padAfterTouch(KeyEvent e) { return playKey(e); }
 
     private static View paneTarget() {
         LinearLayout p = pane;

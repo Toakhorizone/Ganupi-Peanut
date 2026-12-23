@@ -516,7 +516,7 @@ public final class GanupiHome {
                     return;
                 }
                 String saved = when[0] > 0 ? " (saved " + java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(new java.util.Date(when[0])) + ")" : "";
-                new dev.peanuts.ui.Sheet(a).setTitle("Ganupi settings found")
+                android.app.AlertDialog found = new dev.peanuts.ui.Sheet(a).setTitle("Ganupi settings found")
                         .setMessage("Settings from an earlier install were found in " + file.getParent() + saved + ".\n\n"
                                 + "Load settings: your games, their saves and builds, the folders, every setting and each game's graphics.ini come back, ready to play without a new build.\n\n"
                                 + (fresh ? "Start fresh: set up the app from the start. " : "Keep these settings: this install stays as it is. ")
@@ -524,6 +524,11 @@ public final class GanupiHome {
                         .setPositiveButton("Load settings", (d, w) -> restore(a, file, got))
                         .setNegativeButton(fresh ? "Start fresh" : "Keep these settings", (d, w) -> { st.edit().putBoolean("checked", true).apply(); if (!fresh) { writeLater(a); folders(a); } })
                         .setCancelable(false).show();
+                android.view.View load = found.getButton(android.app.AlertDialog.BUTTON_POSITIVE);
+                if (load != null) {   // a controller starts on it, not on the button that leaves the settings out
+                    load.setFocusedByDefault(true);
+                    if (!load.isInTouchMode()) load.requestFocus();
+                }
             });
         }, "ganupi-home-find").start();
     }

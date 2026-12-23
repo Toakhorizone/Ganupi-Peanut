@@ -202,11 +202,20 @@ final class SettingsGames {
             Haptics.play(v, Haptics.Word.CLICK);
             queue = q;
             shown = null;
+            boolean had = v.isFocused();
             fill();
+            if (had) focus("mode:" + q);
         });
+        t.setTag("mode:" + q);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, PUi.dp(a, 36));
         if (row.getChildCount() > 0) lp.leftMargin = PUi.dp(a, 6);
         row.addView(t, lp);
+    }
+
+    /** GANUPI: the list is made again at every choice over it: the controller's focus stays on the button just pressed, it went to the page's first row */
+    private static void focus(String tag) {
+        View v = list == null ? null : list.findViewWithTag(tag);
+        if (v != null) v.requestFocus();
     }
 
     private static void tabButton(LinearLayout row, String words, int which) {
@@ -223,8 +232,11 @@ final class SettingsGames {
             if (tab == which) return;
             Haptics.play(v, Haptics.Word.CLICK);
             tab = which;
+            boolean had = v.isFocused();
             fill();
+            if (had) focus("tab:" + which);
         });
+        t.setTag("tab:" + which);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, PUi.dp(a, 32));
         if (row.getChildCount() > 0) lp.leftMargin = PUi.dp(a, 8);
         row.addView(t, lp);

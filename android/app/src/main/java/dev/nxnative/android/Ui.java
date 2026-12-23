@@ -299,7 +299,7 @@ final class Ui {
         a.getWindow().setDecorFitsSystemWindows(false);
         View scrim = new View(a);
         ThemeParts.paint(scrim, ThemeParts.Part.TOPBAR, (col(a, R.color.bn_bg) & 0x00FFFFFF) | 0xEE000000);
-        ScrollView scroll = new ScrollView(a);
+        ScrollView scroll = new dev.peanuts.ui.PageScroll(a);
         scroll.setFillViewport(true);
         scroll.setClipToPadding(false);
         scroll.setScrollBarStyle(View.SCROLLBARS_OUTSIDE_OVERLAY);

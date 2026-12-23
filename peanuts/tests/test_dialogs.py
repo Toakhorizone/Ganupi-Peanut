@@ -49,6 +49,15 @@ class OneComponent(unittest.TestCase):
         self.assertIn('super.setPositiveButton(s, Feel.confirm(l))', s, 'a confirm button clicks')
         self.assertIn('own != null && own.onKey(di, k, e)', s, "a key listener set on the builder still runs first")
 
+    def test_text_holds_no_focus(self):
+        """The message's scroll view was the first thing a controller's focus found: left, right and A did nothing until Down was pressed"""
+        s = read(UI / 'Sheet.java')
+        self.assertIn('if (!scrolls && content instanceof ScrollView) noFocus((ScrollView) content);', s)
+        self.assertIn('noFocus((ScrollView) p.getParent())', s, "nor does the scroll view round Android's row of buttons")
+        rule = s.split('private static void noFocus(ScrollView text) {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('text.setFocusable(false);', rule)
+        self.assertIn('v.setFocusable(scrolls)', rule, 'a text longer than the dialog still scrolls with the controller')
+
 
 class Spacing(unittest.TestCase):
     def test_rules(self):
