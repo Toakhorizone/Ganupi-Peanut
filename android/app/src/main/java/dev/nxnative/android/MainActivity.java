@@ -634,7 +634,7 @@ public final class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         resumed = true;
-        if (gameBox != null && Game.load(this).size() != games.size()) refresh();   // a card FrontendLaunch added while Home was in the background
+        if (gameBox != null && listMoved()) refresh();   // a card FrontendLaunch added while Home was in the background; GANUPI: or a game was played
         onResumeViews();
         Ondevice.resume(this);
         Updater.resume(this);   // back from "Install unknown apps" with an update download waiting
@@ -643,6 +643,14 @@ public final class MainActivity extends Activity {
         dev.peanuts.play.PlayMode.renew(this);   // the Nextendo game token renewed in the background, so the next Play reads a fresh one
         updateTick();   // a game that ended unexpectedly: "The game stopped unexpectedly", once (and every 2 s while a game runs and Home shows)
         GanupiHome.resume(this);   // GANUPI: a new install asks to load the Ganupi folder's settings.ini; the saves and builds set up there once
+    }
+
+    /** GANUPI: the list on disk is not the one Home shows: another number of games, or one was started since (Home kept its old order and the old time played) */
+    private boolean listMoved() {
+        List<Game> now = Game.load(this);
+        if (now.size() != games.size()) return true;
+        for (int i = 0; i < now.size(); i++) if (now.get(i).used != games.get(i).used) return true;
+        return false;
     }
 
     private void onResumeViews() {
