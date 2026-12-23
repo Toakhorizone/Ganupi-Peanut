@@ -207,6 +207,7 @@
     "01004B10157F2000",
     "0100B1A00D8CE000",
     "010029B0118E8000",
+    "0100FDE0228C6000",
     "0400486024DEC000"
   ],
   "games": [
@@ -4065,6 +4066,26 @@
       "aka": [],
       "profile": "dm/games/010006E0230AC000/game.tsv",
       "note": "dm/games/010006E0230AC000/README.md"
+    },
+    {
+      "title_id": "0100FDE0228C6000",
+      "name": "Taxi Chaos 2",
+      "profile_name": "Taxi Chaos 2",
+      "builds": [
+        {
+          "version": "v327680",
+          "number": 327680,
+          "display": "1.0.5"
+        }
+      ],
+      "readme_update": "1.0.5",
+      "package": "v327680",
+      "companion": false,
+      "since": null,
+      "contributors": [],
+      "aka": [],
+      "profile": "dm/games/0100FDE0228C6000/game.tsv",
+      "note": "dm/games/0100FDE0228C6000/README.md"
     },
     {
       "title_id": "0100DE501433A000",
