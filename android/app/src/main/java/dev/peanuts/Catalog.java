@@ -26,6 +26,8 @@ import java.util.regex.Pattern;
 public final class Catalog {
     public static final String RELEASES = "https://api.github.com/repos/igawa6/eden-duo-companions/releases?per_page=100";
     public static final String NAMES = "https://raw.githubusercontent.com/igawa6/eden-duo-companions/main/catalog.json";
+    /** GitHub's limit for one address is used up: not the player's connection */
+    public static final String BUSY = "GitHub takes no more requests from this network for now";
     private static final Pattern ASSET = CompanionFile.ASSET;   // one rule for the catalog's asset names and a picked file's name
     private static final Pattern SHA256_DIGEST = Pattern.compile("sha256:([0-9A-Fa-f]{64})");
 
@@ -48,8 +50,32 @@ public final class Catalog {
         return out;
     }
 
-    /** Every release of every title with a companion, newest first per title (dev.peanuts.ui.CompanionVersions' version history); network, call off the main thread */
-    public static Map<String, List<Item>> fetchVersions() throws IOException {
+    /** How long an answer serves. GitHub gives one address 60 requests an hour without an account, and every opening of a game's page asks */
+    private static final long KEEP_NS = 3600L * 1000 * 1000 * 1000;
+    private static Map<String, List<Item>> kept;
+    private static long keptAt;
+
+    /**
+     * Every release of every title with a companion, newest first per title (dev.peanuts.ui.CompanionVersions' version history); network, call off the main thread.
+     * The answer is kept for an hour, and longer while GitHub cannot be reached. Read only.
+     */
+    public static synchronized Map<String, List<Item>> fetchVersions() throws IOException {
+        long now = System.nanoTime();
+        if (kept != null && now - keptAt < KEEP_NS) return kept;
+        try {
+            kept = java.util.Collections.unmodifiableMap(load());
+            keptAt = now;
+        } catch (IOException e) {
+            if (kept == null) throw e;
+            android.util.Log.w(Companion.TAG, "catalog: " + e + "; the one from before serves");
+        }
+        return kept;
+    }
+
+    /** The next fetch asks GitHub again (Refresh); the answer kept serves if that fails */
+    public static synchronized void stale() { keptAt = System.nanoTime() - KEEP_NS; }
+
+    private static Map<String, List<Item>> load() throws IOException {
         Map<String, String> names = new HashMap<>();
         try {
             JSONArray a = new JSONArray(get(NAMES));
@@ -112,11 +138,13 @@ public final class Catalog {
         c.setRequestProperty("User-Agent", "PeanutsNative");
         c.setRequestProperty("Accept", "application/vnd.github+json");
         c.setConnectTimeout(15000); c.setReadTimeout(30000);
+        int code = c.getResponseCode();   // before getInputStream, whose exception for a refusal names only the address
+        if (code == 403 || code == 429) { c.disconnect(); throw new IOException(BUSY + " (HTTP " + code + ")"); }
         try (InputStream in = c.getInputStream()) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] buf = new byte[16384]; int n;
             while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-            if (c.getResponseCode() != 200) throw new IOException("HTTP " + c.getResponseCode() + " for " + url);
+            if (code != 200) throw new IOException("HTTP " + code + " for " + url);
             nextUrlOut[0] = nextLink(c.getHeaderField("Link"));
             return out.toString("UTF-8");
         } finally { c.disconnect(); }

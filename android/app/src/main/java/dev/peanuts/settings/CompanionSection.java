@@ -163,7 +163,7 @@ public final class CompanionSection {
                     item == null ? (catalog == null && catalogError == null ? "checking the catalog…" : null) : update ? "update " + item.version + " available" : "up to date");
             else if (item != null) value = dev.peanuts.ui.PUi.joined("Available: version " + item.version, root == null ? "build the game first" : null);
             else if (catalog == null && catalogError == null) value = "Checking the catalog…";
-            else if (catalogError != null) value = "Catalog not loaded. Check the connection.";
+            else if (catalogError != null) value = catalogError.contains(dev.peanuts.Catalog.BUSY) ? "Catalog not loaded. GitHub is busy: try again in an hour." : "Catalog not loaded. Check the connection.";
             else value = "No dual-screen companion for this game yet";
             boolean hasVersions = root != null && (item != null || have != null) && c instanceof Activity;
             View.OnClickListener openVersions = !hasVersions ? null : v -> dev.peanuts.ui.CompanionVersions.open((Activity) c, titleId, () -> { installedKnown = false; render(); });

@@ -37,7 +37,7 @@ public final class CatalogActivity extends Activity {
         frame.setBackgroundColor(PUi.col(this, dev.nxnative.android.R.color.bn_bg));
         setContentView(frame);
         LinearLayout content = PUi.page(this, frame, 640);
-        content.addView(PUi.header(this, PUi.back(this, v -> finish()), "Dual-screen companions", PUi.button(this, "Refresh", PUi.Kind.TONAL, v -> load())));
+        content.addView(PUi.header(this, PUi.back(this, v -> finish()), "Dual-screen companions", PUi.button(this, "Refresh", PUi.Kind.TONAL, v -> { Catalog.stale(); load(); })));
         // Install from file: a .dsmod.zip on the device, for when the catalog cannot be reached (it shows with the catalog or without it)
         LinearLayout fileCard = PUi.add(content, PUi.listCard(this), 12);
         PUi.Setting file = new PUi.Setting(this, "", "Install from file", v -> pickFile()).value("A .dsmod.zip on this device. No internet needed.").chevron(this);

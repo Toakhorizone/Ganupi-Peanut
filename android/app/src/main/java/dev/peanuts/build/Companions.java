@@ -46,7 +46,8 @@ public final class Companions {
         } catch (ReflectiveOperationException e) {
             Throwable c = e.getCause();   // the catalog's own failure (no network, a bad answer): its words go after the first line, for Details
             android.util.Log.w("peanuts", "companions: catalog: " + (e.getCause() != null ? e.getCause() : e));   // the raw words for the log; the player reads the sentence
-            throw new IOException("The list of dual-screen companions could not be loaded. Check the internet connection, then try again.\n" + (c != null ? c : e), e);
+            boolean busy = c != null && String.valueOf(c.getMessage()).contains(dev.peanuts.Catalog.BUSY);
+            throw new IOException("The list of dual-screen companions could not be loaded. " + (busy ? "GitHub is busy: try again in an hour." : "Check the internet connection, then try again.") + "\n" + (c != null ? c : e), e);
         }
     }
 
