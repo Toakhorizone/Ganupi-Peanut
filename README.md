@@ -40,6 +40,8 @@ Games tuned and tested in Ganupi Native, on a Lenovo tablet (TB323FU, 3040x1904)
 | Game | Version | What Ganupi adds |
 |---|---|---|
 | Animal Crossing: New Horizons | 3.0.3 | **Fill**: the game draws the screen's own shape (1724x1080 docked on a 16:10 screen) instead of a stretched 16:9, round shapes kept round, 60 fps |
+| Burnout Paradise Remastered | 1.0.0 | Measured over 8 min of driving in Paradise City: **60 fps** in every 5 s, up to 4,271 draws a frame (GPU at most 3.4 ms, CPU at most 7.1 ms a frame); races not measured |
+| Captain Tsubasa 2: World Fighters | 1.0.6 | **Fewer hitches**: frames of 50 ms or more down from 65 to 45 over the same path; 59.5 fps on average on the pitch; **Fill** for the 3D view, menus and HUD (movies keep their own shape) |
 | Demon Slayer -Kimetsu no Yaiba- The Hinokami Chronicles 2 | 1.80 | Measured in battles: **60 fps** (59.7 on average, 59.3 at the lowest over 10 s), GPU 7.2 ms a frame at 0.75x and 8.5 ms at 1x; shaders prepared once on the first start |
 | Mario Golf: Super Rush | 4.0.0 | **New in Ganupi**: its profile, shaders and boot NRO, so it builds in the app; **Fill**: the 3D in the screen's shape, HUD and menus as the game lays them out; locked **60 fps** on Hole 1 (GPU 6-8 ms), shaders prepared once on the first start |
 | Mario Kart 8 Deluxe | 4.0.1 | **Fill**: title, menus, loading screen, HUD and races full screen at 60 fps; menus no longer cut at the sides; pause veil, quit dialog, menu fades, "Start Grand Prix?" blur, opening logo and the flash into the title reach the edges |
@@ -47,7 +49,8 @@ Games tuned and tested in Ganupi Native, on a Lenovo tablet (TB323FU, 3040x1904)
 | Ori and the Will of the Wisps | 1.2.1 | **Fill**: title, menus, Options, map, inventory and play full screen, on taller (16:10) and wider (20:9) screens. **Speed**: 48 to 60 fps in the first area of Inkwater Marsh |
 | Super Mario Bros. Wonder | 1.2.1 | **Fill**; locked **60 fps** over 5.5 min of play (CPU 3.4 ms, GPU 6.2 ms a frame); **PlayStation button icons** in its text (Settings › Controls › Button icons in games) |
 | The Legend of Zelda: Breath of the Wild | 1.9.0 | **Smooth frame pacing** on Turnip; **Fill** |
-| Xenoblade Chronicles 3 | 2.2.1 | **Fill**: the 3D in the screen's shape, menus and HUD whole, in play, battles, the main menu and the maps, at its 30 fps |
+| The Legend of Zelda: Ocarina of Time (Switch 2) | 1.1.1 | **Back in Ganupi**: its profile, so it builds in the app; Qualcomm's own driver picked for it; 28 to 30 fps in Link's house and Kokiri Forest, shown at 60 with frame generation. Still open: drawing faults in the forest, and later areas are not tested |
+| Xenoblade Chronicles 3 | 2.2.1 | **Fill**: the 3D in the screen's shape, menus and HUD whole, in play, battles, the main menu and the maps, at its 30 fps; **mods** with loose files, such as text translations, are read; starts on a device set to a language the game lacks |
 
 Every game in [Supported games](#supported-games) also benefits from the device-wide changes below.
 
