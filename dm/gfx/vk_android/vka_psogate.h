@@ -43,6 +43,18 @@ static inline int vkpg_slots(uint64_t avail_mb, long maps, long maps_max, int ca
 // World lost the device on Turnip V39 twice in two runs (frames 484 and 416, `submission N: -4`), and ran on with DM_VK_PSO_SLOTS=1; the cause is not known (open in
 // peanuts-docs/reference/rendering.md), so Turnip keeps one background compile at a time until it is
 static inline int vkpg_cap_default(int turnip) { return turnip ? 1 : VKPG_CAP; }
+// PEANUTS begin: ... and while the start waits for the prewarm list, before the game's own code runs: the most the gate allows, on Turnip too. Nothing is submitted to the GPU then, so
+// there is no device to lose, and pp_prepare compiles on several threads without this gate at that point already. With one at a time Ocarina of Time's first start
+// (3,456 pipelines, Turnip v27, Adreno 840) kept four threads at the work of one core for over ten minutes
+static inline int vkpg_cap_start(int turnip, int starting) { return starting ? VKPG_CAP_MAX : vkpg_cap_default(turnip); }
+// GANUPI: a start that waits for a part of the list only (vka_pso.c sw_wait_hot) lets its threads go on beside the game: it first waits until no more compiles run than the game's own cap
+// allows (gate_drain). Those begun under the start's cap would otherwise run on beside the game's first submissions, up to four at once on Turnip, which is what lost the device there
+// (above). Bounded: most compiles take well under a second, a few 1.6-3.8 s on Turnip, one in Super Mario Odyssey 40 s. With Play anyway too, as pp_prepare waits for its threads then
+enum { VKPG_DRAIN_MS = 60000 };
+static inline int vkpg_drain_on(int busy, int cap, uint64_t waited_ns) { return busy > (cap < 1 ? 1 : cap) && waited_ns < (uint64_t)VKPG_DRAIN_MS * 1000000ull; }
+// The slots a compile is admitted by: those memory allowed when last read (vkpg_slots, up to 500 ms old), at most the cap as it is now (the start's wait may have ended since)
+static inline int vkpg_slots_now(int slots, int cap) { return slots < cap ? slots : cap; }
+// PEANUTS end
 
 // The asynchronous threads' queue (vka_pso.c as_main): which job a thread takes next. Turnip compiles a library part of most shaders in tens of milliseconds and of a
 // few in 1.6-3.8 s (Ocarina of Time's Castle Town market, cold: 58 of ~270 libraries took 120 of 125 s of library time, pixel shaders of 99-130 KB SPIR-V and vertex

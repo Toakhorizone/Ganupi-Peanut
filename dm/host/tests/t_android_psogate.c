@@ -73,10 +73,47 @@ static int qnth(const qjob *j, int n, int pct) {   // the tick by which pct % of
     return d[(n * pct + 99) / 100 - 1];
 }
 
+// The start with a part of the list to wait for (vka_pso.c sw_wait_hot): nt prewarm threads compile key after key (key i takes cost[i % 4] ticks) under the start's cap; the hot keys are
+// done, and the game starts at once, or after the drain (gate_drain). Returns the most compiles at once from the game's start on; *waited: ticks the drain took
+static int start_run(int turnip, int nt, int hot, int drain, const int cost[4], int *waited, int *made_after) {
+    enum { MAXT = 8 }; int left[MAXT] = {0}, t = 0, next = 0, hot_done = 0, starting = 1, game = -1, over = -1, most = 0;
+    int slots = vkpg_slots(6429, 4030, 65530, vkpg_cap_start(turnip, 1)), key[MAXT]; vkpg_state s = {0}; *made_after = 0;   // (slots: read while the start waited, and not again)
+    for (t = 0; t < 8000; t++) {
+        for (int i = 0; i < nt; i++) if (left[i] && !--left[i]) { s.busy--; if (key[i] < hot) hot_done++; if (game >= 0) (*made_after)++; }
+        if (starting && hot_done >= hot) { starting = 0; over = t; }
+        if (!starting && game < 0 && !(drain && vkpg_drain_on(s.busy, vkpg_cap_start(turnip, 0), (uint64_t)(t - over) * 10000000ull))) game = t;
+        for (int i = 0; i < nt; i++) if (!left[i]) {
+            s.spec_wait = 0;
+            if (vkpg_may_enter(&s, vkpg_slots_now(slots, vkpg_cap_start(turnip, starting)), 0, 0)) { key[i] = next++; left[i] = cost[key[i] % 4]; s.busy++; }
+        }
+        if (game >= 0 && s.busy > most) most = s.busy;
+    }
+    *waited = game - over;
+    return most;
+}
+
 int main(void) {
     // The default cap by driver
     CHECK(vkpg_cap_default(1) == 1 && vkpg_cap_default(0) == VKPG_CAP, "one compile at a time on Turnip, the cap elsewhere");
     CHECK(vkpg_slots(6430, 10616, 65530, vkpg_cap_default(1)) == 1, "Turnip with memory and maps to spare: still one");
+    // PEANUTS: while the start waits for the prewarm list nothing is submitted yet: the cap on Turnip too, memory and maps still counted; one again once the game runs
+    CHECK(vkpg_cap_start(1, 1) == VKPG_CAP_MAX && vkpg_cap_start(1, 0) == 1 && vkpg_cap_start(0, 1) == VKPG_CAP_MAX && vkpg_cap_start(0, 0) == VKPG_CAP, "the most while the start waits, one after it on Turnip");
+    CHECK(vkpg_slots(6429, 4030, 65530, vkpg_cap_start(1, 1)) == 5 && vkpg_slots(5000, 4030, 65530, vkpg_cap_start(1, 1)) == 5 && vkpg_slots(2000, 10616, 65530, vkpg_cap_start(1, 1)) == 1, "the start's compiles follow memory");
+    // GANUPI: the compiles begun under the start's cap end before the game's first submission (Turnip lost the device with several beside it), the others' cap admits theirs
+    {
+        const uint64_t S = 1000000000ull;
+        CHECK(vkpg_drain_on(4, 1, 0) && vkpg_drain_on(2, 1, 40 * S) && !vkpg_drain_on(1, 1, 0) && !vkpg_drain_on(0, 1, 0), "Turnip: until one compile or none is left");
+        CHECK(!vkpg_drain_on(4, VKPG_CAP, 0) && vkpg_drain_on(5, VKPG_CAP, 0), "other drivers: four may go on");
+        CHECK(!vkpg_drain_on(1, 0, 0) && vkpg_drain_on(2, -3, 0), "a cap under 1 counts as one, as the gate takes it");
+        CHECK(!vkpg_drain_on(4, 1, 60 * S), "at most a minute");
+        CHECK(vkpg_slots_now(5, 1) == 1 && vkpg_slots_now(1, 4) == 1 && vkpg_slots_now(4, 4) == 4, "old slots do not admit past the cap of now");
+        static const int cost[4] = {9, 10, 11, 380}; int w, m;   // ticks of 10 ms: about 100 ms each, one of four 3.8 s
+        { int n = start_run(1, 4, 40, 0, cost, &w, &m); CHECK(n == 3, "without the wait: the other three threads' compiles beside the game on Turnip (%d)", n); }
+        CHECK(start_run(1, 4, 40, 1, cost, &w, &m) == 1 && w > 0 && w <= 380 && m > 0, "with it: one at a time, after at most the longest compile (%d ticks), and the list goes on (%d)", w, m);
+        CHECK(start_run(0, 4, 40, 1, cost, &w, &m) == 4 && w == 0, "other drivers: no wait (%d)", w);
+        static const int stuck[4] = {10, 1000000, 1000000, 1000000};
+        CHECK(start_run(1, 4, 1, 1, stuck, &w, &m) == 3 && w == 6000, "compiles that never end: the start goes on after the bound (%d ticks)", w);
+    }
     CHECK(!vkpg_take_oldest(1999, 2000, 0) && vkpg_take_oldest(2000, 2000, 0) && !vkpg_take_oldest(5000, 2000, -1), "the oldest's turn: waited long enough and the cheap ones had their time");
 
     // Ocarina of Time's Castle Town market on Turnip, cold (run2-tu, 2026-11-11), in ticks of 10 ms: 552 pipelines queued within a few seconds, 58 of their libraries slow

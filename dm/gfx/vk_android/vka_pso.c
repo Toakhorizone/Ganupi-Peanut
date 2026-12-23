@@ -180,7 +180,7 @@ static void pcl_open(void); static void pcl_save(int force); static void pcl_fol
 static int g_pw_startup;
 static _Atomic int g_pw_start_total = -1;   // -1 before the startup phase is decided
 static _Atomic uint32_t g_pw_processed;
-static pthread_t g_pw_workers[4];
+static pthread_t g_pw_workers[VKPG_SLOTS];
 static int g_pw_threads;
 static _Atomic int g_pp_skip;   // PEANUTS: Play anyway (nxhost_prewarm_skip): the startup prewarm and the preparing step stop where they are
 static _Atomic int g_pw_running;   // PEANUTS: prewarm threads not yet returned (paused via g_pw_quiesce during pp_prepare so shader modules can be dropped)
@@ -190,6 +190,7 @@ static _Atomic uint32_t g_sw_new; static _Atomic int g_sw_open;   // PEANUTS: th
 // PEANUTS: Smoother next start, learning on (sw_*, after pw_mark_bad): the switch (-1 not read yet), the file, the records the start makes first and waits for
 static _Atomic int g_sw_on = -1, g_sw_dirty, g_sw_loaded, g_sw_wait; static char g_sw_path[1200]; static uint32_t g_sw_hot_n; static _Atomic uint32_t g_sw_hot_done; static int g_sw_only;   // PEANUTS
 static _Atomic int g_pw_counting;   // PEANUTS: the prewarm threads count into g_pw_processed: only while the start waits for them (pp_prepare counts its own there after)
+static _Atomic uint64_t g_gate_t; static uint64_t mem_total_mb(void);   // GANUPI: defined below, used by the start's part of the prewarm
 static __thread uint64_t t_sw_h;   // PEANUTS: the record a prewarm thread is making (gfx_obtain / cs_obtain keep it in the entry for sw_used)
 struct gval; static int sw_on(void); static void sw_path(void); static void sw_load(void); static void sw_save(void); static void sw_wait_hot(void); static void sw_used(struct gval *g); static void sw_run_add(uint64_t h, int learned); static void *pl_slurp(const char *path, size_t *n);   // PEANUTS
 static void sw_tf_note(vka_shader *const sh[5], const void *kb, uint32_t klen);   // PEANUTS: Smoother next start: a capture pipeline made while the game ran
@@ -382,7 +383,7 @@ void vka_pso_prepare_launch(void) {
         if (atomic_load(&g_pw_start_total) > 0) {
             if (g_sw_wait) sw_wait_hot(); else   // PEANUTS: the pipelines the runs before used only; the rest of the list goes on in the background
             for (int i = 0; i < g_pw_threads; i++) pthread_join(g_pw_workers[i], NULL);
-            atomic_store(&g_pw_counting, 0);   // PEANUTS: what goes on in the background counts no more (pp_prepare's progress below is its own)
+            atomic_store(&g_pw_counting, 0); atomic_store(&g_gate_t, 0);   // PEANUTS: the gate reads its cap again at once (vkpg_cap_start); what goes on in the background counts no more (pp_prepare's progress below is its own)
             vka_pso_save(1);
             VLOG("startup prewarm complete: %u keys processed before guest entry", (unsigned)atomic_load(&g_pw_processed));
         }
@@ -1001,7 +1002,10 @@ int plat_maps_count(int *max);
 static pthread_mutex_t g_gate_mu = PTHREAD_MUTEX_INITIALIZER; static pthread_cond_t g_gate_cv = PTHREAD_COND_INITIALIZER;
 static vkpg_state g_gate; static _Atomic int g_gate_slots = 1, g_gate_slots_logged; static _Atomic uint64_t g_gate_t, g_gate_frame_wait_ns, g_gate_spec_wait_ns;
 // DM_VK_PSO_SLOTS's default: 1 on Turnip (driverID), 4 elsewhere (vka_psogate.h vkpg_cap_default)
-static int gate_cap(void) { return VKA_ENV("DM_VK_PSO_SLOTS", vkpg_cap_default(V.driver_id == VK_DRIVER_ID_MESA_TURNIP)); }
+// GANUPI: the default changes when the start's wait ends, and VKA_ENV keeps the default it was first called with until a live control line: the start's 8 stayed for the whole
+// run, on Turnip too, where more than one at a time lost the device. So VKA_ENV reads the switch only (GATE_UNSET: not set) and the default is worked out at every call
+enum { GATE_UNSET = -1000 };
+static int gate_cap(void) { int v = VKA_ENV("DM_VK_PSO_SLOTS", GATE_UNSET); return v != GATE_UNSET ? v : vkpg_cap_start(V.driver_id == VK_DRIVER_ID_MESA_TURNIP, atomic_load(&g_pw_counting)); }   // PEANUTS: more while the start waits (vkpg_cap_start)
 static int gate_slots(void) {
     uint64_t t = now_ns(), last = atomic_load(&g_gate_t);
     if ((!last || t - last >= 500000000ull) && atomic_compare_exchange_strong(&g_gate_t, &last, t)) {
@@ -1020,6 +1024,7 @@ static int gate_enter(int frame, int heavy) {
     for (;;) {
         int slots = gate_slots();   // (outside the lock: a refresh reads /proc/self/maps)
         pthread_mutex_lock(&g_gate_mu);
+        slots = vkpg_slots_now(slots, gate_cap());   // GANUPI: (under the lock: gate_drain counts on it)
         vkpg_state o = g_gate;   // the others: this thread's own wait left out
         if (waited) { if (frame) { if (heavy) o.frame_heavy_wait--; else o.frame_wait--; } else { if (heavy) o.spec_heavy_wait--; else o.spec_wait--; } }
         if (vkpg_may_enter(&o, slots, frame, heavy)) break;   // (with the lock held)
@@ -1041,6 +1046,19 @@ static void gate_leave(int tok) {
     g_gate.busy--; if (tok) g_gate.heavy_busy--;
     pthread_cond_broadcast(&g_gate_cv);
     pthread_mutex_unlock(&g_gate_mu);
+}
+// GANUPI: the start's wait is over (g_pw_counting 0: gate_cap is the game's own, and gate_enter lets no more in): until no more compiles run than that, or the bound (vkpg_drain_on).
+// Returns those still running
+static int gate_drain(int *cap) {
+    uint64_t t0 = now_ns();
+    pthread_mutex_lock(&g_gate_mu);
+    while (*cap = gate_cap(), vkpg_drain_on(g_gate.busy, *cap, now_ns() - t0)) {
+        struct timespec ts; clock_gettime(CLOCK_REALTIME, &ts); ts.tv_nsec += 250000000; if (ts.tv_nsec >= 1000000000) { ts.tv_sec++; ts.tv_nsec -= 1000000000; }
+        pthread_cond_timedwait(&g_gate_cv, &g_gate_mu, &ts);   // (gate_leave wakes it; timed for the bound)
+    }
+    int left = g_gate.busy;
+    pthread_mutex_unlock(&g_gate_mu);
+    return left;
 }
 // A job's shaders against the .heavy list: its pre-rasterization (or compute) shader or its fragment shader
 static int gate_heavy(const vka_shader *pre, const vka_shader *fs) { return (pre && heavy_has(pre->key)) || (fs && heavy_has(fs->key)); }
@@ -1402,11 +1420,14 @@ static void sw_step(uint32_t *cur) {   // pw_main, after each record: the start'
 static void sw_wait_hot(void) {
     uint64_t t0 = now_ns();
     while (atomic_load(&g_sw_hot_done) < g_sw_hot_n && atomic_load(&g_pw_running) > 0 && !atomic_load(&g_pp_skip)) usleep(5000);
-    for (int i = 0; i < g_pw_threads; i++) pthread_detach(g_pw_workers[i]);
-    atomic_store(&g_pw_counting, 0); atomic_store(&g_sw_wait, 0);   // the start's progress is pp_prepare's from here (it counts in g_pw_processed); detached prewarm
-                                                                     // workers keep running in the background without blocking pp_prepare
     uint32_t done = atomic_load(&g_sw_hot_done);
-    VLOG("Smoother next start: %u of the %u pipelines the runs before used made before the game starts, in %.2f s%s%s", done, g_sw_hot_n, (now_ns() - t0) / 1e9,
+    atomic_store(&g_pw_counting, 0); atomic_store(&g_gate_t, 0);   // GANUPI: the game's own cap from here (vkpg_cap_start; g_gate_t: the gate reads its slots again at once) ...
+    uint64_t td = now_ns(); int cap, left = gate_drain(&cap);   // ... and the compiles begun under the start's end before the game's first submission
+    if (left > cap && left > 1) VRED("Smoother next start: %d compiles still run after %.1f s, beside the game's start (the gate's cap is %d)", left, (now_ns() - td) / 1e9, cap);
+    for (int i = 0; i < g_pw_threads; i++) pthread_detach(g_pw_workers[i]);
+    atomic_store(&g_sw_wait, 0);   // the start's progress is pp_prepare's from here (it counts in g_pw_processed); detached prewarm
+                                   // workers keep running in the background without blocking pp_prepare
+    VLOG("Smoother next start: %u of the %u pipelines the runs before used made before the game starts, in %.2f s (%.2f s of it for the compiles still running then)%s%s", done, g_sw_hot_n, (now_ns() - t0) / 1e9, (now_ns() - td) / 1e9,
          atomic_load(&g_pp_skip) ? " (Play anyway)" : done < g_sw_hot_n ? " (the threads stopped: memory)" : "",
          g_sw_only ? "; the rest of the list is not made ahead on this driver" : "; the rest of the list follows in the background");
 }
@@ -1662,6 +1683,7 @@ static void pw_start(int wait) {
     g_sw_hot_n += g_sw_tf_n;   // (the capture pipelines are the runs before's too: made first, waited for)
     g_sw_only = sw_only; g_sw_wait = g_pw_startup && g_sw_hot_n > 0;
     if (g_sw_wait) wait = 0;   // (a cold cache too: the start waits for those, the rest is made in the background)
+    if (wait && !getenv("DM_VK_PREWARM")) nt = vkpg_threads((int)sysconf(_SC_NPROCESSORS_ONLN), mem_total_mb());   // GANUPI: the start joins them before the game runs: as many as pp_prepare's
     if (sw_on()) VLOG("Smoother next start: %u of the list's %u pipelines are ones the runs before used, and %u transform feedback capture pipelines: made first%s%s", g_sw_hot_n - g_sw_tf_n, g_pw_load_n, g_sw_tf_n,
                       g_sw_wait ? ", before the game starts" : wait ? ", the start waits for the whole list (a cold pipeline cache)" : "", sw_only ? ", and only they (this driver does not prewarm)" : "");
     if (!g_pw_limit && !g_sw_tf_n) { free(g_pw_offsets); g_pw_offsets = NULL; return; }

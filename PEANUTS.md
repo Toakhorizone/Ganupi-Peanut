@@ -517,6 +517,15 @@ check and the upstream edit list are gone with it.
   bottom stats page; hidden when the current reads 0, e.g. on AC at a full battery). Presets (`HudSettings.tableItems`): Minimal FPS and graph; Normal adds 1% low,
   Frame, Temp, Power and Battery; Full adds GPU, CPU clock, Game, RAM and Driver. A table taller than 90 % of the window is made smaller (`Hud.tableFitTo`).
   Tests: `t_peanuts_graph`, `dm/tools/tests/test_android_hud.py` (`test_table`).
+- 2026-12-22 (Ganupi Native, a heavy game's first start): (1) while the start waits for the prewarm list, background compiles are not held to one at a time on
+  Turnip (`vkpg_cap_start`, `vka_psogate.h`; `gate_cap` and `pw_start`, `vka_pso.c`): nothing is submitted before the game runs, so the lost device the limit is there
+  for cannot happen; (2) a starting game ends the packer's cached process (`dev/peanuts/build/IdlePacker.java`), which held 0.9 GB after a build of 42,848 shaders.
+- 2026-12-22 (Ganupi Native, owner: one Switch 2 title carried again): the profile of The Legend of Zelda: Ocarina of Time (`0400486024DEC000`, 1.1.1) and its
+  picture-shape callbacks (`dm/host/android/oot_wide.c`, gate 31) are back from this repository's history. `CARRIED` in `peanuts/scripts/dropped.py` names the
+  titles let through; the tests, `pr_ready.py`, the search and the cover lookup follow it, and every other `04...` profile stays dropped. Its tables moved from
+  `patches.py` to `patches.tsv` (a build kit carries no Python), keys nothing reads any more were removed; it recommends Qualcomm's own driver (measured: 24 ms of GPU time where Turnip took 44) and no resolution.
+  `pso_prep off` is a new profile key (`DM_VK_PSO_PREP=0` at the start), and the "Turnip recommended" question stays away from a game whose profile recommends the system driver.
+- 2026-12-22 (Ganupi Native, Home): the folders being read are said beside the date with a turning ring (`Library.scanMark`), not in a line over the games, which moved the covers.
 - 2026-11-26 (Switch 1 only, owner): the 19 Switch 2 profiles (`dm/games/04*`) and the host gates only they used (`dkb_wide.c`, `mkw_wide.c`,
   `oot_wide.c`, `mtf_size.c`, `pkp_aspect.c`, their tests and `OBS_*` rows) are removed; `nxGames` (the default APK's games) is
   `peanuts/release-titles.txt` with Breath of the Wild first. `peanuts/scripts/dropped.py` lists them. Tests that read those profiles use Switch 1 profiles or

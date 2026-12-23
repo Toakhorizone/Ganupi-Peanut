@@ -417,7 +417,7 @@ DM_VK_GMEM_REACH	developer	Diagnostics			text			both
 DM_VK_GPL	developer	Graphics			text			both						
 DM_VK_GPL_GIVEUP	developer	Graphics			text			both						
 DM_VK_GPL_OPT	developer	Performance			text			both						
-DM_VK_GPL_OPT_THREADS	developer	Performance			text			both						
+DM_VK_GPL_OPT_THREADS	developer	Performance			text		1 with Turnip, 2 with other drivers	both						
 DM_VK_GPL_PROBE	developer	Diagnostics			text			both						
 DM_VK_GPUPROF	developer	Diagnostics			text			both						
 DM_VK_GPUPROF_LIST	developer	Diagnostics			text			both						
@@ -551,7 +551,7 @@ DM_VK_PSO_PREP_DEPTH0	developer	Performance			text			both
 DM_VK_PSO_PREP_GUARD	developer	Memory			text			both						
 DM_VK_PSO_PREP_MIN_AVAIL_MB	developer	Memory			text			both						
 DM_VK_PSO_PREP_THREADS	developer	Performance			text			both						
-DM_VK_PSO_SLOTS	developer	Performance			text		1 with Turnip, 4 with other drivers	both						
+DM_VK_PSO_SLOTS	developer	Performance			text		1 with Turnip, 4 with other drivers; 8 on both while the start prepares shaders	both						
 DM_VK_PUSH_DELTA	developer	Diagnostics			text		1 on Turnip and Qualcomm, 0 on other drivers	both						
 DM_VK_PUSH_DESC	developer	Diagnostics			text		Per profile: 0 (off) with Qualcomm's driver before 512.800 when the game profile asks for it, 1 (on) otherwise	both						
 DM_VK_PUSH_SPLIT	developer	Diagnostics			text		1 on Qualcomm, 0 on other drivers	both						

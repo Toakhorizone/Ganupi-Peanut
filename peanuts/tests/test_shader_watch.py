@@ -151,7 +151,10 @@ class OffMeansOff(unittest.TestCase):
     def test_the_start_counts_only_what_it_waits_for(self):
         self.assertIn('for (;; sw_step(&sw_cur)) {', self.s)
         self.assertIn('if (atomic_load(&g_pw_counting)) atomic_fetch_add(&g_pw_processed, 1);', body(self.s, 'static void sw_step(uint32_t *cur)'))
-        self.assertIn('atomic_store(&g_pw_counting, 0); atomic_store(&g_sw_wait, 0);', body(self.s, 'static void sw_wait_hot(void)'))
+        # GANUPI: the count stops first, then the compiles still running are waited for (gate_drain), then the start's progress is pp_prepare's
+        w = body(self.s, 'static void sw_wait_hot(void)')
+        at = [w.index(x) for x in ('atomic_store(&g_pw_counting, 0);', 'gate_drain(&cap)', 'atomic_store(&g_sw_wait, 0);')]
+        self.assertEqual(at, sorted(at))
 
     def test_bounded(self):
         h = read(HOT)
