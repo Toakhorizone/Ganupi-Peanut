@@ -483,6 +483,7 @@ public final class Companion {
         if (tv != null) toTv(game, tv.getDisplayId());
         GameHold.start(game, gameName);
         held = game.getApplicationContext();
+        dev.peanuts.build.IdlePacker.endSoon(ui, held);
     }
 
     public static void stop() {
