@@ -102,6 +102,7 @@ run: $(B)/t_language $(B)/t_motion $(B)/t_heap_size $(B)/t_touch $(B)/t_gesture 
 # PEANUTS: the pixel-input cover pairs (vka_ppcover.h)
 	$(B)/t_android_ppcover
 	$(B)/t_android_auto
+	$(B)/t_android_pushsplit   # GANUPI: vka_pushsplit.h
 	$(B)/t_android_dgate
 	$(B)/t_android_presentpin   # PEANUTS(upstream-candidate): the present's pin only on a serial miss (vka_presentpin.h)
 	$(B)/t_android_imgdecl   # PEANUTS: the declared-format scan (vka_imgdecl.h)
@@ -640,6 +641,9 @@ $(B)/t_android_sparse_plain: t_android_sparse_plain.c $(VKA)/vka_sparse_plain.h 
 run: $(B)/t_android_sparse_plain
 $(B)/t_android_psogate: t_android_psogate.c $(VKA)/vka_psogate.h | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -I.. -o $@ t_android_psogate.c
+# GANUPI: when an empty push goes first on Qualcomm's driver (vka_pushsplit.h)
+$(B)/t_android_pushsplit: t_android_pushsplit.c $(VKA)/vka_pushsplit.h | $(B)
+	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -I.. -o $@ t_android_pushsplit.c
 # Automatic defaults by driver: the rules and the "[auto]" log line (vka_auto.h; vka_dev.c auto_log)
 $(B)/t_android_auto: t_android_auto.c $(VKA)/vka_auto.h $(VKA)/vka_psogate.h | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -I.. -o $@ t_android_auto.c

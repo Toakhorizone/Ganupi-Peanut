@@ -15,6 +15,7 @@
 #include "vk_android.h"   // PEANUTS: vka_guest_enabled
 #include "vka_parts.h"   // GANUPI: a submission whole or in parts
 #include "vka_auto.h"
+#include "vka_pushsplit.h"   // PEANUTS: DM_VK_PUSH_SPLIT
 _Static_assert(VKA_DRV_QCOM == VK_DRIVER_ID_QUALCOMM_PROPRIETARY && VKA_DRV_TURNIP == VK_DRIVER_ID_MESA_TURNIP, "vka_auto.h driver IDs");
 
 // One "[auto] KEY=value because driver_id=N (name)" line for each automatic default by driver this device takes (vka_auto.h), once per run at device creation; a switch
@@ -165,6 +166,61 @@ static void desc_lock_install(const char *driver_name) {
         VLOG("descriptor writes: %s (%s; driver %s, driver ID %d, version %s%s)", vka_desc_lock_on ? "one thread at a time" : "not serialized",
              set ? (vka_desc_lock_on ? "DM_VK_DESC_LOCK=1" : "DM_VK_DESC_LOCK=0") : "Qualcomm's driver before 512.800", driver_name && *driver_name ? driver_name : "?", V.driver_id,
              V.driver_id == VK_DRIVER_ID_QUALCOMM_PROPRIETARY ? ver : "n/a", V.qcom_old ? ", before 512.800" : "");
+}
+// PEANUTS end
+// PEANUTS begin: DM_VK_PUSH_SPLIT, an empty push between an allocated set and the next push of the layout pushed last, on Qualcomm's driver (vka_pushsplit.h has why and when).
+// Under the encoder, so it sees the calls in the order the driver does. Each command buffer has its own state (g_split), since other threads record others meanwhile (texture
+// uploads, frame generation). The empty push: one sampler, a layout no shader has. DM_VK_PUSH_SPLIT=0 / 1 (live where it is installed: Qualcomm's driver, or the switch set
+// at the start)
+static PFN_vkBeginCommandBuffer g_split_begin;
+static PFN_vkCmdBindDescriptorSets g_split_sets; static PFN_vkCmdPushDescriptorSetKHR g_split_push;
+static VkPipelineLayout g_split_lay; static VkSampler g_split_smp;
+_Atomic uint64_t vka_push_splits; int vka_push_split_on;   // empty pushes so far (vka_draw.c's descriptors line)
+enum { SPLIT_CBS = 512 };
+static struct { _Atomic uintptr_t cb; vka_psplit s; } g_split[SPLIT_CBS];   // by command buffer: the handles are pooled and used again, so the table does not grow
+// cb's state (make: taken when it has none), NULL when it has none. Only the thread that records cb uses it; the encoder's ring orders the hand-over from one to the other
+static vka_psplit *split_of(VkCommandBuffer cb, int make) {
+    uintptr_t h = (uintptr_t)cb; unsigned i = (unsigned)((h >> 4) * 0x9e3779b1u >> 7) % SPLIT_CBS;
+    for (int k = 0; k < SPLIT_CBS; k++, i = (i + 1) % SPLIT_CBS) {
+        uintptr_t c = atomic_load_explicit(&g_split[i].cb, memory_order_acquire);
+        if (!c) { if (!make) return NULL; if (atomic_compare_exchange_strong(&g_split[i].cb, &c, h)) return &g_split[i].s; }
+        if (c == h) return &g_split[i].s;
+    }
+    VRED_ONCE("DM_VK_PUSH_SPLIT: more than %d command buffers; no empty pushes in the others", SPLIT_CBS);
+    return NULL;
+}
+static VkResult VKAPI_CALL split_begin(VkCommandBuffer cb, const VkCommandBufferBeginInfo *bi) {
+    vka_psplit *s = split_of(cb, 1); if (s) vka_psplit_begin(s);
+    return g_split_begin(cb, bi);
+}
+static void VKAPI_CALL split_sets(VkCommandBuffer cb, VkPipelineBindPoint bp, VkPipelineLayout l, uint32_t first, uint32_t n, const VkDescriptorSet *s, uint32_t nd, const uint32_t *d) {
+    vka_psplit *t = split_of(cb, 0); if (t) vka_psplit_set(t, bp == VK_PIPELINE_BIND_POINT_COMPUTE, first);
+    g_split_sets(cb, bp, l, first, n, s, nd, d);
+}
+static void VKAPI_CALL split_push(VkCommandBuffer cb, VkPipelineBindPoint bp, VkPipelineLayout l, uint32_t set, uint32_t n, const VkWriteDescriptorSet *w) {
+    vka_psplit *t = set ? NULL : split_of(cb, 0);
+    if (t && vka_psplit_push(t, bp == VK_PIPELINE_BIND_POINT_COMPUTE, (uint64_t)l) && VKA_ENV("DM_VK_PUSH_SPLIT", V.driver_id == VK_DRIVER_ID_QUALCOMM_PROPRIETARY)) {
+        VkDescriptorImageInfo ii = {.sampler = g_split_smp};
+        VkWriteDescriptorSet e = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_SAMPLER, .pImageInfo = &ii};
+        g_split_push(cb, bp, g_split_lay, 0, 1, &e);
+        atomic_fetch_add_explicit(&vka_push_splits, 1, memory_order_relaxed);
+    }
+    g_split_push(cb, bp, l, set, n, w);
+}
+static void push_split_install(void) {   // before vka_enc_install, after desc_lock_install (its push goes through the lock)
+    if (g_split_push || !V.push_desc || !vk.vkCmdPushDescriptorSetKHR || !vk.vkCmdBindDescriptorSets || !vk.vkBeginCommandBuffer || !VKA_ENV("DM_VK_PUSH_SPLIT", V.driver_id == VK_DRIVER_ID_QUALCOMM_PROPRIETARY)) return;
+    VkSamplerCreateInfo si = {VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
+    VkDescriptorSetLayoutBinding b = {0, VK_DESCRIPTOR_TYPE_SAMPLER, 1, VK_SHADER_STAGE_ALL, NULL};
+    VkDescriptorSetLayoutCreateInfo li = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, .flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR, .bindingCount = 1, .pBindings = &b};
+    VkDescriptorSetLayout sl; VkResult r = vk.vkCreateSampler(V.dev, &si, NULL, &g_split_smp);
+    if (!r) r = vk.vkCreateDescriptorSetLayout(V.dev, &li, NULL, &sl);
+    if (!r) { VkPipelineLayoutCreateInfo pi = {VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, .setLayoutCount = 1, .pSetLayouts = &sl}; r = vk.vkCreatePipelineLayout(V.dev, &pi, NULL, &g_split_lay); }
+    if (r) { VRED("DM_VK_PUSH_SPLIT: the empty layout: %d; draws may take a later draw's textures", r); return; }
+    g_split_begin = vk.vkBeginCommandBuffer; vk.vkBeginCommandBuffer = split_begin;
+    g_split_sets = vk.vkCmdBindDescriptorSets; vk.vkCmdBindDescriptorSets = split_sets;
+    g_split_push = vk.vkCmdPushDescriptorSetKHR; vk.vkCmdPushDescriptorSetKHR = split_push;
+    vka_push_split_on = 1;
+    VLOG("push descriptors: an empty push after an allocated set (DM_VK_PUSH_SPLIT=0: none)");
 }
 // PEANUTS end
 static int init_once(void) {
@@ -461,6 +517,7 @@ static int init_once(void) {
                             .prof_one_lane = DM_GAME_NSUBGROUP_ONE_LANE, .prof_prepass_cut = DM_GAME_NMESH_PREPASS_CUT,
                             .prof_push_desc_off = DM_GAME_PUSH_DESC_QCOM_OLD_OFF}, pdr.driverName);   // PEANUTS: push_desc_qcom_old
     desc_lock_install(pdr.driverName);   // PEANUTS: DM_VK_DESC_LOCK, before the encoder takes the push entry
+    push_split_install();   // PEANUTS: DM_VK_PUSH_SPLIT, likewise
     vka_enc_install();
     vka_gbar_install();   // on top of the encoder: sees every work command the replay records (vka_gbar.c)
     const VkPhysicalDeviceLimits *lim = &V.props.limits;

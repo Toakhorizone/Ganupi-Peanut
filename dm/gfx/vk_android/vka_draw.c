@@ -2270,6 +2270,11 @@ void vka_drv_memo_stats(char *b, size_t n) {
         size_t l = strlen(b); if (l < n) snprintf(b + l, n - l, "; descriptor writes one at a time (DM_VK_DESC_LOCK): %llu, %llu waited for the other thread", (unsigned long long)(c - c0), (unsigned long long)(w - w0));
         c0 = c; w0 = w;
     }
+    if (vka_push_split_on) {   // PEANUTS: DM_VK_PUSH_SPLIT (vka_pushsplit.h): empty pushes since the last line
+        static uint64_t e0; uint64_t e = atomic_load_explicit(&vka_push_splits, memory_order_relaxed); size_t l = strlen(b);
+        if (l < n) snprintf(b + l, n - l, "; empty pushes after an allocated set (DM_VK_PUSH_SPLIT): %llu", (unsigned long long)(e - e0));
+        e0 = e;
+    }
 }
 static VkWriteDescriptorSet g_dw[VKA_DESC_MAX] /* PEANUTS */; static uint32_t g_dwn;   // the writes that changed (push_same returns 2)
 static int push_same(VkPipelineBindPoint bp, VkPipelineLayout layout) {
