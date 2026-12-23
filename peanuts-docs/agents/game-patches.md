@@ -72,6 +72,7 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
 | `build` → `game` | Grezzo's frame controller least and most extra vsyncs behind a fixed global (Link's Awakening) | frame rate | blocked: one build on hand | checked: main 909e904af78ac1b8 (1.1.0), where the row was found; another project describes the same bytes for 1.0.1 | 1 | [The Legend of Zelda: Link's Awakening](../../dm/games/01006BB00C6F0000/README.md) | the game's own frame controller: its clamp to the two bytes and the game manager's pointer are plain code a function fingerprint could find |
 | `build` → `game` | Grezzo's frame governor enable and last-frame-slow bytes at a fixed address (Echoes of Wisdom) | frame rate | blocked: one build on hand | checked: main 9f221e1afa65ba54 (1.1.0), where the row was found | 1 | [The Legend of Zelda: Echoes of Wisdom](../../dm/games/01008CF01BAAC000/README.md) | the game's own frame governor, rewritten since Link's Awakening (no least and most bytes): the game manager is a static object the frame task's code names, which a function fingerprint could find |
 | `build` → `game` | movie player: the plain player instead of the NDVE-enhanced one | frame rate | blocked: one build on hand; the faster tensor path is translator work | judgement | 1 | [The Legend of Zelda: Ocarina of Time](../../dm/games/0400486024DEC000/README.md) | a workaround: the tensor network costs 47.5 ms of GPU a movie frame |
+| `build` → `game` | Ocarina of Time camera and 2D layer aspect callback in main v131072 | rendering | blocked: one build on hand; the projection reads are plain sead code a function fingerprint could find | judgement | 1 | [The Legend of Zelda: Ocarina of Time](../../dm/games/0400486024DEC000/README.md) | the callback reads sead's PerspectiveProjection fields, the same in every title of this engine, but its eight gates (five cameras, the HUD canvas, the movie viewport and the save picture) are fixed addresses of this build |
 | `build` → `game` | party follow above 30 fps: arrive speed-cut cap | frame rate | blocked: frame-step stubs have no function-matched form yet | judgement | 1 | [Xenoblade Chronicles: Definitive Edition](../../dm/games/0100FF500E34A000/README.md) | CharacterController::updateArriveImpl applies a per-frame 0.9 speed cut tuned for 30 fps |
 | `build` → `game` | party-follower 30 Hz history/Blueprint throttle fix (2 cuts + 4 stubs) | frame rate | blocked: helper stubs have no function-matched form yet | judgement | 1 | [OCTOPATH TRAVELER](../../dm/games/010057D006492000/README.md) | AKSPartyManager::Tick, history lookup offsets, and KSPartyCharacter::UpdateFollow Blueprint throttle are hardcoded to 30 Hz |
 | `build` → `game` | step four opening stadium crowd texture tracks | rendering | blocked: one build checked. Other stadium scenes use other tracks | checked: Sword 1.3.2 main on AYN Thor, Turnip 27.0.0-R2 at 60 fps and Game owned 30 | 1 | [Pokémon Sword](../../dm/games/0100ABF008968000/README.md) | the opening uses discrete atlas rows, and its float sampler blends between them at 60 fps |
@@ -125,7 +126,7 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
 | [The Legend of Zelda: Breath of the Wild](#the-legend-of-zelda-breath-of-the-wild) | 7 | 0 | 5 | 0 | 0 | `build` → `game` ×2 |
 | [The Legend of Zelda: Echoes of Wisdom](#the-legend-of-zelda-echoes-of-wisdom) | 0 | 0 | 0 | 0 | 1 | `build` → `game` |
 | [The Legend of Zelda: Link's Awakening](#the-legend-of-zelda-links-awakening) | 1 | 0 | 0 | 0 | 1 | `build` → `game` ×2 |
-| [The Legend of Zelda: Ocarina of Time](#the-legend-of-zelda-ocarina-of-time) | 1 | 8 | 1 | 0 | 0 | `build` → `game` ×3 |
+| [The Legend of Zelda: Ocarina of Time](#the-legend-of-zelda-ocarina-of-time) | 1 | 8 | 1 | 0 | 2 | `build` → `game` ×4 |
 | [The Legend of Zelda: Tears of the Kingdom](#the-legend-of-zelda-tears-of-the-kingdom) | 0 | 0 | 9 | 0 | 0 | `build` → `game` |
 | [Xenoblade Chronicles: Definitive Edition](#xenoblade-chronicles-definitive-edition) | 0 | 0 | 1 | 0 | 0 | `build` → `game` |
 
@@ -1312,6 +1313,7 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
 - **`build` → `game`**, rendering, blocked: one build on hand; the projection reads are plain sead code and could be found by function fingerprint, judgement: camera aspect: the 3D cameras follow the picture shape (Game settings > Aspect ratio). Sead::PerspectiveProjection is the same in every title of this engine, but the five read sites are fixed addresses of this build
 - **`build` → `game`**, frame rate, blocked: the controller is found by its fixed address; one build on hand, judgement: frame step: the frame-rate controller's interval and fps from the host. The game's own 30 fps mode (interval 2), chosen by the host's step so presentation and game time agree
 - **`build` → `game`**, frame rate, blocked: one build on hand; the faster tensor path is translator work, judgement: movie player: the plain player instead of the NDVE-enhanced one. A workaround: the tensor network costs 47.5 ms of GPU a movie frame
+- **`build` → `game`**, rendering, blocked: one build on hand; the projection reads are plain sead code a function fingerprint could find, judgement: Ocarina of Time camera and 2D layer aspect callback in main v131072. The callback reads sead's PerspectiveProjection fields, the same in every title of this engine, but its eight gates (five cameras, the HUD canvas, the movie viewport and the save picture) are fixed addresses of this build
 
 - **v131072 `main`** `e0f3ccfa…` ([patches.tsv:8](../../dm/games/0400486024DEC000/patches.tsv#L8))
   - cut `+0x3b5f524`: movie player: cbz w8 → b main+0x3b5f548 (the plain player, without the NDVE tensor network)
@@ -1324,6 +1326,8 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
   - gate 23839 at `+0x3b5c758`: movie layer draw, after its viewport struct at x29-0x28 is built (ldp x9,x8,[x19,#0x18]); the viewport pulled into the middle 16:9
   - gate 24607 at `+0x284824`: save picture: the viewport helper's SetViewport call (ldr x8,[x8]; x1..x4 = x, y, w, h); the middle 16:9 fills the texture
   - frame step `+0x3b4f074`: frame step: the frame-rate controller's interval and fps follow the host's vsyncs (state page target fps; 0 = the game's own choice)
+  - host [oot_wide.c:37](../../dm/host/android/oot_wide.c#L37): build check
+  - host [oot_wide.c:38](../../dm/host/android/oot_wide.c#L38): build check
 
 ### The Legend of Zelda: Tears of the Kingdom
 
