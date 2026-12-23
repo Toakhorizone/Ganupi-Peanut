@@ -75,7 +75,10 @@ final class ResPresets {
     static List<Preset> presets(Profile p) { return p == null ? Collections.emptyList() : parse(p.presets); }
 
     /** The subtitle of the Resolution setting, the same in Game settings and the in-game panel: what it sets, and when each part applies */
-    static final String NOTE = "Window and 3D picture together; lower is faster and softer. In a running game the window changes at once, the 3D picture the next time the game starts.";
+    static final String NOTE = "The size the game draws at, not the size of your screen: that is Output resolution. Window is the whole picture with its menus, 3D is the scene in it; lower is faster and softer. In a running game the window changes at once, the 3D picture the next time the game starts.";
+
+    /** GANUPI: the row of a game that has a Resolution without presets (owner 2026-12-22: is it the game's size or the screen's?) */
+    static final String GAME_NOTE = "The size the game draws at, not the size of your screen: that is Output resolution. Higher is sharper and heavier.";
 
     /** One choice as both lists show it: "Quality (game default, recommended for this phone)" over its second line */
     static String itemText(Preset p, boolean dflt, boolean recommended) {

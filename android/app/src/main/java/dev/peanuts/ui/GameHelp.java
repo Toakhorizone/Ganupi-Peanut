@@ -18,14 +18,14 @@ public final class GameHelp {
         Map<String, String> m = new HashMap<>();
         // Graphics
         m.put("GPU driver", "The Vulkan driver this game runs on. A driver picked here is for this game only; Default follows Settings.");
-        m.put("Resolution", "The size the game draws at. Higher is sharper and needs more of the GPU. From the next start.");
+        m.put("Resolution", "The size the game draws at, not the size of your screen (Output resolution). Higher is sharper and needs more of the GPU. From the next start.");
         m.put("Window", "The size of the game's window, set apart from its 3D scene. For testers.");
         m.put("3D scene", "The size of the game's 3D scene inside its window. Menus and text stay sharp. From the next start.");
         m.put("Console mode", "Docked draws as on a TV, up to 1080p. Handheld draws as on the Switch's own screen, which is lighter, and turns on its touch screen.");
         m.put("CRT filter", "Draws the picture as a CRT shows it: scanlines, a mask and a vignette. Default follows Settings; the quick menu changes it live.");
         m.put("Settings profile", "Global, the default, uses Settings › Graphics for every game; This game keeps its own graphics settings. The profile in use shows beside the title.");
         m.put("Picture preset", "Sets Console mode, Resolution scale and Output resolution together, from the sharpest picture to the lightest. The Upscaler stays yours. From the next start.");
-        m.put("Output resolution", "The size the upscaler draws the picture at. The screen's own hardware scales it on to the whole screen, so a smaller size is lighter. From the next start.");
+        m.put("Output resolution", "The size of the finished picture, which the upscaler makes from the game's smaller one. The screen scales it to its own size, so smaller is lighter. From the next start.");
         m.put("Resolution scale", "Draws the game's picture at a multiple of the size it asks for. Above 1x is sharper and heavier, below 1x is lighter. From the next start.");
         m.put("Upscaler", "How the game's picture is scaled up to the screen. FSR and SGSR also sharpen it. It changes at once in a running game.");
         m.put("Motion clarity", "How much of the frames before the upscaler keeps. Steady hides shimmer, Clear shows less ghosting.");

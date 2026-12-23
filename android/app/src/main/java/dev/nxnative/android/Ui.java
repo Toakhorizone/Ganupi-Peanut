@@ -553,6 +553,7 @@ final class Ui {
         final TextView title, value, status, tag, badge, note;   // tag: Recommended / Changed (Ui.tag); badge: a fixed label such as Experimental; note: a muted line under them
         final TextView tile;
         private final LinearLayout tags;   // the line of the badge and the tag
+        CharSequence about;   // GANUPI: the row's own explanation, kept while a recommendation changes its note (GameSettings.track, decorate)
         Switch toggle;
 
         Setting(Context c, String emoji, String title, View.OnClickListener l) {

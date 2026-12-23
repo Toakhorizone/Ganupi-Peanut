@@ -114,6 +114,7 @@ When something goes wrong, start at [Troubleshooting](../troubleshooting/README.
 - [What frame rate do games run at?](playing.md#what-frame-rate-do-games-run-at)
 - [Is there frame generation or upscaling?](playing.md#is-there-frame-generation-or-upscaling)
 - [Can I choose docked or handheld mode?](playing.md#can-i-choose-docked-or-handheld-mode)
+- [Resolution, Resolution scale, Output resolution: which is which?](playing.md#resolution-resolution-scale-output-resolution-which-is-which)
 - [Can I make a game sharper, or lighter, than its own resolution?](playing.md#can-i-make-a-game-sharper-or-lighter-than-its-own-resolution)
 - [What do Fit, Stretch and Fill the screen do?](playing.md#what-do-fit-stretch-and-fill-the-screen-do)
 - [Is there a CRT look?](playing.md#is-there-a-crt-look)

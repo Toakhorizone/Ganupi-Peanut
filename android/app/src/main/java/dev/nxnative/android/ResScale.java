@@ -17,7 +17,9 @@ final class ResScale {
     private static final String[] NAMES = {"0.5x", "0.75x", "1x (the game's own)", "1.25x", "1.5x", "2x"};
     private static final String[] SHORT = {"0.5x", "0.75x", "1x", "1.25x", "1.5x", "2x"};
     private static final String[] VALUE = {"0.5", "0.75", "1", "1.25", "1.5", "2"};   // DM_RES_SCALE's values
-    static final String NOTE = "The size the game's picture is drawn at. Above 1x is sharper and heavier, below 1x is lighter. From the next start.";
+    static final String NOTE = "Multiplies the size the game draws at; your screen's size is Output resolution. Above 1x is sharper and heavier, below 1x is lighter. From the next start.";
+    /** GANUPI: a game with Resolution presets lowers its own 3D picture under load, so 1x alone does not keep it sharp (Ocarina of Time in the forest: 1536x864 down to 683x384) */
+    static final String NOTE_OWN = " 1x is the size this game picks, and it lowers its 3D picture while a place is heavy; Resolution above can hold it at one size.";
 
     private static int index(int quarters) {
         for (int i = 0; i < QUARTERS.length; i++) if (QUARTERS[i] == quarters) return i;
@@ -61,7 +63,7 @@ final class ResScale {
                 done.run();
             }).setNegativeButton("Cancel", null).show();
         }).value(SHORT[index(quarters(a, id))] + (own(a, id) ? "" : " (default)")).chevron(a);
-        return s.note(NOTE);
+        return s.note(ResPresets.presets(Profile.of(id)).isEmpty() ? NOTE : NOTE + NOTE_OWN);   // GANUPI: NOTE_OWN
     }
 
     /** GANUPI: Settings' value, as its row shows it */

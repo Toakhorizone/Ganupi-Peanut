@@ -96,6 +96,7 @@ The defaults for every game are in Settings › Controls:
 - **On-screen controller**: a page of its own for the touch controls over the game: the layout and its editor, **Show** (**Auto**,
   the default, hides them once you use a controller; **On** or **Off**), the **Show / hide button** at the top centre of the game,
   and their size, opacity and vibration. More in [Settings: Controls](../Settings-Controls.md).
+- **Button icons in games**: which buttons a game draws in its own menus, the Switch's or a PlayStation controller's. From the next start.
 - **Controller: in-game panel**: what opens the game menu on a controller: **Home, or hold − and + (half a second)**, **Home button only**,
   **Hold − and + only (half a second)** or **Off**.
 - **Quick menu button**: a button of your own for the quick menu (next question).
@@ -178,6 +179,23 @@ scene or their next start.
 
 A few games are fixed to Handheld because they need the touch screen or the pointer: their row says **Handheld: this game needs it (touch or
 pointer)**. Games whose own **Resolution** sets the mode have no Console mode row.
+
+### Resolution, Resolution scale, Output resolution: which is which?
+
+Two are about the game, one is about your screen. All three are in the game's **Graphics** area:
+
+- **Resolution** is the size the game draws at. It does not depend on your screen. Some games have it, with choices of their own: the window is the
+  whole picture with its menus, 3D is the scene in it.
+- **Resolution scale** multiplies that size.
+- **Output resolution** is the size of the finished picture for your screen. The upscaler makes it from the game's smaller picture, and the
+  screen's own hardware scales it to the whole screen.
+
+A game that lowers its own picture while a place is heavy can look soft at **1x** too. If its **Resolution** offers a choice with a fixed 3D size
+(**Balanced** in The Legend of Zelda: Ocarina of Time), that choice keeps it sharp.
+
+**Picture preset**, above them, sets **Console mode**, **Resolution scale** and **Output resolution** together, from the sharpest picture to the
+lightest. **Settings profile** says whose graphics settings a game uses: **Global** follows Settings › Graphics, **Custom** keeps the game's own.
+Changing a graphics row on a game's page makes it **Custom**. Choosing **Global** again moves the game's choices to Settings, for every game.
 
 ### Can I make a game sharper, or lighter, than its own resolution?
 

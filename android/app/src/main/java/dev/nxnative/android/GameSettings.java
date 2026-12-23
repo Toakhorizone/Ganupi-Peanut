@@ -194,7 +194,7 @@ final class GameSettings {
             }
         } else {
             if (prof != null && prof.hasResolution())   // only where it does something: a profile with window_fn or graphics_scale rows
-                picture.add(new Ui.Setting(a, "🖼️", "Resolution", v -> resolution(a, g, again)).value(windowLabel(a, id)).chevron(a));
+                picture.add(new Ui.Setting(a, "🖼️", "Resolution", v -> resolution(a, g, again)).value(windowLabel(a, id)).note(ResPresets.GAME_NOTE).chevron(a));
             if (!SceneRes.presets(prof).isEmpty())   // a profile with scene_scale rows but no presets: the 3D scene below the window by the game's own palette (SceneRes)
                 picture.add(prepared(new Ui.Setting(a, "🎬", "3D scene", v -> scene(a, g, again)), sceneValue(a, g, SceneRes.presets(prof))).chevron(a));
         }
@@ -521,13 +521,15 @@ final class GameSettings {
     }
 
     /** Registers a row of a recommended setting: refresh gives it its tag and its "Recommended: …" line */
-    private static Ui.Setting track(java.util.Map<String, Ui.Setting> rows, String setting, Ui.Setting s) { rows.put(setting, s); return s; }
+    private static Ui.Setting track(java.util.Map<String, Ui.Setting> rows, String setting, Ui.Setting s) { rows.put(setting, s); s.about = s.note.getText(); return s; }   // GANUPI: about, the row's own explanation (decorate keeps it)
 
     /** A recommended setting's row: the tag before its value (Recommend.tag: Recommended, or Changed in the warning tint) and, when changed, a muted "Recommended: <short name>" line */
     static void decorate(MainActivity a, String id, Ui.Setting row, Recommend.State st) {
         String t = Recommend.tag(st);
         row.tag(a, t, "Changed".equals(t));
-        row.note(st.changed() ? "Recommended: " + Prefs.recName(a, id, st.setting, st.recommended) : null);
+        String rec = st.changed() ? "Recommended: " + Prefs.recName(a, id, st.setting, st.recommended) : null;
+        boolean own = row.about != null && row.about.length() > 0;   // GANUPI: the row's own explanation stays (Resolution lost it here)
+        row.note(!own ? rec : rec == null ? row.about : rec + "\n" + row.about);
     }
 
     static final String[] GPU_TS = {"segment", "submission"};

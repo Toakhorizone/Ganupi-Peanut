@@ -13,7 +13,7 @@ final class OutputRes {
     private static final int[] LINES = {0, 1600, 1440, 1200, 1080, 900, 720};
     private static final String[] NAMES = {"Screen (full size)", "1600p", "1440p", "1200p", "1080p", "900p", "720p"};
     private static final String[] SHORT = {"Screen", "1600p", "1440p", "1200p", "1080p", "900p", "720p"};
-    static final String NOTE = "The size the upscaler draws the picture at, in lines. The screen's own hardware scales it on to the whole screen, so below the screen's size the GPU does less work. From the next start.";
+    static final String NOTE = "The size of the finished picture for your screen, not the size the game draws at: the upscaler enlarges the game's picture to this many lines. The screen's own hardware scales it on to the whole screen, so below the screen's size the GPU does less work. From the next start.";
 
     private static int index(int lines) {
         for (int i = 0; i < LINES.length; i++) if (LINES[i] == lines) return i;
