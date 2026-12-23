@@ -16,6 +16,7 @@
 #include "romfs_image.h"
 #include "nup_image.h"
 #include "../peanuts/peanuts_nsp.h"   // PEANUTS: DM_ROMFS=nsp:<dump>[|<dump>]: the RomFS read straight from the player's dumps (an image whose file entries have IMG_ENT_NSP)
+#include "arc_overlay.h"      // PEANUTS: mods' loose files inside a Monolith archive
 #include "save_sync.h"
 
 // Every take-over in this file runs on the big host stack (hle_bigstack.c): path buffers are sized by PATH_MAX and one file open takes 6-7 KB of stack, while a game's save thread can have as little as 8 KB (Super Mario 3D World + Bowser's Fury)
@@ -1405,6 +1406,19 @@ static int64_t img_serve(romfs_img *img, int64_t k, const char *path) {
 // PEANUTS end
 // Xbox button labels (DM_XBOX_LABELS=1, below h_fs_GetFileOpenMode): a font archive the game opens is served patched from memory; -1 when it is not one or the patch did not apply
 static int labels_open(const char *path, int mode);
+// PEANUTS begin: mods' loose files inside a Monolith archive (arc_overlay.h). arc_opened runs at each open of an image's <name>.arh or <name>.ard and notes the handle when mods have
+// files of that archive; arc_of finds the note at a read or a size query. Without such an open g_arc_n stays 0, which is all other games pay
+typedef struct { uint64_t h; const arc_ext *x; int arh; } arc_note;
+static arc_note g_arc[256]; static _Atomic int g_arc_n; static pthread_mutex_t g_arc_lock = PTHREAD_MUTEX_INITIALIZER;
+static __thread int g_arc_busy;   // arc_get is reading the archive's own size and index: every open of one image file gives the same handle, so a note may already stand on it
+static void arc_opened(const char *path, uint64_t h);
+static const arc_ext *arc_of(uint64_t h, int *arh) {
+    if (!atomic_load_explicit(&g_arc_n, memory_order_acquire) || g_arc_busy) return NULL;
+    const arc_ext *x = NULL; pthread_mutex_lock(&g_arc_lock);
+    for (int i = 0, n = atomic_load(&g_arc_n); i < n; i++) if (g_arc[i].h == h) { x = g_arc[i].x; *arh = g_arc[i].arh; break; }
+    pthread_mutex_unlock(&g_arc_lock); return x;
+}
+// PEANUTS end
 // PEANUTS begin: use detached image slot (si, gen) and img_get_handle_ref without g_path_lock
 static void img_ref_cleanup(int *si) { if (*si >= 0) img_put_ref(*si); }
 HLE_FORCE("_ZN2nn2fs8OpenFileEPNS0_10FileHandleEPKci", "fsp-srv → open(2)", Result, h_fs_OpenFile, uint64_t *out, const char *path, int mode) { dm_thread_service_request();
@@ -1425,6 +1439,7 @@ HLE_FORCE("_ZN2nn2fs8OpenFileEPNS0_10FileHandleEPKci", "fsp-srv → open(2)", Re
             if (!nup_z_get(m, ent->a, why, sizeof why)) { LOG("[RED] fs %s: cannot decompress it from %s: %s", path, ((nup_aux *)m->aux)->what, why); img_put_ref(si); return RES_FAIL; }
         }
         *out = FH_OUT(IMG_HANDLE(si, gen, k));
+        arc_opened(path, IMG_HANDLE(si, gen, k));   // PEANUTS
         fslog_img_open(si, k, path);   // DM_FSLOG names image files (fslog_img_open above)
         if (g_flag.fs) LOG("fs open [%.2fs] %s mode=%d → image entry %lld", (now_ns() - g_t0_ns) / 1e9, path, mode, (long long)k);
         return RES_OK;
@@ -1458,6 +1473,18 @@ HLE_FORCE("_ZN2nn2fs8ReadFileEPmNS0_10FileHandleElPvm", "fsp-srv → pread(2)", 
         if (!img_get_handle_ref(h, &img_si, &img_k)) { *out = 0; return RES_FAIL; }
         romfs_img *m = g_imgs[img_si].img;
         const img_ent *x = &m->e[img_k];
+        int ax_arh = 0; const arc_ext *ax = arc_of(h, &ax_arh);   // an archive that mods have files of: its patched index, and the mods' files past its end
+        if (ax && off >= 0 && (ax_arh || (uint64_t)off >= x->b)) {
+            uint64_t f0 = now_ns(), end = ax_arh ? ax->arh_n : ax->end;
+            size_t n = (uint64_t)off >= end ? 0 : end - (uint64_t)off < sz ? (size_t)(end - (uint64_t)off) : sz;
+            dm_guest_write_prepare(buf, n);
+            if (ax_arh) memcpy(buf, ax->arh + off, n);
+            else if (!arc_read(ax, (uint64_t)off, buf, n, &n)) {
+                static _Atomic int said; if (said++ < 8) LOG("[RED] fs ReadFile: a mod's file inside an archive cannot be read (%zu bytes at %lld): %s", sz, (long long)off, strerror(errno));
+                *out = 0; return RES_FAIL;
+            }
+            *out = n; fs_stat_note(1, f0, n); return RES_OK;
+        }
         fd = m->fd; base = (int64_t)x->a;
         sz = off < 0 || (uint64_t)off >= x->b ? 0 : (size_t)(x->b - off) < sz ? (size_t)(x->b - off) : sz;
         if (x->flags & IMG_ENT_ZSTD) {   // a compressed NUP file: its decompressed bytes, held by the open (one more reference for this read, in case the game reads a closed handle)
@@ -1555,7 +1582,9 @@ HLE_FORCE("_ZN2nn2fs11GetFileSizeEPlNS0_10FileHandleE", "fsp-srv → fstat(2)", 
     if (IMG_H(h)) {
         int si __attribute__((cleanup(img_ref_cleanup))) = -1; uint32_t k = 0;
         if (!img_get_handle_ref(h, &si, &k)) return RES_FAIL;
-        *out = (int64_t)g_imgs[si].img->e[k].b; return RES_OK;
+        *out = (int64_t)g_imgs[si].img->e[k].b;
+        int arh = 0; const arc_ext *ax = arc_of(h, &arh); if (ax && !arh) *out = (int64_t)ax->end;   // the archive with the mods' files past its end
+        return RES_OK;
     }
     // PEANUTS end
     if (atomic_load(&g_ftxn[(int)h & 0xffff])) dm_thread_save_request();   // PEANUTS: save fd only (#299)
@@ -1776,6 +1805,49 @@ out:
 #else
 static int labels_open(const char *path, int mode) { (void)path; (void)mode; return -1; }
 #endif
+
+// ---------- Mods' files inside a Monolith archive (arc_overlay.h; DM_ARC_OVERLAY=0 turns it off) ----------
+// PEANUTS begin
+typedef struct { char stem[256]; int64_t arh_n, ard_n; arc_ext *x; } arc_known;   // stem: the archive's guest path without .arh / .ard; x NULL: no mod has a file of it
+static arc_known g_arc_known[32]; static int g_arc_nknown;
+static pthread_mutex_t g_arc_make = PTHREAD_MUTEX_INITIALIZER;
+static const arc_ext *arc_get(const char *stem) {   // under g_arc_make, g_arc_busy set
+    char p[300]; uint64_t h = 0; int64_t an = 0, dn = 0;
+    snprintf(p, sizeof p, "%s.ard", stem); if (h_fs_OpenFile(&h, p, MODE_READ) != RES_OK) return NULL;
+    Result r = h_fs_GetFileSize(&dn, h); h_fs_CloseFile(h); if (r != RES_OK) return NULL;
+    snprintf(p, sizeof p, "%s.arh", stem); if (h_fs_OpenFile(&h, p, MODE_READ) != RES_OK) return NULL;
+    if (h_fs_GetFileSize(&an, h) != RES_OK || an < 48 || an > (256 << 20)) { h_fs_CloseFile(h); return NULL; }
+    for (int i = 0; i < g_arc_nknown; i++)
+        if (!strcmp(g_arc_known[i].stem, stem) && g_arc_known[i].arh_n == an && g_arc_known[i].ard_n == dn) { h_fs_CloseFile(h); return g_arc_known[i].x; }
+    uint64_t t0 = now_ns(); size_t got = 0; uint8_t *d = malloc((size_t)an);
+    if (d) r = h_fs_ReadFile(&got, h, 0, d, (size_t)an);
+    h_fs_CloseFile(h);
+    if (!d || r != RES_OK || got != (size_t)an) { free(d); return NULL; }
+    static arc_index ix; static int made; if (!made) { arc_index_make(&ix, getenv("DM_ROMFS_OVERLAY")); made = 1; }
+    const char *why = NULL, *sl = strrchr(stem, '/'), *name = sl ? sl + 1 : strchr(stem, ':') + 1;
+    arc_ext *x = ix.oom ? NULL : arc_patch(d, (size_t)an, (uint64_t)dn, name, &ix, &why); free(d);
+    if (ix.oom || why) LOG("[RED] fs mods: %s.arh: %s: the mods' files are not used in it", stem, ix.oom ? "out of memory" : why);
+    else LOG("fs mods: %s.arh: %zu of its files come from the mods (%.0f ms)", stem, x ? x->nf : (size_t)0, (now_ns() - t0) / 1e6);
+    if (g_arc_nknown < (int)(sizeof g_arc_known / sizeof *g_arc_known)) { arc_known *a = &g_arc_known[g_arc_nknown++]; strlcpy(a->stem, stem, sizeof a->stem); a->arh_n = an; a->ard_n = dn; a->x = x; }
+    else { arc_ext_free(x); x = NULL; LOG("[RED] fs mods: %s.arh: too many archives", stem); }
+    return x;
+}
+static void arc_opened(const char *path, uint64_t h) {
+    if (g_arc_busy) return;
+    size_t n = strlen(path); if (n < 6 || n > 250 || memcmp(path + n - 4, ".ar", 3) || (path[n - 1] != 'h' && path[n - 1] != 'd') || !strchr(path, ':')) return;
+    const char *o = getenv("DM_ROMFS_OVERLAY"), *e = getenv("DM_ARC_OVERLAY"); if (!o || !*o || (e && *e == '0')) return;
+    char stem[256]; memcpy(stem, path, n - 4); stem[n - 4] = 0;
+    pthread_mutex_lock(&g_arc_make); g_arc_busy = 1; const arc_ext *x = arc_get(stem); g_arc_busy = 0; pthread_mutex_unlock(&g_arc_make);
+    if (!x) return;
+    pthread_mutex_lock(&g_arc_lock);
+    int c = atomic_load(&g_arc_n), i = 0;
+    while (i < c && g_arc[i].h != h) i++;
+    if (i == c) for (i = 0; i < c && g_imgs[IMG_M(g_arc[i].h)].gen == IMG_G(g_arc[i].h); i++) {}   // the note of an image that is no longer mounted is free
+    if (i < (int)(sizeof g_arc / sizeof *g_arc)) { g_arc[i] = (arc_note){h, x, path[n - 1] == 'h'}; if (i == c) atomic_store_explicit(&g_arc_n, c + 1, memory_order_release); }
+    else LOG("[RED] fs mods: %s: too many open archives, the mods' files are not used in it", path);
+    pthread_mutex_unlock(&g_arc_lock);
+}
+// PEANUTS end
 
 // ---------- Path operations ----------
 HLE_FORCE("_ZN2nn2fs10CreateFileEPKcl", "fsp-srv → open(O_CREAT|O_EXCL)+ftruncate", Result, h_fs_CreateFile, const char *path, int64_t sz) { dm_thread_service_request();

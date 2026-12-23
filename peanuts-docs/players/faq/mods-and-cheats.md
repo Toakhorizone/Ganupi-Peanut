@@ -30,6 +30,11 @@ made to be extracted to the card's root (`engage/mods/<name>/`). The game sees t
 which mods with code do, and what the game writes there goes into its own SD card folder. A plugin among them (an `.nro` file)
 makes the mod one with code, which needs a [build with mods](#what-is-a-build-with-mods).
 
+The Xenoblade Chronicles games keep nearly all their files inside two big ones (`bf3.arh` and `bf3.ard`). A mod with loose files for
+them (`romfs/bdat/...`, `romfs/chr/...`) needs a loader plugin on a console; here it works without one, in the game and in its DLC.
+Only files the game already has can be replaced. Text tables must be made for your version of the game: names are read by row
+number, so tables of another version show the wrong names.
+
 What the app refuses, with the reason, installing nothing:
 
 - A mod whose code is made for a 32-bit version of the game. The app plays only the games' 64-bit versions, so that code cannot

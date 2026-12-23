@@ -48,6 +48,16 @@ that follows the view's aspect: it is given the 16:9 of the UI canvas, or the wo
 - Not seen with Fill: 60 fps, chain attacks, Items, gem and class screens, the Event Theater, later chapters, Future Redeemed.
 - The log has `transform feedback from a geometry or tessellation stage: not captured` in these scenes (that draw is skipped); nothing was seen missing.
 
+## Mods inside `bf3.arh` / `bf3.ard` (GANUPI, 2026-12-23)
+
+- The game opens only the archives, so a mod's loose `romfs/bdat/gb/...` was never read. `dm/host/arc_overlay.h` patches the ARH1 index in memory as the game opens it
+  (`fs mods: rom:/bf3.arh: <n> of its files come from the mods` in the log); `DM_ARC_OVERLAY=0` turns it off.
+- `game/{battle,field,menu,quest,system}.bdat` are in `bf3` and again, with more rows, in the add-ons' archives, and the game's tables name their texts by row number.
+  A text mod made for another version (the Switch 2 Edition's, for one) has other rows: put its strings into this version's tables by label. A mod may hold one file per
+  archive, `romfs/<archive>/<path>` (`romfs/bf3_dlc04/bdat/gb/game/menu.bdat`), which wins over `romfs/<path>` there.
+- Tested on a Lenovo TB323FU (Adreno 840), Turnip 27.0.0-R4, Ganupi 1.3.1.9, 2.2.1, a text mod of 3,935 files: title, loading tips, field, main and System menus, the opening's
+  subtitles; 30 fps, no crash. Not seen: later chapters, item and class names, Future Redeemed.
+
 ## Profile and memory
 
 - The NPDM declares a 32 MB system resource. Memory is committed through address
