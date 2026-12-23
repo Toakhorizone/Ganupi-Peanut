@@ -131,7 +131,7 @@ KNOWN_GAME_KEYS = {
     'link_play', 'mem_alias', 'mem_map_limit', 'mem_reserve',
     'mem_stack', 'mem_used', 'mesh_prepass_cut', 'mesh_vegetation_cut', 'modules', 'nacp_languages', 'name', 'nro_build', 'op_mode',
     'option', 'option_group', 'option_patch', 'package', 'perf_mode', 'present_interval', 'program_id',
-    'push_desc_qcom_old', 'recommend', 'render_base', 'render_cond', 'res_preset',
+    'pso_prep', 'push_desc_qcom_old', 'recommend', 'render_base', 'render_cond', 'res_preset',
     'res_preset_from', 'romfs_check', 'romfs_marker', 'romfs_substitute', 'sb_gw', 'scene_arg', 'scene_output', 'scene_scale',
     'scene_scale_palette', 'shader_groups', 'shader_key_skip', 'shader_note', 'shader_versions', 'skip_layers',
     'stdalloc_cap', 'subgroup_one_lane', 'sys_resource', 'tex_dirty_upload', 'tex_flush_upload',

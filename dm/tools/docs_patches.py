@@ -242,6 +242,8 @@ SWITCH_BINDING = [
      'why': "a warning before the start, not what makes the game run: the game is known to stop at boot with Android's fallback font"}),
     ('nacp_languages', '', {'what': "the languages the game's control data lists, for a game file without control data (Android)", 'now': 'game', 'goal': 'game', 'purpose': 'runtime',   # GANUPI
      'why': "a fact of the game's release: given a language it has no data for, the game stops at boot"}),
+    ('pso_prep', '', {'what': "the start leaves out the profile's shader pairs and makes only the recorded pipelines (Android)", 'now': 'game', 'goal': 'game', 'purpose': 'frame rate',   # GANUPI
+     'why': 'a choice of start time per game: tens of thousands of pairs, while the recorded pipelines cover what it draws'}),
     ('op_mode', '', {'what': 'the operation mode at start', 'now': 'game', 'goal': 'game', 'purpose': 'runtime', 'why': "the game's controls (handheld: the touch screen instead of a gyro pointer)"}),
 ]
 
