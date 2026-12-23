@@ -29,7 +29,8 @@ public final class ModRuntime {
     private ModRuntime() {}
 
     /** A game's mods folder: <game home>/mods, beside its .nup (owner, 2026-11-13: mods next to the game's build): <build folder>/<title ID>/mods for a
-     *  game in a build folder, <game folder>/<Name>/mods beside the .nup and <title ID>-work otherwise */
+     *  game in a build folder, <game folder>/<Name>/mods beside the .nup and <title ID>-work otherwise. Several .nup files in one folder share it, each game
+     *  with its own mods of it ({@link ModStore#list}) */
     public static File modsRoot(File gameHome) { return new File(gameHome, "mods"); }
 
     /** Pure home selection for {@link #home}: uses {@code NspDirect.gameHome(builtGame)} when the built game exists or is a picked-.nup stand-in
@@ -74,8 +75,66 @@ public final class ModRuntime {
     }
 
     /** The mods currently installed for this title, highest priority (wins first) first. A port between two versions of its mod kit is finished before anything reads
-     *  it, and is no mod while it cannot be ({@link PortInstall#settle}) */
+     *  it, and is no mod while it cannot be ({@link PortInstall#settle}). A mod that does not say its game (added before mod.json had the title ID) is this
+     *  game's while the folder has no other game; beside another game's file it is no game's, so not here but in Mod Manager ({@link #strays}), which gives it
+     *  one ({@link ModStore#setGame}). Before, every game of the folder started with it, and its files replaced theirs. Nothing is written here; a code mod a game
+     *  was built with is that game's already ({@link #claimBuilt}), and one that is left out here stops Play ({@link #unclaimed}) */
     public static List<ModStore.Mod> mods(File gameHome, String titleId) {
+        List<ModStore.Mod> l = settled(gameHome, titleId);
+        if (titleId != null && l.stream().anyMatch(m -> m.titleId == null) && otherGameIn(gameHome, titleId)) l.removeIf(m -> m.titleId == null);
+        return l;
+    }
+
+    /** The enabled code mods {@link #mods} leaves out: they do not say their game, and the folder has another game's file. The game's save may be the one made with
+     *  them, and a start without them can write over it (issue #514): Play asks for their game first (dev.peanuts.settings.ModsSection.packToPlay) */
+    public static List<ModStore.Mod> unclaimed(File gameHome, String titleId) {
+        List<ModStore.Mod> l = titleId == null ? new java.util.ArrayList<>() : ModStore.enabledCodeMods(settled(gameHome, titleId));
+        l.removeIf(m -> m.titleId != null);
+        if (!l.isEmpty() && !otherGameIn(gameHome, titleId)) l.clear();
+        return l;
+    }
+
+    /**
+     * The {@link #unclaimed} code mods become the game's that has the build with mods made from them (built: whether a variant id has a pack): it was played with
+     * them, so its save is theirs. Another game's file that came into the folder took them from it, and it started without them on that save. Looked for among all
+     * games of the folder, so that the others start as before. No game has that build, or two games have one: nothing is written, and Play asks. Only the
+     * title ID is written, their switch and place stay. The ones that are still no game's
+     */
+    public static synchronized List<ModStore.Mod> claimBuilt(File gameHome, String titleId, java.util.function.Predicate<String> built) {
+        List<ModStore.Mod> l = unclaimed(gameHome, titleId);
+        if (l.isEmpty()) return l;
+        java.util.Set<String> ids = new java.util.LinkedHashSet<>();
+        ids.add(titleId.toUpperCase(java.util.Locale.ROOT));
+        ids.addAll(games(gameHome));
+        String owner = null;
+        for (String id : ids) {
+            if (!built.test(ModStore.variantId(id, ModStore.enabledCodeMods(settled(gameHome, id))))) continue;
+            if (owner != null && !ModStore.sameGame(owner, id)) return l;
+            if (owner == null) owner = id;
+        }
+        if (owner == null) return l;
+        String of = owner;
+        l.removeIf(m -> {
+            m.titleId = of;
+            m.order = m.savedOrder;
+            try { ModStore.save(m); return true; } catch (IOException e) { return false; }
+        });
+        return l;
+    }
+
+    /** The mods in a game home that none of these games (the ones the app knows there) lists: a mod without a game in a folder of several games, and a mod of a
+     *  game the app does not know (Mod.titleId says which). For Mod Manager (dev.peanuts.ui.ModManager) */
+    public static List<ModStore.Mod> strays(File gameHome, java.util.Collection<String> titleIds) {
+        List<ModStore.Mod> l = settled(gameHome, null);
+        if (l.isEmpty()) return l;
+        boolean shared = false;
+        for (String id : titleIds) if (otherGameIn(gameHome, id)) { shared = true; break; }
+        boolean one = !shared && !titleIds.isEmpty();
+        l.removeIf(m -> m.titleId == null ? one : titleIds.stream().anyMatch(id -> ModStore.sameGame(m.titleId, id)));
+        return l;
+    }
+
+    private static List<ModStore.Mod> settled(File gameHome, String titleId) {
         if (gameHome == null) return new java.util.ArrayList<>();
         List<ModStore.Mod> l = ModStore.list(modsRoot(gameHome), titleId);
         boolean changed = false;
@@ -83,6 +142,46 @@ public final class ModRuntime {
         if (changed) l = ModStore.list(modsRoot(gameHome), titleId);
         l.removeIf(m -> PortInstall.pending(m.dir));
         return l;
+    }
+
+    /** Whether a game home holds another game's file than titleId's. A file that cannot be read is no game; an update or an add-on in a file of its own is its game's */
+    static boolean otherGameIn(File gameHome, String titleId) {
+        File[] files = gameHome.listFiles();
+        if (files != null) for (File f : files) {
+            List<String> ids = titles(f);
+            if (!ids.isEmpty() && ids.stream().noneMatch(id -> id.regionMatches(true, 2, titleId, 2, 11) || ModStore.addOnIndex(id, titleId) > 0)) return true;
+        }
+        return false;
+    }
+
+    /** The title IDs the game files of a game home have, each once: its games', and their updates' and add-ons' */
+    public static java.util.Set<String> games(File gameHome) {
+        java.util.Set<String> out = new java.util.LinkedHashSet<>();
+        File[] files = gameHome.listFiles();
+        if (files != null) for (File f : files) for (String id : titles(f)) out.add(id.toUpperCase(java.util.Locale.ROOT));
+        return out;
+    }
+
+    /** The title IDs of a game file's packages, or of a direct NSP/XCI folder; empty for anything else (the "._" files a Mac leaves on a card too).
+     *  {@code Nup.peek(File)} by reflection: a .nup's header alone */
+    private static List<String> titles(File f) {
+        List<String> out = new java.util.ArrayList<>();
+        try {
+            if (dev.peanuts.build.NspDirect.isDirect(f)) out.add(dev.peanuts.build.NspDirect.read(f).titleId);
+            else if (!f.getName().startsWith(".") && (f.getName().endsWith(".nup") || f.getName().endsWith(".nsp")) && f.isFile()) {
+                java.lang.reflect.Method peek = Class.forName("dev.nxnative.android.Nup").getDeclaredMethod("peek", File.class);
+                peek.setAccessible(true);
+                Object nup = peek.invoke(null, f);
+                java.lang.reflect.Field packages = nup.getClass().getDeclaredField("packages");
+                packages.setAccessible(true);
+                for (Object p : (List<?>) packages.get(nup)) {
+                    java.lang.reflect.Field id = p.getClass().getDeclaredField("titleId");
+                    id.setAccessible(true);
+                    out.add(String.format(java.util.Locale.ROOT, "%016X", id.getLong(p)));
+                }
+            }
+        } catch (IOException | ReflectiveOperationException | RuntimeException e) { out.clear(); }
+        return out;
     }
 
     /**

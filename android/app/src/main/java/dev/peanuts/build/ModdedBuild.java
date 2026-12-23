@@ -142,6 +142,19 @@ public final class ModdedBuild {
         return b.append("Play when it is ready: without its mods the game can write over the save you made with them, even before its first picture shows.").toString();
     }
 
+    /** The title of {@link #chooseText}'s question */
+    public static final String CHOOSE_TITLE = "Choose the mod's game first";
+
+    /**
+     * What Play says while code mods that are on do not say their game and the game's folder has several (dev.peanuts.mods.ModRuntime.unclaimed): no build with
+     * mods is due then, so it does not say one is not ready ({@link #waitText}), but where their game is chosen. name: the game's; mods: the names of the mods
+     */
+    public static String chooseText(String name, List<String> mods) {
+        return "The app does not know which game " + String.join(", ", mods) + (mods.size() == 1 ? " is" : " are") + " for, because the folder of " + name + " has several games. "
+                + "Choose the game in Settings › Mod Manager, under Without a game, then play. "
+                + "Without its code mods a game can write over the save you made with them, even before its first picture shows.";
+    }
+
     /** What is left of a build with mods, from how long it has run and how far it is: "about a minute", "about 4 min"; null below 5 % (too early to tell) and at 100 % */
     public static String eta(long elapsedMs, int percent) {
         if (percent < 5 || percent >= 100 || elapsedMs <= 0) return null;

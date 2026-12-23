@@ -47,7 +47,9 @@ public final class ProgramSwitchActivity extends Activity {
         boolean[] notBuilt = {false};
         String modPack = dev.peanuts.settings.ModsSection.packToPlay(this, target.titleId, target.gameDir, target.packDir, () -> notBuilt[0] = true);
         if (!notBuilt[0] && modPack != null && !modPack.equals(target.packDir)) target = new Game(target.titleId, target.name, target.gameDir, modPack, target.used);
-        if (notBuilt[0]) { showError(req, card, "The build with mods is not ready", target.name + " has code mods on and their build is not ready. Open its Game settings to build it or turn the mods off."); return; }
+        String choose = notBuilt[0] ? dev.peanuts.settings.ModsSection.chooseText(this, target.titleId, target.name, target.gameDir, target.packDir) : null;
+        if (choose != null) { showError(req, card, dev.peanuts.build.ModdedBuild.CHOOSE_TITLE, choose); return; }
+        if (notBuilt[0]) { showError(req, card, "The build with mods is not ready", target.name + " has code mods on and their build is not ready. Open Mods & Cheats on its page to build it or turn the mods off."); return; }
         String problem;
         try {
             File game = new File(target.gameDir), packDir = new File(target.packDir);

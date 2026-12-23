@@ -32,6 +32,8 @@ public class Driver {
         System.out.println(ModdedBuild.waitText(name, false, 2, 5_000, false, null));
         System.out.println(ModdedBuild.withoutModsWarning(name));
         System.out.println(ModdedBuild.eta(60_000, 50) + "|" + ModdedBuild.eta(30_000, 50) + "|" + ModdedBuild.eta(1_000, 4) + "|" + ModdedBuild.eta(1_000, 100));
+        System.out.println(ModdedBuild.chooseText(name, java.util.List.of("Luminescent")).replace("\u203a", ">"));
+        System.out.println(ModdedBuild.chooseText(name, java.util.List.of("Luminescent", "Other")).replace("\u203a", ">"));
     }
 }
 '''
@@ -78,8 +80,14 @@ class WaitTextTest(unittest.TestCase):
     def test_eta(self):
         self.assertEqual(self.lines[6], 'about a minute|about a minute|null|null')
 
+    def test_a_mod_without_a_game_says_where_to_choose_it(self):
+        self.assertIn('which game Luminescent is for, because the folder of Pokemon Brilliant Diamond has several games', self.lines[7])
+        self.assertIn('Settings > Mod Manager, under Without a game', self.lines[7])
+        self.assertIn('write over the save', self.lines[7])
+        self.assertIn('which game Luminescent, Other are for', self.lines[8])
+
     def test_plain_text(self):
-        for line in self.lines[:6]:
+        for line in self.lines[:6] + self.lines[7:]:
             self.assertNotIn('—', line)
             self.assertNotIn('(', line)
 
@@ -107,6 +115,24 @@ class WiringTest(unittest.TestCase):
         self.assertNotIn('starts without', play)
         self.assertIn('if (notBuilt[0]) { home(new java.io.File(g.gameDir)); return; }', play)
         self.assertLess(play.index('if (notBuilt[0])'), play.index('new Intent(this, GameActivity.class)'))
+
+    def test_a_code_mod_without_a_game_stops_play(self):
+        """A code mod of before mod.json's title_id, beside another game's file, is no game's (ModRuntime.mods): the game started without it, on the save made
+        with it, and without the backup. It becomes the game's that has its build (ModRuntime.claimBuilt, test_mods_shared_folder.py), else no start"""
+        src = SECTION.read_text()
+        play = method(src, '    public static String packToPlay(')
+        gate = play.index('if (!claim(c, titleId, home).isEmpty() && notBuilt != null) { notBuilt.run(); return packDir; }')
+        self.assertLess(gate, play.index('ModStore.enabledCodeMods(ModRuntime.mods(home, titleId))'), 'claimed before the mods are read')
+        self.assertIn('AppStorage.pack(c, id), "pack.tsv").isFile()', method(src, '    public static List<ModStore.Mod> claim('))
+        build = method(src, '    private void autoBuild() {')
+        self.assertLess(build.index('claim(a, titleId, home);'), build.index('ModRuntime.mods(home, titleId)'), 'the build with mods counts it too')
+        self.assertIn('|| !ModRuntime.unclaimed(home, titleId).isEmpty();', method(src, '    public static boolean codeModsOn('), 'Play without mods backs the save up first')
+        ask = method(MAIN.read_text(), '    private void modsNotReady(Game card, Game g, boolean stale) {')
+        self.assertLess(ask.index('ModsSection.chooseText('), ask.index('ModsSection.due('))
+        self.assertIn('setMessage(choose)', ask)
+        self.assertIn('goSoon(this, "Mod Manager")', ask)
+        switch = (JAVA / 'dev/nxnative/android/ProgramSwitchActivity.java').read_text()
+        self.assertLess(switch.index('if (choose != null) { showError('), switch.index('"The build with mods is not ready"'))
 
     def test_a_running_build_with_mods_is_not_played(self):
         """A variant whose build is still running is not ready: its last module key comes before its shaders, game.tsv and mark (#514, Thor)"""

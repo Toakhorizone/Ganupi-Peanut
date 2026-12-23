@@ -134,7 +134,8 @@ public final class ModsSection {
     /**
      * The pack a start of this game uses (MainActivity.launch's PEANUTS hook): the variant's when code mods are on and their build is ready, else packDir as it
      * is. With code mods on and no build of them that can be played, notBuilt (may be null) is run: the launcher then does not start the game's own pack but
-     * asks ({@link #waitText}; issue #514: the game without its code mods wrote over the modded game's save at its start). Anything unreadable: packDir
+     * asks ({@link #waitText}; issue #514: the game without its code mods wrote over the modded game's save at its start). The same for a code mod that is on
+     * and does not say whether it is this game's ({@link #chooseText}). Anything unreadable: packDir
      */
     public static String packToPlay(android.content.Context c, String titleId, String gameDir, String packDir, Runnable notBuilt) {
         try {
@@ -143,6 +144,7 @@ public final class ModsSection {
             packDir = p.getPath();   // the game's own pack, also when the list's entry named a variant's (normalPack)
             File game = gameDir == null || gameDir.isEmpty() ? null : new File(gameDir);
             File home = ModRuntime.home(c, titleId, game, p.getParentFile());
+            if (!claim(c, titleId, home).isEmpty() && notBuilt != null) { notBuilt.run(); return packDir; }
             List<ModStore.Mod> codeMods = ModStore.enabledCodeMods(ModRuntime.mods(home, titleId));
             if (codeMods.isEmpty()) return packDir;
             String variantId = ModStore.variantId(titleId, codeMods);
@@ -161,14 +163,16 @@ public final class ModsSection {
 
     /**
      * Whether a start of this game runs with code mods on (issue #514, owner 2026-11-26: only such games get the backup before the first start of a new build,
-     * SaveStore.beforeNewBuild): the pack is a build with mods, or code mods are enabled for the game (Play without mods starts its own pack). Unreadable: false
+     * SaveStore.beforeNewBuild): the pack is a build with mods, or code mods are enabled for the game, or may be its (ModRuntime.unclaimed; Play without mods
+     * starts its own pack). Unreadable: false
      */
     public static boolean codeModsOn(android.content.Context c, String titleId, File gameDir, File packDir) {
         try {
             if (packDir != null && ModdedBuild.isVariantPack(packDir)) return true;
             File p = normalPack(c, titleId, packDir);
             if (p == null) return false;
-            return !ModStore.enabledCodeMods(ModRuntime.mods(ModRuntime.home(c, titleId, gameDir, p.getParentFile()), titleId)).isEmpty();
+            File home = ModRuntime.home(c, titleId, gameDir, p.getParentFile());
+            return !ModStore.enabledCodeMods(ModRuntime.mods(home, titleId)).isEmpty() || !ModRuntime.unclaimed(home, titleId).isEmpty();
         } catch (RuntimeException e) {
             android.util.Log.w("peanuts", "mods: code mods on: " + e);
             return false;
@@ -185,6 +189,23 @@ public final class ModsSection {
         for (Map.Entry<String, String> e : FAILED.entrySet()) if (e.getKey().startsWith(prefix)) failed = e.getValue();
         boolean mine = titleId.equals(buildTitle), waits = waiting != null && titleId.equals(waiting.titleId);
         return ModdedBuild.waitText(name, stale, mine ? Math.max(0, buildPct) : -1, mine ? android.os.SystemClock.elapsedRealtime() - buildSince : 0, waits, failed);
+    }
+
+    /**
+     * An enabled code mod that does not say its game becomes the game's whose build with mods was made from it (ModRuntime.claimBuilt), before the game's mods are
+     * read to start it, to build them or to list them (Mod Manager). Those that are still no game's: no start of the game until theirs is chosen
+     */
+    public static List<ModStore.Mod> claim(android.content.Context c, String titleId, File home) {
+        return ModRuntime.claimBuilt(home, titleId, id -> new File(dev.nxnative.android.AppStorage.pack(c, id), "pack.tsv").isFile());
+    }
+
+    /** Play's question in place of {@link #waitText} while a code mod that is on does not say its game (ModdedBuild.chooseText); null: none, the build is what Play waits for */
+    public static String chooseText(android.content.Context c, String titleId, String name, String gameDir, String packDir) {
+        File p = normalPack(c, titleId, packDir == null || packDir.isEmpty() ? null : new File(packDir));
+        if (p == null) return null;
+        List<String> mods = new ArrayList<>();
+        for (ModStore.Mod m : ModRuntime.unclaimed(ModRuntime.home(c, titleId, gameDir == null || gameDir.isEmpty() ? null : new File(gameDir), p.getParentFile()), titleId)) mods.add(m.name);
+        return mods.isEmpty() ? null : ModdedBuild.chooseText(name, mods);
     }
 
     /**
@@ -284,6 +305,7 @@ public final class ModsSection {
     private void autoBuild() {
         if (home == null) { renderCurrent(); return; }
         if (waiting != null && waiting.titleId.equals(titleId)) { waiting = null; waitingVariant = null; }   // decided again below
+        claim(a, titleId, home);
         List<ModStore.Mod> mods = ModRuntime.mods(home, titleId);
         Variant v = ModStore.needsBuild(mods) ? variant(mods) : null;
         boolean buildable = v != null && v.stopTitle == null;
@@ -554,7 +576,7 @@ public final class ModsSection {
     private static void sweepVariants(android.content.Context c, String titleId, File home) {
         try {
             if (!ModRuntime.modsRoot(home).isDirectory()) return;
-            java.util.Set<String> keep = ModStore.reachableVariantIds(titleId, ModRuntime.mods(home, titleId));
+            java.util.Set<String> keep = ModStore.reachableVariantIds(titleId, ModStore.list(ModRuntime.modsRoot(home), titleId));   // a mod without a game can still become this one's: its builds stay
             File files = c.getExternalFilesDir(null);   // the app's packs/<id>, as dev.nxnative.android.AppStorage.pack (its root and packs are not public)
             int n = ModdedBuild.sweepVariants(titleId, keep, new File(files != null ? files : c.getFilesDir(), "packs"), dev.peanuts.PeanutsPrefs.buildGameDir(c, titleId), home);
             if (n > 0) android.util.Log.i("peanuts", "mods: " + titleId + ": " + n + " build(s) with mods of a deleted mod removed");

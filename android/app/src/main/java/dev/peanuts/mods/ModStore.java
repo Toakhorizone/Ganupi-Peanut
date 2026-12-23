@@ -16,14 +16,16 @@ import java.util.Set;
 /**
  * DESIGN-MODS.md's "Mods" section, the shared contract between the per-game Mods UI (play-time: romfs overlay + cheats, this package) and the build-time
  * code-mod pipeline (IPS/exefs, under {@code dev/peanuts/build/} and {@code dm/peanuts/}). A mod lives at
- * {@code <game home>/mods/<modName>/} (ModRuntime.modsRoot: the folder is the game's own, so it has no title ID level), with any of {@code romfs/}, {@code exefs/}, {@code exefs_patches/**}, {@code cheats/*.txt} and a
- * {@code mod.json} describing it: {@code {"name":..., "version":..., "enabled":bool, "order":int, "kind":"files"|"code"}}. "files": only romfs and/or
+ * {@code <game home>/mods/<modName>/} (ModRuntime.modsRoot), with any of {@code romfs/}, {@code exefs/}, {@code exefs_patches/**}, {@code cheats/*.txt} and a
+ * {@code mod.json} describing it: {@code {"name":..., "version":..., "enabled":bool, "order":int, "kind":"files"|"code", "title_id":...}}. title_id is the game
+ * the mod was added to: several games whose .nup files share a folder share its mods folder too, and {@link #list} gives each game its own. A mod added before
+ * the app wrote it has none ({@link Mod#titleId}). "files": only romfs and/or
  * cheats, applies at play time on the normal build (no rebuild). "code": the mod also ships exefs or exefs_patches, which needs a modded build
  * (dev.peanuts.build.ModBuild) — and all of a "code" mod, its files and cheats too, applies only to a start that plays that build ({@link #contributing}).
  * <p>
  * This class is plain Java (no {@code android.*}, no {@code org.json}) so it can be exercised by a JVM-only test the same way
  * {@code dev.peanuts.build.RuntimeShaderMap} is ({@code peanuts/tests/test_mod_store.py}): javac it alone, run a small driver against a real temp
- * directory. The hand-rolled JSON in {@link #readJson}/{@link #writeJson} covers exactly the five flat fields {@code mod.json} ever has — never a
+ * directory. The hand-rolled JSON in {@link #readJson}/{@link #writeJson} covers exactly the six flat fields {@code mod.json} ever has — never a
  * general-purpose parser, and never used for anything else in this package.
  */
 public final class ModStore {
@@ -40,6 +42,7 @@ public final class ModStore {
         public boolean enabled;
         public int order;           // lower = applied/checked first = wins first (DM_ROMFS_OVERLAY's first-match-wins order)
         public String kind;         // KIND_FILES or KIND_CODE
+        public String titleId;      // the game it was added to (upper case); null: added before mod.json had it
         int savedOrder;             // order as its mod.json has it
         boolean unread;             // set by list(): files the game never reads where they are (misplaced)
 
@@ -123,10 +126,12 @@ public final class ModStore {
         return names != null && names.length > 0;
     }
 
-    /** The game's own mods folder: modsRoot is already per game (<game home>/mods, ModRuntime.modsRoot), so no title-ID level below it */
+    /** The game's mods folder: modsRoot itself (<game home>/mods, ModRuntime.modsRoot), with no title-ID level below it. Games whose .nup files share a folder
+     *  share it; whose a mod is, its mod.json says ({@link #list}) */
     public static File gameDir(File modsRoot, String titleId) { return modsRoot; }
 
-    /** Every mod under this title, sorted by {@code order} (ties broken by folder name, so the list order is always stable and deterministic) */
+    /** Every mod under this title, sorted by {@code order} (ties broken by folder name, so the list order is always stable and deterministic). A mod
+     *  added to another game is left out ({@link #sameGame}); a mod without a title ID is every game's here (ModRuntime.mods leaves it out where it must) */
     public static List<Mod> list(File modsRoot, String titleId) {
         List<Mod> out = new ArrayList<>();
         File dir = gameDir(modsRoot, titleId);
@@ -136,7 +141,7 @@ public final class ModStore {
             File manifest = new File(k, "mod.json");
             if (!manifest.isFile()) continue;
             Mod m = read(k);
-            if (m != null) out.add(m);
+            if (m != null && sameGame(m.titleId, titleId)) out.add(m);
         }
         out.sort(Comparator.comparingInt((Mod m) -> m.order).thenComparing(m -> m.dir.getName()));
         normalizeOrder(out);
@@ -147,6 +152,14 @@ public final class ModStore {
         for (Mod m : out) m.unread = addOnIndex(m.dir.getName(), titleId) > 0 && m.hasRomfs()
                 || !reader && m.hasSdcard() && !m.hasRomfs() && !m.hasCheats() && m.addOns().isEmpty();
         return out;
+    }
+
+    /** Whether a mod of owner (null: not said) is titleId's: the same title, or another program of the game, which starts with the card's mods: its title ID but
+     *  for the platform byte and the program in the low byte (dev.nxnative.android.Profile.otherPrograms), one of the two being program 0. Programs 1 and 3 of a
+     *  collection's .nup are games of their own (GameList.otherProgram) */
+    static boolean sameGame(String owner, String titleId) {
+        if (owner == null || titleId == null || owner.equalsIgnoreCase(titleId)) return true;
+        return owner.length() == 16 && titleId.length() == 16 && owner.regionMatches(true, 2, titleId, 2, 12) && (owner.endsWith("00") || titleId.endsWith("00"));
     }
 
     /** The index of the add-on of titleId that a folder name is the title ID of, or 0 when it is not one: an add-on's ID is the game's with 0x1000 added
@@ -170,7 +183,7 @@ public final class ModStore {
     /** Renumbers 0..n-1 in list order, without touching anything on disk (the in-memory order {@link #list} always returns) */
     private static void normalizeOrder(List<Mod> mods) { for (int i = 0; i < mods.size(); i++) mods.get(i).order = i; }
 
-    /** Writes one mod's manifest back (enabled/order changes; name/version/kind are set at import and not re-derived here) */
+    /** Writes one mod's manifest back (enabled/order changes; name/version/kind/title ID are set at import and not re-derived here) */
     public static void save(Mod m) throws IOException {
         File manifest = new File(m.dir, "mod.json");
         writeJson(manifest, m);
@@ -202,6 +215,7 @@ public final class ModStore {
         if (m == null) throw new IOException("the mod's folder has no manifest");
         m.name = dir.getName();
         if (old != null) m.enabled = old.enabled;
+        if (old != null && m.titleId == null) m.titleId = old.titleId;
         save(m);
         if (old != null) {
             List<Mod> l = list(modsRoot, titleId);
@@ -213,10 +227,26 @@ public final class ModStore {
         return dir.getName();
     }
 
-    /** Enables/disables a mod by folder name and persists it; does not reorder */
+    /** Enables/disables a mod by folder name and persists it; does not reorder. A mod whose game mod.json does not say is this game's from when it is turned on */
     public static void setEnabled(File modsRoot, String titleId, String modFolderName, boolean enabled) throws IOException {
         List<Mod> mods = list(modsRoot, titleId);
-        for (Mod m : mods) if (m.dir.getName().equals(modFolderName)) { m.enabled = enabled; save(m); saveOrder(mods); return; }
+        for (Mod m : mods) if (m.dir.getName().equals(modFolderName)) {
+            m.enabled = enabled;
+            if (enabled && m.titleId == null) m.titleId = titleId.toUpperCase(Locale.ROOT);
+            save(m); saveOrder(mods);
+            return;
+        }
+    }
+
+    /** Mod Manager: the mod is titleId's from now on, on or off as its mod.json has it, after the mods the game has. Its files stay where they are */
+    public static void setGame(File modsRoot, String modFolderName, String titleId) throws IOException {
+        int last = 0;
+        for (Mod x : list(modsRoot, titleId)) if (x.titleId != null) last = Math.max(last, x.savedOrder + 1);
+        Mod m = read(new File(gameDir(modsRoot, titleId), modFolderName));
+        if (m == null) throw new IOException("the mod's folder has no manifest");
+        m.titleId = titleId.toUpperCase(Locale.ROOT);
+        m.order = last;
+        save(m);
     }
 
     /** Deletes a mod's whole folder (the confirm dialog is the UI's job, not this method's) */
@@ -417,7 +447,7 @@ public final class ModStore {
         return s.isEmpty() ? "Mod" : s;
     }
 
-    // ---- mod.json: five flat fields, hand-rolled so this class stays javac-able with no classpath beyond the JDK ----
+    // ---- mod.json: six flat fields, hand-rolled so this class stays javac-able with no classpath beyond the JDK ----
 
     private static void readJson(File f, Mod out) throws IOException {
         String text = new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8);
@@ -428,6 +458,8 @@ public final class ModStore {
         String ord = jsonRaw(text, "order");
         try { out.order = ord == null ? 0 : Integer.parseInt(ord.trim()); } catch (NumberFormatException e) { out.order = 0; }
         out.kind = jsonString(text, "kind");
+        String id = jsonString(text, "title_id");
+        out.titleId = id != null && id.matches("[0-9A-Fa-f]{16}") ? id.toUpperCase(Locale.ROOT) : null;
     }
 
     private static void writeJson(File f, Mod m) throws IOException {
@@ -439,8 +471,9 @@ public final class ModStore {
         b.append("  \"version\": ").append(jsonQuote(m.version == null ? "" : m.version)).append(",\n");
         b.append("  \"enabled\": ").append(m.enabled ? "true" : "false").append(",\n");
         b.append("  \"order\": ").append(m.order).append(",\n");
-        b.append("  \"kind\": ").append(jsonQuote(m.kind == null ? KIND_FILES : m.kind)).append("\n");
-        b.append("}\n");
+        b.append("  \"kind\": ").append(jsonQuote(m.kind == null ? KIND_FILES : m.kind));
+        if (m.titleId != null) b.append(",\n  \"title_id\": ").append(jsonQuote(m.titleId));
+        b.append("\n}\n");
         File tmp = new File(f.getPath() + ".tmp");
         Files.write(tmp.toPath(), b.toString().getBytes(StandardCharsets.UTF_8));
         Files.move(tmp.toPath(), f.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);   // (a rename over a file fails on Windows, where this class is tested too)

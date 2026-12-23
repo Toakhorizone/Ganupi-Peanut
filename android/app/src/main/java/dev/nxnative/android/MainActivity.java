@@ -1651,13 +1651,20 @@ public final class MainActivity extends Activity {
 
     // PEANUTS begin: Play while code mods are on and their build with mods is not ready (issue #514). The build is started when it is due (ModsSection.due, as
     // the game's page does), and the question says how far it is (ModsSection.waitText). Play without mods asks again, with the warning, and then starts the
-    // normal pack once (withoutMods, by game folder: taken by that one start)
+    // normal pack once (withoutMods, by game folder: taken by that one start). A code mod that does not say whose it is: its game is chosen first (ModsSection.chooseText)
     private static final java.util.Set<String> withoutMods = new java.util.HashSet<>();
 
     private void modsNotReady(Game card, Game g, boolean stale) {
-        dev.peanuts.settings.ModsSection.due(this, g.titleId, g.name, g.gameDir, g.packDir);
+        String choose = dev.peanuts.settings.ModsSection.chooseText(this, g.titleId, g.name, g.gameDir, g.packDir);
+        if (choose == null) dev.peanuts.settings.ModsSection.due(this, g.titleId, g.name, g.gameDir, g.packDir);
         Runnable plain = () -> Ui.confirmDanger(this, "Play without mods?", dev.peanuts.build.ModdedBuild.withoutModsWarning(g.name),
                 "Play without mods", () -> { withoutMods.add(g.gameDir); launch(card); withoutMods.remove(g.gameDir); });   // removed again: a launch that stopped earlier (an access question) leaves no plain start for later
+        if (choose != null) {
+            new dev.peanuts.ui.Sheet(this).setTitle(dev.peanuts.build.ModdedBuild.CHOOSE_TITLE).setMessage(choose)
+                    .setPositiveButton("Open Mod Manager", (d, w) -> { page(true); dev.peanuts.ui.SettingsPage.goSoon(this, "Mod Manager"); })
+                    .setNegativeButton("Cancel", null).setNeutralButton("Play without mods", (d, w) -> plain.run()).show();
+            return;
+        }
         if (dev.peanuts.settings.ModsSection.convertAsk(this, g.titleId, g.name, g.gameDir, g.packDir, plain)) return;   // a mod made for another version, which its mod kit converts
         new dev.peanuts.ui.Sheet(this).setTitle("The build with mods is not ready")
                 .setMessage(dev.peanuts.settings.ModsSection.waitText(g.titleId, g.name, stale))

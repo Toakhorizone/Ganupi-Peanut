@@ -158,8 +158,9 @@ public final class ModImporter {
             ModStore.saveOrder(before);
             m.order = before.size();   // last
             m.kind = anyCode ? ModStore.KIND_CODE : ModStore.KIND_FILES;
-            Files.deleteIfExists(new File(dest, ModStore.INSTALLING).toPath());   // complete: the manifest below makes it a mod
-            ModStore.save(m);
+            m.titleId = titleId.toUpperCase(Locale.ROOT);   // the mods folder can be several games' (ModStore.list)
+            ModStore.save(m);   // GANUPI: its manifest first, then the mark of a half install goes: closed between the two, the copy was a folder no list showed and nothing cleaned up
+            Files.deleteIfExists(new File(dest, ModStore.INSTALLING).toPath());
             return Result.ok(name, m.kind);
         } catch (IOException | RuntimeException | OutOfMemoryError e) {   // a damaged archive in a port (Sarc, Msbt, Bntx) ends the install, not the app
             // RuntimeException too: a file name the file system does not take (InvalidPathException) or a walk that fails (UncheckedIOException) ended the
