@@ -67,6 +67,9 @@ import shutil
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import dropped   # noqa: E402
+
 BINARY = re.compile(r'\.(bin|so|a|apk|aab|dll|dylib|exe|lib|nup|seed|metallib|spv|zip|jar|keys|nsp|xci|nca)$', re.I)
 OWNED = re.compile(r'^(peanuts-docs/project/README\.github\.md|peanuts/games\.(json|tsv)|android/app/src/peanuts/res/raw/peanuts_games\.json|peanuts/release-titles\.txt|'
                    r'peanuts/VERSION|\.github/ISSUE_TEMPLATE/.*|dm/gfx/tools/dmsh_chain\.lock|dm/gfx/nvn/dmsh_chain(_vk)?\.h|dm/games/[0-9A-Fa-f]{16}/readiness\.tsv)$')
@@ -422,8 +425,8 @@ def game_findings(mb, head, gid, paths, files, release):
     note, tsv = show(f'{d}/README.md'), show(f'{d}/game.tsv')
     rows = [l.split('\t') for l in tsv.splitlines() if l.strip() and not l.lstrip().startswith('#')]
     if new:
-        if not gid.upper().startswith('01'):
-            fix.append(('profile', f'{d}: {gid} is not a Switch 1 title ID (01...); Peanuts Native supports Switch 1 games only'))
+        if not gid.upper().startswith('01') and gid.upper() not in dropped.CARRIED:
+            fix.append(('profile', f'{d}: {gid} is not a Switch 1 title ID (01...), nor one of the Switch 2 titles this fork carries (peanuts/scripts/dropped.py)'))
         if tsv:
             fix += [('profile', f'{d}/game.tsv: no {k} row (CONTRIBUTING.md, "The profile")') for k in NEW_GAME_KEYS if not any(c[0].strip() == k for c in rows)]
         if blob_exists(head, f'{d}/shader_map.tsv') and not blob_exists(head, f'{d}/shader_files.tsv'):

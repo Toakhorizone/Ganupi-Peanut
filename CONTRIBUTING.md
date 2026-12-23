@@ -87,7 +87,7 @@ Before you open it
 - Base it on the `dev` branch, never on `main`. Rebase on it; do not merge it in.
 - One game per pull request. Any engine change (a host, renderer, rewriter, shader-tool, launcher, tool or table change: every file that is not the game's own, docs or a test) goes in its own pull request first. If your profile needs it, write "Depends on: #<n>" and keep the profile a draft until that one lands.
 - Touch only `dm/games/<title ID>/` and the game's row in `dm/games/README.md`.
-- Switch 1 games only. A game that needs a network sign-in to reach play cannot be supported, since Peanuts is always offline.
+- Switch 1 games only, except the Switch 2 titles Ganupi Native carries by name (`CARRIED` in `peanuts/scripts/dropped.py`). A game that needs a network sign-in to reach play cannot be supported, since Peanuts is always offline.
 
 Never in the pull request
 - Binaries of any kind, `vk_prewarm.bin` included. Attach your runs' `.keys` files instead; we build the seed.

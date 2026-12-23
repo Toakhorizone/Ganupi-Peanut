@@ -1,4 +1,5 @@
-"""Peanuts Native supports Switch 1 games only (owner, 2026-11-26). Before the detach from Banana Native
+"""Peanuts Native supports Switch 1 games only (owner, 2026-11-26); Ganupi Native carries the Switch 2 titles that
+dropped.py's CARRIED names, and no other. Before the detach from Banana Native
 (2026-12-02) upstream-update.sh refused a tracked path that peanuts/scripts/dropped.py names; this test keeps
 that guard: no tracked file may be a Switch 2 profile (dm/games/04...) or another path Peanuts does not carry."""
 import os
@@ -23,6 +24,14 @@ class SwitchOneOnly(unittest.TestCase):
     def test_the_guard_sees_a_switch_2_profile(self):
         self.assertTrue(dropped.dropped("dm/games/0400000000000000/game.tsv"))
         self.assertFalse(dropped.dropped("dm/games/01007EF00011E000/game.tsv"))
+
+    def test_a_carried_title_is_not_dropped(self):
+        for t in dropped.CARRIED:
+            self.assertTrue(t.startswith("04"), t)
+            self.assertTrue(os.path.isfile(os.path.join(ROOT, "dm", "games", t, "game.tsv")), t + ": carried, but no profile")
+            self.assertFalse(dropped.dropped(f"dm/games/{t}/game.tsv"))
+            self.assertFalse(dropped.dropped(f"dm/games/{t}"))
+        self.assertTrue(dropped.dropped(f"dm/games/{dropped.CARRIED[0][:-1]}1/game.tsv"), "only the named title, not its neighbours")
 
 
 if __name__ == "__main__":
