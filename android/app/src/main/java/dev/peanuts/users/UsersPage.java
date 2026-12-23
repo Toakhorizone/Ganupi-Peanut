@@ -46,6 +46,8 @@ public final class UsersPage {
     private List<UsersPort.User> users;
     private String focused;
     private LinearLayout boxHolder;   // a wide screen: the chosen user's box under the cards, made anew when another card is chosen
+    private final Map<String, List<dev.nxnative.android.UserSaves.Saved>> saved = new HashMap<>();   // GANUPI: each user's saves as this drawing of the part read them
+    private static Map<String, List<dev.nxnative.android.UserSaves.Saved>> ahead;   // GANUPI: read by ahead() for the next drawing (main thread)
     private View tail;   // Settings: the section's other groups (amiibo), at the end each time the part is drawn anew
 
     private UsersPage(Activity a, LinearLayout col, boolean wide, Sink sink) {
@@ -87,12 +89,35 @@ public final class UsersPage {
         return p;
     }
 
+    /**
+     * GANUPI: reads every user's saves on a thread of its own, then runs then on the main thread, where the next {@link #refresh} draws with what was read. They
+     * are in each game's save folder, on a card as well: read by the page itself they held its first frame up by a seventh of a second and more
+     */
+    public static void ahead(Activity a, Runnable then) {
+        android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
+        Context app = a.getApplicationContext();
+        new Thread(() -> {
+            Map<String, List<dev.nxnative.android.UserSaves.Saved>> read = new HashMap<>();
+            try {
+                for (UsersPort.User u : UsersPort.list(app)) read.put(u.uid, dev.nxnative.android.UserSaves.of(app, u.uid));
+            } catch (RuntimeException e) { read.clear(); }   // the page reads them itself then
+            ui.post(() -> { ahead = read; try { then.run(); } finally { ahead = null; } });
+        }, "pn-users-ahead").start();
+    }
+
+    /** A user's saves, read once for each drawing of the part: the card, the box and the second screen each asked for them */
+    private List<dev.nxnative.android.UserSaves.Saved> savesOf(String uid) {
+        return saved.computeIfAbsent(uid, k -> dev.nxnative.android.UserSaves.of(a, k));
+    }
+
     public String focused() { return focused; }
     public void focus(String uid) { focused = uid; }
 
     /** Reads the users again and draws the part anew (after a picture, a rename, the editor) */
     public void refresh() {
         users = UsersPort.list(a);
+        saved.clear();
+        if (ahead != null) saved.putAll(ahead);
         if (focused == null || find(focused) == null) focused = UsersPort.defaultUid(a);
         if (find(focused) == null) focused = users.get(0).uid;
         while (col.getChildCount() > start) col.removeViewAt(start);
@@ -278,7 +303,7 @@ public final class UsersPage {
         if (u == null) return b;
         int index = users.indexOf(u);
         boolean starts = u.uid.equals(UsersPort.defaultUid(a));
-        List<dev.nxnative.android.UserSaves.Saved> mine = dev.nxnative.android.UserSaves.of(a, u.uid);
+        List<dev.nxnative.android.UserSaves.Saved> mine = savesOf(u.uid);
         View picture = PUi.button(a, "Change picture", PUi.Kind.PRIMARY, Feel.button(v ->
                 a.startActivity(new Intent(a, PictureActivity.class).putExtra(PictureActivity.EXTRA_UID, u.uid).putExtra(PictureActivity.EXTRA_INDEX, index))));
         View rename = PUi.button(a, "Rename", PUi.Kind.TONAL, Feel.button(v -> name("Rename", u.name, nn -> { UsersPort.rename(a, u.uid, nn); refresh(); })));
@@ -330,7 +355,7 @@ public final class UsersPage {
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         name.setGravity(Gravity.CENTER);
         PUi.add(who, name, 10, PUi.wrap());
-        List<dev.nxnative.android.UserSaves.Saved> mine = dev.nxnative.android.UserSaves.of(a, u.uid);
+        List<dev.nxnative.android.UserSaves.Saved> mine = savesOf(u.uid);
         if (u.uid.equals(UsersPort.defaultUid(a)) && users.size() > 1) PUi.add(who, PUi.chip(c, "Playing now"), 6, PUi.wrap());
         PUi.add(who, PUi.chip(c, savesText(mine.size())), 6, PUi.wrap());
         root.addView(who, new LinearLayout.LayoutParams(PUi.dp(c, 170), ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -363,7 +388,7 @@ public final class UsersPage {
 
     private String meta(UsersPort.User u) {
         if (u.uid.equals(UsersPort.defaultUid(a)) && users.size() > 1) return "Playing now";
-        return savesText(saves(a, u.uid));
+        return savesText(savesOf(u.uid).size());
     }
 
     static String savesText(int n) { return n == 0 ? "No saves yet" : n == 1 ? "1 save" : n + " saves"; }

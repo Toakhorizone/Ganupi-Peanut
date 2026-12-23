@@ -54,6 +54,8 @@ public final class SettingsPage {
     private static LinearLayout hubPage;
     private static final Map<String, LinearLayout> pages = new HashMap<>();   // each section's column, built once per lay()
     private static final List<View> entries = new ArrayList<>();              // the sidebar's entries (wide)
+    /** GANUPI: what a section's page is filled with once it shows, by section: Users (under Console) reads every game's saves, which held each opening of Settings up */
+    private static final Map<String, Runnable> later = new HashMap<>();
 
     /** One row Settings built, or a card of its own (About), with what followed it in its card (Library's line about keys and firmware) */
     private static final class Item {
@@ -79,6 +81,7 @@ public final class SettingsPage {
         lastFocus.clear();
         explained = null;
         buildTag = null;
+        later.clear();
         Map<String, Map<String, List<Item>>> placed = new LinkedHashMap<>();
         Map<String, List<Item>> loose = new HashMap<>();   // whole cards (About), by section
         for (Item it : collect(content)) {
@@ -154,6 +157,7 @@ public final class SettingsPage {
         places.clear();
         glances.clear();
         lastFocus.clear();
+        later.clear();
         ModManager.forget();
         ScreensCard.forget(a);
     }
@@ -672,7 +676,7 @@ public final class SettingsPage {
             LinearLayout more = new LinearLayout(a);   // then the section's other groups (amiibo): UsersPage puts them back at its end each time it draws anew
             more.setOrientation(LinearLayout.VERTICAL);
             cards(a, s, groups, more, false, USERS_OWN);
-            dev.peanuts.users.UsersPage.fill(a, col, wide || tablet, more.getChildCount() == 0 ? null : more);
+            later.put(folded ? SettingsSections.foldedInto(s) : s.key, () -> dev.peanuts.users.UsersPage.fill(a, col, wide || tablet, more.getChildCount() == 0 ? null : more));
             return col;
         }
         boolean screens = s.key.equals("screens");   // Screens: this device and a TV first, as a picture (ScreensCard)
@@ -749,6 +753,15 @@ public final class SettingsPage {
             if (page.getParent() instanceof ViewGroup) ((ViewGroup) page.getParent()).removeView(page);
             pane.addView(page, PUi.fill());
         }
+        String filled = key;
+        Runnable rest = later.remove(key);   // GANUPI: the part that reads the saves comes once they are read, on a thread
+        Activity a = owner;
+        if (rest != null) dev.peanuts.users.UsersPage.ahead(a, () -> {
+            if (a.isDestroyed() || pages.get(filled) != page) return;   // Settings was laid out again meanwhile: its own page is filled when it shows
+            View had = page.findFocus();
+            rest.run();
+            if (had != null) page.post(() -> { if (had.isAttachedToWindow()) had.requestFocus(); });   // the users' part asks for the focus: it stays where the player was
+        });
         for (View e : entries) style(e, e.getTag() instanceof Entry && key.equals(((Entry) e.getTag()).key));
         if (changed && pane.getParent() instanceof ScrollView) ((ScrollView) pane.getParent()).scrollTo(0, 0);
         if (animate) Motion.enterPage(page, 1);

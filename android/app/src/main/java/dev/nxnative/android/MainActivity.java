@@ -474,8 +474,8 @@ public final class MainActivity extends Activity {
         langRow.value(GameLanguage.label(Prefs.consoleLang(this), GameSettings.phoneTag()));
         sys.addView(langRow.view);
         Ui.Setting advRow = new Ui.Setting(this, "🛠️", "Advanced", null).chevron(this);   // every switch the host offers, by area, with search (AdvancedPage.java)
-        advRow.view.setOnClickListener(v -> AdvancedPage.show(this, null, null, () -> advRow.value(AdvancedSettings.count(this, null) == 0 ? "Search every switch; each starts at Auto" : AdvancedSettings.count(this, null) + " set")));
-        advRow.value(AdvancedSettings.count(this, null) == 0 ? "Search every switch; each starts at Auto" : AdvancedSettings.count(this, null) + " set");
+        advRow.view.setOnClickListener(v -> AdvancedPage.show(this, null, null, () -> advRow.value(advCount())));
+        advRow.value(advCount());
         sys.addView(advRow.view);
         sys.addView(new Ui.Setting(this, "📁", "Folders", v -> Folders.dialog(this)).value("Game, pack and save folders").chevron(this).view);
         sys.addView(new Ui.Setting(this, "🧹", "Storage", v -> StorageUi.dialog(this)).value("Remove leftovers and old files; never saves").chevron(this).view);   // (StorageUi.java)
@@ -526,6 +526,8 @@ public final class MainActivity extends Activity {
 
     /** A settings group's card of rows, under its section label */
     private LinearLayout settingsCard(LinearLayout content) { return Ui.add(content, Ui.listCard(this), 8); }
+
+    private String advCount() { int n = AdvancedSettings.count(this, null); return n == 0 ? "Search every switch; each starts at Auto" : n + " set"; }
 
     /** The settings rows' current values (after a dialog, on resume) */
     // GANUPI: Settings › Graphics › Picture: the preset and the three rows it sets, read again (a choice in one changes the others; a game set to Global copies its own here)

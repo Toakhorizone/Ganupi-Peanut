@@ -113,6 +113,8 @@ class SettingsUsers(unittest.TestCase):
     def test_counts_come_from_the_games_save_folders(self):
         page = (self.USERS / 'UsersPage.java').read_text(encoding='utf-8')
         self.assertIn('static int saves(Context c, String uid) { return dev.nxnative.android.UserSaves.of(c, uid).size(); }', page)
+        self.assertIn('return saved.computeIfAbsent(uid, k -> dev.nxnative.android.UserSaves.of(a, k));', page)
+        self.assertIn('return savesText(savesOf(u.uid).size());', page)
         self.assertNotIn('getExternalFilesDir', page)
         who = (self.USERS / 'WhoPlaysActivity.java').read_text(encoding='utf-8')
         self.assertIn('return tid != null && dev.nxnative.android.UserSaves.has(this, tid, uid);', who)

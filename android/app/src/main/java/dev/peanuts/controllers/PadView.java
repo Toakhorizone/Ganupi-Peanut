@@ -290,7 +290,10 @@ public final class PadView extends View {
 
     // ---- The drawings, read once and kept per kind and theme ----
 
-    private static void load(Context c) {
+    /** GANUPI: the drawings read ahead, on a thread of the caller's: a seventh of a second that the first opening of Settings waited for */
+    public static void warm(Context c) { load(c); }
+
+    private static synchronized void load(Context c) {
         if (art != null || artFailed) return;
         try (Reader r = new InputStreamReader(c.getAssets().open("controller-art.txt"), StandardCharsets.UTF_8)) {
             art = PadArt.read(r).ready();

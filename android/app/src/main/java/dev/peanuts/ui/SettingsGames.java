@@ -63,8 +63,23 @@ final class SettingsGames {
         card.addView(head.view);
         list = new LinearLayout(a);
         list.setOrientation(LinearLayout.VERTICAL);
+        list.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {   // the rows are made when the section comes on screen, not each time Settings opens (its sections are laid out all at once)
+            @Override public void onViewAttachedToWindow(View v) {   // just before the frame that shows it: Settings puts every row in the window first and then takes the sections apart (43 ms for rows nobody saw)
+                android.view.ViewTreeObserver o = v.getViewTreeObserver();
+                o.addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
+                    @Override public boolean onPreDraw() {
+                        android.view.ViewTreeObserver now = o.isAlive() ? o : v.getViewTreeObserver();
+                        now.removeOnPreDrawListener(this);
+                        if (v != list || !v.isAttachedToWindow()) return true;
+                        int had = list.getChildCount();
+                        fill();
+                        return had > 0;   // rows made now: this frame is drawn after they are laid out
+                    }
+                });
+            }
+            @Override public void onViewDetachedFromWindow(View v) {}
+        });
         card.addView(list, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        fill();
     }
 
     /** The games changed (a scan, a build): the list again, when it shows what changed */
@@ -98,6 +113,10 @@ final class SettingsGames {
     private static void fill() {
         Activity a = owner;
         List<Library.GameItem> games = Library.games(a);
+        if (!list.isAttachedToWindow()) {   // another section or Home shows: made when it comes on screen
+            if (head != null) head.value(summary(games));
+            return;
+        }
         StringBuilder sig = new StringBuilder().append(tab).append('|');
         for (Library.GameItem g : games) sig.append(g.id).append(g.state).append(g.step).append(g.icon != null).append(';');   // not the percent: progress() moves the bar
         int building = count(games, Library.GameItem.BUILDING);
@@ -144,7 +163,8 @@ final class SettingsGames {
         List<Library.GameItem> rows = new ArrayList<>();
         for (Library.GameItem g : games)
             if (tab == ALL || g.kind == tab || tab == Library.GameItem.BUILD && g.kind == Library.GameItem.BUILDING) rows.add(g);
-        for (Library.GameItem g : rows) list.addView(gameRow(a, g));
+        java.util.function.BiFunction<String, Boolean, String> where = dev.nxnative.android.BuildSize.places(a);   // upstream's list read once, not twice a row
+        for (Library.GameItem g : rows) list.addView(gameRow(a, g, where));
     }
 
     /**
@@ -154,7 +174,8 @@ final class SettingsGames {
     static void progress(String titleId, CharSequence step, int percent, String detail, boolean failed) {
         if (list == null || owner == null || owner.isFinishing() || titleId == null) return;
         Live l = live.get(titleId.toUpperCase(Locale.ROOT));
-        if (l == null || !l.bar.isAttachedToWindow()) { fill(); return; }
+        if (!list.isAttachedToWindow()) return;   // fill() reads where the build is once the list shows
+        if (l == null || !l.bar.isAttachedToWindow()) { shown = null; fill(); return; }
         String d = detail == null ? "" : detail.trim();
         l.state.setText(failed ? "Build stopped" : d.isEmpty() ? step : PUi.joined(step, d));
         l.state.setTextColor(PUi.col(owner, failed ? R.color.bn_danger : R.color.bn_accent));
@@ -210,7 +231,7 @@ final class SettingsGames {
     }
 
     /** One game, light: a small soft tile (its cover or first letter), its name, a dot and its state, a compact button and a borderless ⋯ */
-    private static View gameRow(Activity a, Library.GameItem g) {
+    private static View gameRow(Activity a, Library.GameItem g, java.util.function.BiFunction<String, Boolean, String> where) {
         LinearLayout r = PUi.row(a);
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setMinimumHeight(PUi.dp(a, 64));
@@ -253,16 +274,13 @@ final class SettingsGames {
         stateWords.setSingleLine(true);
         stateWords.setEllipsize(TextUtils.TruncateAt.END);
         state.addView(stateWords, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        if (g.kind != Library.GameItem.BUILDING) {   // GANUPI: the sizes after its state ("Ready · Build 199 MB · Game 6.8 GB"): Build is what Delete frees
+        if (g.kind != Library.GameItem.BUILDING) {   // GANUPI: the sizes after its state (Ready, Build 199 MB, Game 6.8 GB): Build is what Delete frees
             String[] sizes = new String[2];
             Runnable show = () -> {
-                StringBuilder t = new StringBuilder(g.state);
-                if (sizes[0] != null) t.append("  ·  Build ").append(sizes[0]);
-                if (sizes[1] != null) t.append("  ·  Game ").append(sizes[1]);
-                stateWords.setText(t);
+                stateWords.setText(PUi.joined(g.state, sizes[0] == null ? null : "Build " + sizes[0], sizes[1] == null ? null : "Game " + sizes[1]));
             };
-            if (g.kind == Library.GameItem.READY) dev.nxnative.android.BuildSize.of(a, g.id, b -> { sizes[0] = dev.nxnative.android.BuildSize.words(b); show.run(); });
-            dev.nxnative.android.BuildSize.game(a, g.id, b -> { sizes[1] = dev.nxnative.android.BuildSize.words(b); show.run(); });
+            if (g.kind == Library.GameItem.READY) dev.nxnative.android.BuildSize.of(g.id, where.apply(g.id, true), b -> { sizes[0] = dev.nxnative.android.BuildSize.words(b); show.run(); });
+            dev.nxnative.android.BuildSize.game(where.apply(g.id, false), b -> { sizes[1] = dev.nxnative.android.BuildSize.words(b); show.run(); });
         }
         TextView pct = null;
         if (now) {

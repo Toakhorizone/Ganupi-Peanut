@@ -103,6 +103,12 @@ public final class GamePagePort {
         return out;
     }
 
+    /** GANUPI: what the first opening of Settings reads from the app's own files, read ahead (dev.peanuts.ui.Library.preloadIcons): off the main thread */
+    public static void warmSettings(Context c) {
+        AdvancedSettings.table(c);
+        dev.peanuts.controllers.PadView.warm(c);
+    }
+
     private static Game byTitle(Context c, String titleId) {
         for (Game x : Game.load(c)) if (x.titleId.equalsIgnoreCase(titleId)) return x;
         return null;

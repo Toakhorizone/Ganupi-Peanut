@@ -51,7 +51,10 @@ final class AboutPage {
         LinearLayout body = new LinearLayout(a);
         body.setOrientation(LinearLayout.VERTICAL);
         PUi.add(col, body, wide ? 4 : 12);
-        render(a, body, wide, buildTag, update, faq);
+        body.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {   // GANUPI: made when About comes on screen, not each time Settings opens
+            @Override public void onViewAttachedToWindow(View v) { if (body.getChildCount() == 0) render(a, body, wide, buildTag, update, faq); }
+            @Override public void onViewDetachedFromWindow(View v) {}
+        });
     }
 
     private static void render(Activity a, LinearLayout body, boolean wide, CharSequence buildTag, Runnable update, Runnable faq) {

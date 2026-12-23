@@ -338,7 +338,8 @@ final class GameSettings {
                 .says("Back from the background: paused until a tap", "Back from the background: runs at once"));
         Ui.Setting advRow = new Ui.Setting(a, "🛠️", "Advanced switches", null).chevron(a);   // every switch for this game, by area, with search (AdvancedPage.java)
         advRow.view.setOnClickListener(v -> AdvancedPage.show(a, id, g.name, again));
-        advRow.value(AdvancedSettings.count(a, id) == 0 ? "Search every switch; each starts at Auto" : AdvancedSettings.count(a, id) + " set");
+        int advSet = AdvancedSettings.count(a, id);
+        advRow.value(advSet == 0 ? "Search every switch; each starts at Auto" : advSet + " set");
         advanced.add(advRow);
         String env = Prefs.gameEnv(a, id);
         int envLines = env.isEmpty() ? 0 : env.split("\n").length;

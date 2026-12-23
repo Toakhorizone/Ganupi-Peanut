@@ -78,9 +78,12 @@ final class AdvancedSettings {
     /** name -> {value, "game" | "global"} for every row set that the table still lists, can set and accepts; the others are ignored (a row an update removed, a value it no longer takes) */
     static Map<String, String[]> active(Context c, String titleId, Set<String> protectedKeys) {
         Map<String, String[]> out = new LinkedHashMap<>();
+        Map<String, ?> set = Prefs.of(c).getAll();   // GANUPI: read once, not twice for each of 500 rows (a game's page asks as it opens)
         for (AdvancedTable.Row r : table(c)) {
+            Object own = titleId == null ? null : set.get(key(r.name, titleId)), all = set.get(key(r.name, null));
+            if (own == null && all == null) continue;
             if (!r.editable() || !r.forGame(titleId) || protectedKeys != null && protectedKeys.contains(r.name)) continue;
-            String g = titleId == null ? null : own(c, r.name, titleId), v = g != null ? g : own(c, r.name, null);
+            String g = own == null ? null : own.toString(), v = g != null ? g : all.toString();
             if (v != null && r.accepts(v)) out.put(r.name, new String[] {v, g != null ? "game" : "global"});
         }
         return out;

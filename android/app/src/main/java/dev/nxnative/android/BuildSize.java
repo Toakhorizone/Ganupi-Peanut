@@ -53,11 +53,6 @@ public final class BuildSize {
         });
     }
 
-    /** The game's build size by its title ID (upstream's list gives its pack folder) */
-    public static void of(android.content.Context c, String titleId, Consumer<Long> done) {
-        for (Game g : Game.load(c)) if (g.titleId.equalsIgnoreCase(titleId)) { of(g.titleId, g.packDir, done); return; }
-    }
-
     private static final Map<String, Known> FILES = new HashMap<>();
 
     /** The game file's size (a .nup, .nsp, .xci… or a dump folder), on the main thread; kept by its path, time and length */
@@ -77,11 +72,19 @@ public final class BuildSize {
         });
     }
 
-    /** The game file's size by its title ID: upstream's list's game file, else the one the library found (a game without a build) */
-    public static void game(android.content.Context c, String titleId, Consumer<Long> done) {
-        for (Game g : Game.load(c)) if (g.titleId.equalsIgnoreCase(titleId)) { game(g.gameDir, done); return; }
-        String[] t = dev.peanuts.ui.Library.scannedGame(titleId);
-        if (t != null) game(t[1], done);
+    /**
+     * Where each game's files are, from one reading of upstream's list: (title ID, true) its pack folder, null without a build; (title ID, false) its game
+     * file, else the one the library found (a game without a build)
+     */
+    public static java.util.function.BiFunction<String, Boolean, String> places(android.content.Context c) {
+        Map<String, Game> list = new HashMap<>();
+        for (Game g : Game.load(c)) list.putIfAbsent(g.titleId.toUpperCase(Locale.ROOT), g);
+        return (id, pack) -> {
+            Game g = list.get(id.toUpperCase(Locale.ROOT));
+            if (g != null) return pack ? g.packDir : g.gameDir;
+            String[] t = pack ? null : dev.peanuts.ui.Library.scannedGame(id);
+            return t == null ? null : t[1];
+        };
     }
 
     /** A build deleted or made again: its size is counted anew */

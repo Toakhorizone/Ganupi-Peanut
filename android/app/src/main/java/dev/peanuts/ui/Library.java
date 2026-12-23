@@ -816,6 +816,11 @@ public final class Library {
     private static void preloadIcons(Activity a) {
         if (iconsPreloaded) return;
         iconsPreloaded = true;
+        android.content.Context app = a.getApplicationContext();
+        new Thread(() -> {   // GANUPI: Settings' own files too, so its first opening is as quick as the next
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+            dev.nxnative.android.GamePagePort.warmSettings(app);
+        }, "peanuts-warm").start();
         File dir = PeanutsPrefs.iconsDir(a);
         new Thread(() -> {
             File[] fs = dir == null ? null : dir.listFiles();
