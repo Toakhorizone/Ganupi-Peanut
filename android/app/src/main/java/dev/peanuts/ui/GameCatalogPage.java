@@ -353,7 +353,7 @@ public final class GameCatalogPage extends Activity {
         GameCatalog.Facts f = GameCatalog.facts(game.titleId);
         if (f.status.equals("bring-up")) s.row("Still being brought up on Android", "It may stop or draw wrongly on any device.");
         String mem = GameCatalog.memory(f.reqs);
-        if (mem != null) s.row(mem, "The Readiness check in Settings, Help says what this device has.");
+        if (mem != null) s.row(mem, null);
         return s;
     }
 

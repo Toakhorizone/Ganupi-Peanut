@@ -33,7 +33,7 @@ Using Peanuts Native: setting it up, playing, the settings, and what to do when 
 
 | Page | What you see |
 |---|---|
-| [Troubleshooting](troubleshooting/README.md) | First steps: the Readiness check, the Graphics self-test, sharing a log, reporting a problem |
+| [Troubleshooting](troubleshooting/README.md) | First steps, sharing a log, reporting a problem |
 | [A game does not start, or stops](troubleshooting/start-and-crashes.md) | A game that does not start, a black screen, "The game stopped unexpectedly", the settings to try |
 | [The picture is wrong](troubleshooting/graphics.md) | Missing or black objects, flicker, stripes, a driver that made it worse |
 | [A build fails, stops or stalls](troubleshooting/builds.md) | A stopped build, no storage or memory left, the heat pause, damaged files |

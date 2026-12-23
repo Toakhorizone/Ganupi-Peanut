@@ -209,18 +209,6 @@ body:
       label: "Driver name and version, if not the system driver"
       description: "As Settings › GPU driver lists it."
       placeholder: "Turnip Gen8 V39"
-  - type: dropdown
-    id: readiness
-    attributes:
-      label: "Readiness check (Settings › Readiness check)"
-      description: "Its **Copy report** copies the full text: paste it into \"Anything else\" when it says more than Ready."
-      options:
-        - "Ready"
-        - "Ready, with limits"
-        - "Not ready"
-        - "Not run"
-    validations:
-      required: true
   - type: textarea
     id: log
     attributes:
@@ -241,7 +229,7 @@ body:
     id: extra
     attributes:
       label: "Anything else"
-      description: "The readiness report, what you tried, anything that differs from a usual setup (a launcher, a custom ROM, a file manager)."
+      description: "What you tried, anything that differs from a usual setup (a launcher, a custom ROM, a file manager)."
   - type: checkboxes
     id: checks
     attributes:

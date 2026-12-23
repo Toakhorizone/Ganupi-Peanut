@@ -29,14 +29,14 @@ Some messages only ask you to wait:
 
 ## "Not ready for this game"
 
-Before the game itself starts, the app checks what the GPU driver of this game offers against what the game needs: the same check as Settings › Help › **Readiness check**, on the driver this game uses. When something the game needs is missing, **Not ready for this game** says what: "Missing: " and the names of the missing items, then what follows from it.
+Before the game itself starts, the app checks what the GPU driver of this game offers against what the game needs. When something the game needs is missing, **Not ready for this game** says what: "Missing: " and the names of the missing items, then what follows from it.
 
 - **Try anyway** starts the game all the same. It may stop or draw wrongly; if it stops, the notice afterwards says so (code `crash-try-anyway`, below).
 - **Start anyway (black screen)** is offered instead when placed memory maps are missing: without them nothing is drawn, so the screen stays black while the game runs. The notice says which driver to pick: "Pick a custom driver that has placed memory maps" when the game uses the phone's own driver, "Pick System (the phone's own driver)" when it uses a custom one. When it says "This GPU's own driver has no placed memory maps, so nothing is drawn" and that the custom drivers are for Adreno GPUs only, this phone cannot draw the game yet. On a Mali GPU, see [GPU drivers](../faq/gpu-drivers.md) for PanVK builds with placed memory maps.
 - On Android 12 the notice adds "Android 12: games need Android 13 or newer". On an Adreno GPU it names the other way: a GPU driver that provides Vulkan 1.3 (Settings › Graphics › **GPU driver**). The rest of the app works on Android 12.
 - **Details** lists each missing item with its sentence, and **Copy report** copies the full report for an issue. **Back** returns to Home.
 
-To act on it, pick another GPU driver for this game (hold its cover › **Graphics** › **GPU driver**) and start it again. A check that finds only lesser gaps ("Ready, with limits") shows no notice at the start: Settings › Help › **Readiness check** lists them.
+To act on it, pick another GPU driver for this game (hold its cover › **Graphics** › **GPU driver**) and start it again. A check that finds only lesser gaps ("Ready, with limits") shows no notice at the start: the game's log lists them.
 
 ## "Preparing shaders" before the game shows
 
@@ -91,8 +91,6 @@ Most notices have three parts: what happened, what to do, and a code: "Code: gpu
 | `killed-unknown` | "Android closed the game without saying why, often to free memory." | Close other apps before playing, then as for `oom-android`. |
 | `address-space` | "The app could not reserve the memory the game needs." | Close other apps, or restart the phone, then start the game again. |
 
-Settings › Help › **Readiness check** counts how often Android stopped a game for memory in the last 7 days (**Memory kills**).
-
 ### The game's files, its build and its save
 
 | Code | The notice says | What to do |
@@ -107,6 +105,8 @@ Settings › Help › **Readiness check** counts how often Android stopped a gam
 | Code | The notice says | What to do |
 |---|---|---|
 | `crash-mod` | "A mod's code (…) crashed the game." | Turn that mod off on the game's page under **Mods & Cheats**, then start the game again ([Mods and cheats](../faq/mods-and-cheats.md)). |
+| `mods-rebuild` | "The game was built with its mods from another version of the game." | Build it with its mods again under **Mods & Cheats**, or turn the code mods off. |
+| `code-clash` | "A code mod and one of the game's own options change the same code." | Turn the code mod off, or set the frame rate cap and the game's options back to their defaults. |
 
 ### The game's own code
 
@@ -127,14 +127,14 @@ These say the game did something the app does not handle like the console yet. S
 
 | Code | The notice says | What to do |
 |---|---|---|
-| `crash-host` | "Peanuts Native itself crashed. This is a bug in the app, not in your game files." | Start the game again. Share the log: it helps fix it. |
-| `crash-host-guest` | "Peanuts Native crashed while handling the game's memory. This is a bug in the app, not in your game files." | The same. |
-| `crash-abort` | "Peanuts Native stopped itself on an internal check." | The same. |
+| `crash-host` | "Ganupi Native itself crashed. This is a bug in the app, not in your game files." | Start the game again. Share the log: it helps fix it. |
+| `crash-host-guest` | "Ganupi Native crashed while handling the game's memory. This is a bug in the app, not in your game files." | The same. |
+| `crash-abort` | "Ganupi Native stopped itself on an internal check." | The same. |
 | `app-crash` | "The app (not the game) crashed." | The same. |
 | `crash-system` | "The game crashed inside Android's own code." | The same. |
 | `crash` | "The game crashed." | The same. |
 | `not-responding` | "Android closed the game because it stopped responding." | The same. |
-| `not-supported` | "The game asked for something Peanuts Native cannot do yet." | Look for a newer version (Settings › App › **Check for updates**), then share the log. |
+| `not-supported` | "The game asked for something Ganupi Native cannot do yet." | Look for a newer version (Settings › App › **Check for updates**), then share the log. |
 | `thread-slot` | "Something else on this phone uses a part of the system the app needs." | Restart the phone and start the game again. |
 
 ### Without a code
@@ -175,9 +175,8 @@ Try these in order:
 1. If [Not ready for this game](#not-ready-for-this-game) offered **Start anyway (black screen)**, the black screen is expected: pick the GPU driver that notice names.
 2. If **Preparing shaders** showed, let it finish ([above](#preparing-shaders-before-the-game-shows)). On a first run, parts of the picture can stay missing for a while after the game shows ([the picture](graphics.md)).
 3. Pick another GPU driver for this game: hold its cover › **Graphics** › **GPU driver**. On a phone whose own driver is older than Vulkan 1.3, a custom driver is needed ([GPU drivers](../faq/gpu-drivers.md)).
-4. Run Settings › Help › **Graphics self-test** on the driver picked in Settings. It needs no game and ends in **PASS** or **FAIL** after about 10 seconds. A FAIL on the phone's own driver with a PASS on a custom one means: use the custom one ([first steps](README.md#graphics-self-test)).
-5. If the game's page shows **Shader update** under Play, tap it, then **Update shaders**. After an app update, build the game again: hold its cover › **Build** › **Rebuild**.
-6. If the self-test passes and the game stays black, share the game's log and open a **Game problem** issue, with the Readiness check's **Copy report**.
+4. If the game's page shows **Shader update** under Play, tap it, then **Update shaders**. After an app update, build the game again: hold its cover › **Build** › **Rebuild**.
+5. If the game stays black, share its log and open a **Game problem** issue.
 
 ## The game freezes
 
@@ -195,7 +194,7 @@ A game in the background keeps running in its own process, and Android may end i
 
 1. Save in the game before you switch to another app.
 2. Close other apps before you play.
-3. Open Settings › Help › **Readiness check**. If its **Battery** item says "Battery use is Restricted: Android may stop the app in the background." or that the app is in Android's restricted standby group, tap **Open the app's settings** and lift the restriction.
+3. Open Android's settings for the app, **Battery**. If its battery use is restricted, lift the restriction.
 4. If it happens with nothing else open, try the memory settings above ([Memory](#memory)).
 
 ## The game stops at the same place every time

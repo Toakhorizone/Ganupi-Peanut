@@ -214,9 +214,6 @@ DRIVER = [
     line('driver_version', 'Driver name and version, if not the system driver', 'As Settings › GPU driver lists it.', 'Turnip Gen8 V39'),
 ]
 
-READINESS = pick('readiness', 'Readiness check (Settings › Readiness check)', ['Ready', 'Ready, with limits', 'Not ready', 'Not run'],
-                 'Its **Copy report** copies the full text: paste it into "Anything else" when it says more than Ready.')
-
 STORAGE = ['Internal storage', 'microSD card', 'USB drive or SSD', "I don't know"]
 
 LOG_BLOCK = '<details>\n<summary>Log (click to expand)</summary>\n\n```text\npaste the log here, or delete this block when you attach the file\n```\n\n</details>\n'
@@ -284,7 +281,6 @@ def game_problem():
                 'Only with this driver',
                 'Not tried',
             ]),
-            READINESS,
             pick('settings', 'Settings you changed for this game', [
                 'Nothing, all as they came',
                 'Console mode (docked or handheld)',
@@ -322,7 +318,7 @@ def game_problem():
             line('save_from', 'From the save to the problem',
                  'Which slot or file to load and what to do from there. Say so if the save comes from another game version than the one '
                  'picked above, a console or an emulator.', 'Slot 2: walk north out of the village; it freezes on the bridge'),
-            anything('The values of the settings you changed, the readiness report, a phone cooler or charger, other apps open, screenshots '
+            anything('The values of the settings you changed, what **Not ready for this game** said if it showed (its **Details** have **Copy report**), a phone cooler or charger, other apps open, screenshots '
                      'or a short video (a link to YouTube or similar is fine).'),
             searched([
                 ("The log is from the run with the problem, of this game (its file name starts with the game's title ID).", True),
@@ -387,12 +383,11 @@ def build_problem():
             ]),
             release(),
             *DEVICE,
-            READINESS,
             text('build_log', 'Build log', BUILD_LOG_HOW + (
                 '\nIt holds the build\'s own log, its step logs, the job\'s state and a summary (the app, the device, memory, free space, and '
                 'why Android ended the app if it did). Never keys, game files, `.nup` files or saves. If you tried again since, that is fine: '
                 'the log keeps the recent tries one after the other.\n'), 'Drag the build log .zip here', required=True),
-            anything('The readiness report, what you tried (Resume, Retry, Rebuild, a restart), whether another game builds, a screenshot of the '
+            anything('What you tried (Resume, Retry, Rebuild, a restart), whether another game builds, a screenshot of the '
                      'card.'),
             searched([("The build log is of this game (its file name has the game's title ID).", True)]),
             rules('I build from a dump of a game I own, made with my own console.'),
@@ -442,14 +437,13 @@ def setup_problem():
             release(),
             *DEVICE,
             *DRIVER,
-            READINESS,
             text('log', 'Log or screenshots', (
                 "Settings › Help › **Share log**, or a screenshot of the screen with the message. For storage problems, the folder's path as the app "
                 "shows it. For the library, the folder tree as text (names only, never the files).\n"), 'Drag the log or screenshots here'),
             save_zip('Save zip, for a save problem', (
                 "When a save does not back up, restore, import or load: the save it is about, so the same steps can be tried with it. A save "
                 "from a console or an emulator: zip it as you tried to import it, and say where it came from in \"What happened\".\n")),
-            anything('The readiness report, what you tried, anything that differs from a usual setup (a launcher, a custom ROM, a file '
+            anything('What you tried, anything that differs from a usual setup (a launcher, a custom ROM, a file '
                      'manager).'),
             searched(),
             rules(),

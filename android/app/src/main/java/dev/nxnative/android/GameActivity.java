@@ -966,7 +966,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
 
     /**
      * The start-up notice. Required items missing: Try anyway, Back, Details. Only degraded items: Continue (one tap), with "Don't show this again" (until the GPU,
-     * the driver or the warnings change), Back and Details; Settings › Readiness check shows the details again at any time.
+     * the driver or the warnings change), Back and Details.
      */
     private void readinessDialog(String title, String msg, String details, String report, String go, boolean required) {
         String id = titleId();
@@ -975,7 +975,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         if (again == null) b.setMessage(msg);
         else {
             dev.peanuts.ui.Sheet.Body box = new dev.peanuts.ui.Sheet.Body(this);   // Sheet scrolls it: a short screen with several warnings still reaches the box
-            box.text(msg + "\n\nDetails are also in Settings › Readiness check.");
+            box.text(msg);
             again.setText("Don't show this again");
             box.group(again);
             b.setView(box);

@@ -122,6 +122,7 @@ body:
         - "Dispatch 1.0.19657 (01008BA02525A000)"
         - "Donkey Kong Country Returns HD 1.1.0 (01009D901BC56000)"
         - "Donkey Kong Country: Tropical Freeze 1.0.2 (0100C1F0051B6000)"
+        - "DOOM Eternal 1.15 (0100B1A00D8CE000)"
         - "Doraemon Story of Seasons 1.1.0 (010073700E412000)"
         - "Doraemon Story of Seasons: Friends of the Great Kingdom 1.3.0 (01009B50139A8000)"
         - "Double Dragon Revive N1.10 (01006AE02236C000)"
@@ -166,6 +167,7 @@ body:
         - "Hollow Knight: Silksong 1.0.30000 (010013C00E930000)"
         - "Hyrule Warriors: Age of Calamity 1.4.1 (01002B00111A2000)"
         - "Hyrule Warriors: Age of Calamity 1.3.0 (01002B00111A2000)"
+        - "Hyrule Warriors: Definitive Edition 1.0.1 (0100AE00096EA000)"
         - "Iconoclasts 1.15p (0100BC60099FE000)"
         - "INAZUMA ELEVEN: Victory Road 7.0.0 (0100B36008F90000)"
         - "Inscryption 1.41.2 (010027F017B12000)"
@@ -185,6 +187,7 @@ body:
         - "Luigi's Mansion 3 1.4.0 (0100DCA0064A6000)"
         - "Mario & Luigi: Brothership 1.0.1 (01006D0017F7A000)"
         - "Mario + Rabbids Kingdom Battle 1.9.589692 (010067300059A000)"
+        - "Mario Golf: Super Rush 4.0.0 (0100C9C00E25C000)"
         - "Mario Kart 8 Deluxe 4.0.1 (0100152000022000)"
         - "Mario Kart 8 Deluxe 4.0.0 (0100152000022000)"
         - "Mario Tennis Aces 3.1.0 (0100BDE00862A000)"
@@ -210,6 +213,8 @@ body:
         - "NBA 2K26 1.10 (0100CBF022E18000)"
         - "NBA 2K26 1.03 (0100CBF022E18000)"
         - "New Pokémon Snap update v0 (0100F4300BF2C000)"
+        - "NieR:Automata The End of YoRHa Edition 1.0.3 (010056B015FE8000)"
+        - "NieR:Automata The End of YoRHa Edition 1.0.2 (010056B015FE8000)"
         - "NieR:Automata The End of YoRHa Edition (Asian release) 1.0.3 (0100B8E016F76000)"
         - "No More Heroes 3 1.1.1 (01007C600EB42000)"
         - "OCTOPATH TRAVELER 1.0.5 (010057D006492000)"
@@ -227,6 +232,7 @@ body:
         - "Pepper Grinder 1.0.4 (0100B98019068000)"
         - "Persona 4 Golden 1.0.2 (010062B01525C000)"
         - "Persona 5 Royal 1.0.2 (01005CA01580E000)"
+        - "Persona 5 Royal (Asia) 1.0.2 (01004B10157F2000)"
         - "PICROSS S 1.6.2 (0100BA0003EEA000)"
         - "PICROSS S GENESIS & Master System edition 1.1.0 (010089701567A000)"
         - "PICROSS S2 1.5.3 (0100C9600A88E000)"
@@ -260,6 +266,7 @@ body:
         - "SONIC X SHADOW GENERATIONS 1.1.0 (01005EA01C0FC000)"
         - "SPY×ANYA: Operation Memories 1.0.1 (010089B01AB44000)"
         - "Star Ocean The Second Story R 1.1.0 (010065301A2E0000)"
+        - "Stardew Valley 1.6.15.13 (0100E65002BB8000)"
         - "STEINS;GATE RE:BOOT 1.0.4 (01008BC024FDE000)"
         - "STEINS;GATE RE:BOOT 1.0.3 (01008BC024FDE000)"
         - "Steven Universe: Save the Light 1.0.2 (010008C00B2F2000)"
@@ -273,6 +280,7 @@ body:
         - "Super Mario Bros. Wonder 1.2.0 (010015100B514000)"
         - "Super Mario Odyssey 1.4.1 (0100000000010000)"
         - "Super Mario Odyssey 1.3.0 (0100000000010000)"
+        - "Super Mario Party Jamboree 2.3.0 (0100965017338000)"
         - "Super Mario RPG 1.0.1 (0100BC0018138000)"
         - "Super Smash Bros. Ultimate 13.0.5 (01006A800016E000)"
         - "Tales of Eternia Remastered 2.1.0 (010006E0230AC000)"
@@ -289,6 +297,7 @@ body:
         - "The Legend of Zelda: Breath of the Wild 1.6.0 (01007EF00011E000)"
         - "The Legend of Zelda: Echoes of Wisdom 1.1.0 (01008CF01BAAC000)"
         - "The Legend of Zelda: Link's Awakening 1.1.0 (01006BB00C6F0000)"
+        - "The Legend of Zelda: Ocarina of Time v131072 (0400486024DEC000)"
         - "The Legend of Zelda: Skyward Sword HD 1.0.1 (01002DA013484000)"
         - "The Legend of Zelda: Tears of the Kingdom 1.4.3 (0100F2C0115B6000)"
         - "The Witcher 3: Wild Hunt — Complete Edition 4.04b (01003D100E9C6000)"
@@ -445,18 +454,6 @@ body:
     validations:
       required: true
   - type: dropdown
-    id: readiness
-    attributes:
-      label: "Readiness check (Settings › Readiness check)"
-      description: "Its **Copy report** copies the full text: paste it into \"Anything else\" when it says more than Ready."
-      options:
-        - "Ready"
-        - "Ready, with limits"
-        - "Not ready"
-        - "Not run"
-    validations:
-      required: true
-  - type: dropdown
     id: settings
     attributes:
       label: "Settings you changed for this game"
@@ -530,7 +527,7 @@ body:
     id: extra
     attributes:
       label: "Anything else"
-      description: "The values of the settings you changed, the readiness report, a phone cooler or charger, other apps open, screenshots or a short video (a link to YouTube or similar is fine)."
+      description: "The values of the settings you changed, what **Not ready for this game** said if it showed (its **Details** have **Copy report**), a phone cooler or charger, other apps open, screenshots or a short video (a link to YouTube or similar is fine)."
   - type: checkboxes
     id: checks
     attributes:

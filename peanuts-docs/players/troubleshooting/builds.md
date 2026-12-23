@@ -29,7 +29,7 @@ The build checks the space before it writes anything, so a game that cannot fit 
 3. Tap **Retry**.
 4. If one storage is always short, build onto another: add a build folder on the other storage (Settings › Library › **Add folder**), then pick it under the game page's **Destination**. See [Building games](../faq/building.md).
 
-Before a build, the game page's **Space** row gives a rough estimate of what the build needs. A compressed `.nsz` file can need about the game's size once more while it is unpacked ("About … GB of it only while the compressed game is unpacked."). A red estimate never stops **Build**: the build checks the space itself. Settings › Help › **Readiness check** warns under **Free storage** when less than 10 GB is free.
+Before a build, the game page's **Space** row gives a rough estimate of what the build needs. A compressed `.nsz` file can need about the game's size once more while it is unpacked ("About … GB of it only while the compressed game is unpacked."). A red estimate never stops **Build**: the build checks the space itself.
 
 **Import again…** writes the new `.nup` beside the old one. Without room for both it says "Not enough free space to import … again" and changes nothing. Its question offers **Delete the old file first…** when that makes room.
 
@@ -47,8 +47,7 @@ What to do:
 
 1. Close the other apps, and any game running in this app.
 2. Tap **Retry** or **Resume**. What the build made is kept. Each time Android ends a build for memory, the next try runs fewer parts of the build at once, so a second try may get through. The app also sizes the build by the phone's memory from the start: a phone with 8 GB runs fewer at once than one with 16 GB.
-3. Settings › Help › **Readiness check** shows **Memory**: how much the phone has and how much is free now.
-4. If it still stops, build the game on a computer and copy it to the phone ([Building games](../faq/building.md)), or report it (below). The build log's summary says how Android ended the build's processes.
+3. If it still stops, build the game on a computer and copy it to the phone ([Building games](../faq/building.md)), or report it (below). The build log's summary says how Android ended the build's processes.
 
 When the app itself ended three times while building the same game, the queue goes on without it: "The app ended 3 times while building …, so the queue went on without it. Its build log says how far it got. Tap Retry to build it again."
 
@@ -99,7 +98,7 @@ What to do:
 
 1. Open the app and tap **Resume**.
 2. Keep Settings › Screens › **Keep the screen on while preparing** on (it is on unless you turned it off): some phones stop a job once the screen goes off. For a long build, **Screens off** on **Builds** makes the screens black and keeps the device awake.
-3. Settings › Help › **Readiness check**, **Battery**: when it says "Battery use is Restricted: Android may stop the app in the background.", tap **Open the app's settings** and allow the app to use the battery without restriction.
+3. Open Android's settings for the app, **Battery**, and allow the app to use the battery without restriction.
 4. Keep the phone on its charger for a long build.
 
 If Android ends the app or the phone restarts, the queue goes on when Android starts the app's build service again or when you next open the app, and the game that was building goes on where it stopped.

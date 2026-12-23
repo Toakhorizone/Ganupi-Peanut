@@ -29,7 +29,7 @@ class Wiring(unittest.TestCase):
     def test_hooks(self):
         main = MAIN.read_text(encoding='utf-8')
         hooks = [l for l in main.splitlines() if 'DriverActivity.open(this)' in l]
-        self.assertEqual(len(hooks), 2, 'the Settings row and the Readiness check open the page')
+        self.assertEqual(len(hooks), 1, 'the Settings row opens the page')
         for l in hooks:
             self.assertIn('PEANUTS', l)
         self.assertNotIn('GpuDriver.dialog(this, PICK_DRIVER)', main)

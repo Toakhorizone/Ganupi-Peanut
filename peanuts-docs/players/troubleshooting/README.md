@@ -5,47 +5,12 @@ Start with the first steps below: they find most problems, and they give you wha
 ## First steps
 
 1. Update the app: Settings › App › **Check for updates**. Many problems are fixed in the newest version; after an update, build your games again ([Updates](../faq/updates.md)).
-2. Run the [Readiness check](#readiness-check): Settings › Help › **Readiness check**.
-3. For a black screen or a wrong picture, run the [Graphics self-test](#graphics-self-test): Settings › Help › **Graphics self-test**.
-4. When a game stops or misbehaves, [share its log](#share-log) right away, before you start the game again.
-5. Look up what you see in the [index](#what-you-see-and-where-to-look). If nothing there helps, [open an issue](#opening-an-issue).
-
-## Readiness check
-
-Settings › Help › **Readiness check** checks whether this device can run your games: Android, memory, file access, the GPU and its driver, and each game's needs. It needs no game to run.
-
-At the top it gives a verdict and a line under it:
-
-- **Ready**: "Every game's needs are met." A warning about the device itself adds "see the warnings below".
-- **Ready, with limits**: some games run with less on this device.
-- **Not ready**: a game lacks something it needs, or the device has a problem.
-
-Below come its sections, each item with ✓ (fine), ! (a warning), ✕ (a failure) or i (for your information). A failure or a warning opens by itself and says why; tap any other item to read it.
-
-- **This phone**: **Phone** (the app needs a 64-bit ARM device), **Memory** (as Android reports it, and free now), **All files access**, **Free storage** (a warning under 10 GB: "a game's pack takes several GB"), **Battery** (whether Android restricts the app in the background), **Last game exit** (how the last game ended, and when) and **Memory kills** (games Android stopped for memory in the last 7 days).
-- **GPU**: **GPU and driver** names the GPU, its Vulkan version and the driver, and **GPU driver picked** says which one Settings picks.
-- One section for each game the app runs: what the game needs from the GPU and its driver (Vulkan 1.3, placed memory maps, texture tables and more), each **Present** or missing; a game with its own GPU driver gets an item **Its own GPU driver**; a game on Home gets **Game files**, whether its files can be read.
-
-An item you can fix has a button that opens the place to fix it: **Pick a GPU driver**, **Allow file access** or **Open the app's settings** (for the **Battery** item).
-
-- **Run again** checks again. If you change the GPU driver while the page is open, leave it and open it again: **GPU and driver** says so too.
-- **Share** sends the report as text; **Copy report** copies it, for an issue. The report also holds what each game's last start-up check found, and the settings you changed from the defaults.
-
-The page checks the GPU driver picked in Settings. A game with its own driver is checked on that one when it starts, and that check can differ: when it finds something missing, the game shows [Not ready for this game](start-and-crashes.md#not-ready-for-this-game) before it starts.
-
-## Graphics self-test
-
-Settings › Help › **Graphics self-test** draws a test picture for about 10 seconds (600 frames), with no game, on the GPU driver picked in Settings. It ends in **PASS** or **FAIL**, with a return code, and "Share log sends this run's log": Settings › Help › **Share log** sends it as the newest log.
-
-- A FAIL on the phone's own driver and a PASS on a custom one: use the custom one (Settings › Graphics › **GPU driver**).
-- A PASS while a game stays black: the GPU and driver can draw, so the cause is elsewhere ([the screen stays black](start-and-crashes.md#the-screen-stays-black)).
-- A FAIL on every driver: report it with the self-test's log and the Readiness check's report.
-
-To test another driver, pick it in Settings first: the self-test does not use a game's own driver.
+2. When a game stops or misbehaves, [share its log](#share-log) right away, before you start the game again.
+3. Look up what you see in the [index](#what-you-see-and-where-to-look). If nothing there helps, [open an issue](#opening-an-issue).
 
 ## Share log
 
-Every start of a game writes a log, and every Graphics self-test too. **Share log** sends one through Android's share menu: to a mail, a chat, or a file you save. Nothing leaves the device unless you share it.
+Every start of a game writes a log. **Share log** sends one through Android's share menu: to a mail, a chat, or a file you save. Nothing leaves the device unless you share it.
 
 Share log sends the newest log, and the next start of the game writes a new one. So share right after the problem, before you start the game again.
 
@@ -54,7 +19,7 @@ Share log sends the newest log, and the next start of the game writes a new one.
 | The **Share log** button of "The game stopped unexpectedly" | The log of the run that stopped, and the digest the notice wrote of it ([the notice](start-and-crashes.md#the-game-stopped-unexpectedly)). |
 | The game's page: hold its cover on Home › **Help** › **Share log…** | This game's newest run or its newest build. |
 | The in-game menu, while the game runs › **Share log** | This run's log so far ([the in-game menus](../Side-Panel-In-Game.md)). |
-| Settings › Help › **Share log** | The newest run of any game, a Graphics self-test included, or the newest build. |
+| Settings › Help › **Share log** | The newest run of any game, or the newest build. |
 | The start screen's card "The game stopped while starting" (with Smooth Experience) | The log of that start. |
 | A stopped or failed build's card on Home, the Prepare card, or **Share build log** | The build's log as one `.zip` ([Builds](builds.md)). |
 
@@ -68,7 +33,6 @@ The app keeps its logs in its own folder on the device's storage, `Android/data/
 |---|---|
 | A game's run | `<title ID>-<date>-<time>.log`: the name starts with the game's title ID. The app keeps each game's ten newest. |
 | The notice's digest of a run | `<title ID>-<date>-<time>.digest.txt`, beside that run's log. |
-| A Graphics self-test | `selftest-<date>-<time>.log` |
 | A build | A `.zip` made when you share it, kept for a day ([Builds](builds.md)). |
 
 ### What a game's log holds
@@ -87,7 +51,7 @@ For a problem with a game:
 
 - what happened, where in the game, and any message on the screen, word for word; for "The game stopped unexpectedly", its code (for example `gpu-hang`);
 - the log of that run (above), shared before the game started again;
-- the Readiness check's verdict, and its **Copy report** when it says more than **Ready**;
+- what [Not ready for this game](start-and-crashes.md#not-ready-for-this-game) said, if it showed: its **Details** have **Copy report**;
 - the GPU driver and its version, and whether another driver does the same;
 - the settings you changed for the game;
 - for a wrong picture, a screenshot or a short video;

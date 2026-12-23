@@ -7,8 +7,8 @@ When something goes wrong, start at [Troubleshooting](../troubleshooting/README.
 
 - **Build is off, or a game stops at startup:** add your keys and firmware in Settings › Console › **Keys** and
   **Firmware**, then build or play again. See [Keys and firmware](keys-and-firmware.md).
-- **Black screen, wrong picture or a crash at start:** run Settings › Help › **Readiness check**, then try another
-  driver in Settings › Graphics › **GPU driver**. See [A game does not start, or stops](../troubleshooting/start-and-crashes.md)
+- **Black screen, wrong picture or a crash at start:** try another driver in
+  Settings › Graphics › **GPU driver**. See [A game does not start, or stops](../troubleshooting/start-and-crashes.md)
   and [The picture is wrong](../troubleshooting/graphics.md).
 - **A cover says Wrong version:** the update you have is not one this app version supports. See
   [What does "Wrong version" mean?](library.md#what-does-wrong-version-mean-and-how-do-i-fix-it)
@@ -153,7 +153,7 @@ When something goes wrong, start at [Troubleshooting](../troubleshooting/README.
 - [How do I go back to the system driver, or remove a driver?](gpu-drivers.md#how-do-i-go-back-to-the-system-driver-or-remove-a-driver)
 - [How do I check which driver a game really used?](gpu-drivers.md#how-do-i-check-which-driver-a-game-really-used)
 - [Why does the phone's own driver run when a custom driver is picked?](gpu-drivers.md#why-does-the-phones-own-driver-run-when-a-custom-driver-is-picked)
-- [What do the Readiness check and the Graphics self-test tell me?](gpu-drivers.md#what-do-the-readiness-check-and-the-graphics-self-test-tell-me)
+- [What does the check before a game tell me?](gpu-drivers.md#what-does-the-check-before-a-game-tell-me)
 - [A driver made things worse. What can I try?](gpu-drivers.md#a-driver-made-things-worse-what-can-i-try)
 
 ## [Second screen companions](companions.md)

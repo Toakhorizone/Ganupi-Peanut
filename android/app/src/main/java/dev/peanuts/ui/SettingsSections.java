@@ -117,9 +117,8 @@ public final class SettingsSections {
                             r("Graphics driver notice", "driver"), r("Play with other apps' sound", "audio"))),
             new Section("developer", "Developer", "developer", "For testing and for adb. Leave these as they are unless you were asked to change one.",
                     new Group("Testing", r("Advanced", "settings"), r("Tester settings", "flask"), r("ADB control (debug)", "usb"), r("Developer view", "terminal"))),
-            // GANUPI: Help is part of About (owner 2026-12-21): the app, then its checks, answers and log; the section is named About
-            new Section("about", "About", "star", "The app, the people who made it, checks for this device, the log and answers to common questions.",
-                    new Group("Checks", r("Readiness check", "check"), r("Graphics self-test", "self-test")),
+            // GANUPI: Help is part of About (owner 2026-12-21): the app, then its answers and log (its checks left on 2026-12-23); the section is named About
+            new Section("about", "About", "star", "The app, the people who made it, the log and answers to common questions.",
                     new Group("Questions and logs", r("Questions and answers", "question"), r("Share log", "share")))));
 
     /** What each section holds, in a few words: a tablet's tile of it (SettingsPage's hub) */
@@ -127,9 +126,9 @@ public final class SettingsSections {
             {"library", "Your games and their builds, folders, saves, space and play time"}, {"mods", "Every game's mods and cheats: turn on or off, add and delete"}, {"console", "Keys, firmware, language, the clock, users, Miis and amiibo"},
             {"graphics", "GPU driver, picture, speed, the companion, a TV and rotation"}, {"controls", "Buttons, touch controls and the controller"},
             {"screens", "Both screens, the companion, a TV and rotation"}, {"users", "Users, Miis and amiibo"},
-            {"app", "Home view, theme, haptics, motion, sounds, pop-ups, the in-game panel, updates, Smooth Experience and other apps' sound"},
+            {"app", "Theme, haptics, motion, sounds, pop-ups, the in-game panel and updates"},
             {"developer", "Advanced, tester settings, adb and Developer view"},
-            {"about", "The app, credits and licenses, checks for this device, the log and answers"}};
+            {"about", "The app, credits and licenses, the log and answers"}};
 
     /** A section's few words of what it holds; its line when there are none. Screens' on a device without a second screen speaks of one screen */
     public static String summary(Section s, DeviceScreens.Kind kind) {

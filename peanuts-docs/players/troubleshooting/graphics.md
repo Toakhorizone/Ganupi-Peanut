@@ -11,8 +11,7 @@ The full notice reads: "Part of the picture is not drawn on this GPU driver (…
 The GPU driver refused part of what the game draws (some of its shaders or pipelines, or a feature this GPU lacks), so that part is missing from the picture. The app checks this from 30 seconds after the start and shows the notice once a run, small, at the bottom; a tap closes it, and it fades after 20 seconds.
 
 1. Pick another GPU driver for this game, and start it again. The notice names the driver in use ("Driver now").
-2. Run Settings › Help › **Readiness check** on the new driver ([first steps](README.md#readiness-check)).
-3. If every driver you try shows it, share the log and open a **Game problem** issue.
+2. If every driver you try shows it, share the log and open a **Game problem** issue.
 
 ## "This GPU has no mesh shading"
 
@@ -93,6 +92,5 @@ For any other wrong picture (wrong colours, broken textures, effects in the wron
 2. If the game's GPU driver page offers **Recommended (…)**, try that one: it is recommended for this game on this phone.
 3. Under **Add a driver**, try another release of the same source, or a driver from another source ([GPU drivers](../faq/gpu-drivers.md)).
 4. If only one game is affected, give that game its own driver and leave the one in Settings as it is.
-5. Run Settings › Help › **Readiness check** and **Graphics self-test** on the new driver ([first steps](README.md)).
 
 Judge a new driver on its second start: the first one prepares its pipelines ([above](#preparing-graphics-over-the-picture)). When a game closes with "The GPU driver stopped responding, so the game had to close." or one of the GPU codes (`gpu-lost`, `gpu-hang`, `crash-driver`), that driver does not work for this game: pick another ([The GPU driver](start-and-crashes.md#the-gpu-driver)).

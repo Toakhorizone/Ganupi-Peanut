@@ -15,8 +15,7 @@ changes. Most custom drivers are Turnip, the open Mesa driver for Snapdragon (Ad
 
 You need a custom driver when the device's own driver lacks something games need. Games need Vulkan 1.3 and placed
 memory maps, among other things. When one is missing, the check before a game starts says so (**Not ready for this
-game**, with the missing items by name), and Settings › Help › **Readiness check** shows it too. On a Mali or Immortalis
-GPU this is always the case: see [Can a Mali or other non-Adreno device use a custom
+game**, with the missing items by name). On a Mali or Immortalis GPU this is always the case: see [Can a Mali or other non-Adreno device use a custom
 driver?](#can-a-mali-or-other-non-adreno-device-use-a-custom-driver)
 
 Try one when a game is slow, draws wrongly or stops on the driver you use now. A driver can make one game better and
@@ -136,7 +135,7 @@ Turnip and Qualcomm's drivers are for Adreno GPUs only. A Mali or Immortalis GPU
 GPUs, from **PanVK for Mali** or **PanVK faux123** under **Add a driver**. An Xclipse GPU (Samsung Exynos, AMD's RDNA
 design) can use RADV, the Mesa driver for AMD GPUs, as a zip under **From a file** (no source here offers it): on a
 Galaxy S25 FE (Exynos 2400, Xclipse 940, Android 17)
-a RADV Xclipse build (Mesa 27.0.0-devel, `cc87fdf`) passed the app's readiness check on release 0.1.11 and
+a RADV Xclipse build (Mesa 27.0.0-devel, `cc87fdf`) passed the app's start-up check on release 0.1.11 and
 ran Crash Bandicoot N. Sane Trilogy at 60 fps (log median) and The Legend of Zelda: Breath of the Wild 1.6.0 in handheld
 mode at 48 fps: 60 for its first minute, then 40 to 58 as the phone grew hot and lowered its clocks. On a PowerVR GPU the
 system driver is the only one.
@@ -155,11 +154,11 @@ The check before a game starts tells you which case you are in (**Not ready for 
 
 Its button **Start anyway (black screen)** starts the game anyway.
 
-After you install a PanVK build, open Settings › Help › **Readiness check**. The line **GPU and driver** must end in
-"custom driver" and the driver's name. If it ends in "the system's driver", the build did not load on this device.
+After you install a PanVK build, start a game and read its log ([how](#how-do-i-check-which-driver-a-game-really-used)):
+when a line says `the system driver is used`, the build did not load on this device.
 
-Mali devices are not among the devices the app is tested on, so a report helps: the Readiness check's **Copy report**
-and the game's log.
+Mali devices are not among the devices the app is tested on, so a report helps: the game's log, and **Copy report** in the
+**Details** of **Not ready for this game** when it shows.
 
 ## Picking and removing
 
@@ -208,10 +207,6 @@ This removes the driver from the whole app, also when you do it on a game's page
 - The game's page: its **GPU driver** row (in **Graphics**) shows the driver the game starts with.
 - While it plays: the overlay's **GPU driver** item, and on a second screen the stats page, show the driver's name.
   Both show the driver that was picked.
-- The Readiness check: Settings › Help › **Readiness check**, section **GPU**. The line **GPU and driver** names the
-  GPU, its Vulkan version and the driver that loaded, and ends in "the system's driver" or "custom driver" and its
-  name. **GPU driver picked** shows the driver picked in Settings. This screen checks that driver only: a game with a
-  driver of its own has a line **Its own GPU driver**, which says when the game's driver is not the one checked.
 - The game's log, from **Share log** ([what the log is](../troubleshooting/README.md)): near its start, a line
   `GPU driver: system`, or `GPU driver:` with the driver's name and version, followed by `(picked in the launcher; …)`.
   The line that starts with `[vk] driver:` names the driver that really ran. A line that starts with `[RED] vk:` and ends
@@ -223,10 +218,9 @@ A custom driver is picked, yet the game says **Not ready for this game**, or it 
 **System**, while the overlay and the **GPU driver** rows still name the picked driver. The driver that really
 answered shows in two places ([where they are](#how-do-i-check-which-driver-a-game-really-used)):
 
-- The line **GPU and driver** in Settings › Help › **Readiness check**, and the GPU line in the **Details** of **Not
-  ready for this game**: they still end in "custom driver" and the picked driver's name, but the Vulkan version and
-  the driver before that are the phone's own. In the two reports below they read "Vulkan 1.1.128; driver ?" and
-  "Vulkan 1.3.128; driver Qualcomm Technologies Inc. Adreno Vulkan Driver". When T30 or T31 loaded, they named PurpleVK.
+- The GPU line in the **Details** of **Not ready for this game**: it still ends in "custom driver" and the picked
+  driver's name, but the Vulkan version and the driver before that are the phone's own. In the two reports below it read
+  "Vulkan 1.1.128; driver ?" and "Vulkan 1.3.128; driver Qualcomm Technologies Inc. Adreno Vulkan Driver".
 - When the game runs, the log's line that starts with `[vk] driver:` names Qualcomm's driver, though it ends in
   `custom (DM_VK_DRIVER)`.
 
@@ -242,27 +236,12 @@ T31v1 use three system functions that came with Android 16; those in T30 and T31
 phones run Android 13: on a realme RMX3708, T29 and T31v1 gave the phone's own driver and T30 loaded; on an AYN Thor,
 T31v1 gave it and T31 loaded.
 
-### What do the Readiness check and the Graphics self-test tell me?
+### What does the check before a game tell me?
 
-Settings › Help › **Readiness check** ("Can this phone run your games?") checks the device (Android, memory, file
-access, free storage, battery restrictions, how the last game ended), the GPU with the driver picked in Settings, and
-each game's needs on that driver. Its verdict is **Ready**, **Ready, with limits** or **Not ready**.
-
-- Tap a line to open it. Failures and warnings are open from the start, and some have a button for the fix: **Pick a
-  GPU driver** opens the GPU driver page, **Allow file access** and **Open the app's settings** open Android's settings.
-- **Run again** checks again. **Share** and **Copy report** give the whole report, for a bug report.
-- If you change the driver while the screen is open, it says "The GPU driver was changed while this screen was open:
-  leave it and open it again to check the new one."
-
-Before each game starts, the app runs the same check for that game on the game's own driver. If something required is
-missing you see **Not ready for this game** with what is missing, and **Try anyway** (or **Start anyway (black
+Before each game starts, the app checks the GPU and the game's own driver against what the game needs. If something
+required is missing you see **Not ready for this game** with what is missing, and **Try anyway** (or **Start anyway (black
 screen)** when placed memory maps are missing), **Back** and **Details**. **Details** has each item, the GPU and
 driver, and **Copy report**. Items that only limit the game do not stop the start: the game's log notes them.
-
-Settings › Help › **Graphics self-test** ("Needs no game") draws a test picture for about 10 seconds, a square on a
-colour that changes, on the driver picked in Settings. It ends in **PASS** or **FAIL** with a return code. Back
-returns, and **Share log** then sends the log of that run. The on-screen controls are drawn over the test picture, so
-you can try their layout there too. A FAIL on **System** with a PASS on a custom driver means: use the custom one.
 
 ### A driver made things worse. What can I try?
 
@@ -271,7 +250,6 @@ you can try their layout there too. A FAIL on **System** with a PASS on a custom
 3. Try a driver from another source.
 4. If only one game is affected, give that game a driver of its own (hold its cover › **Graphics** › **GPU driver**)
    and leave the others as they are.
-5. Run Settings › Help › **Readiness check** and **Graphics self-test** on the new driver.
 
 Each custom driver keeps a pipeline cache of its own, so the first start on a new driver builds it again and can
 stutter or show objects late. Judge a driver on its second start.

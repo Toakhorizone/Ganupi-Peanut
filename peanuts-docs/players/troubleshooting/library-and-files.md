@@ -17,7 +17,7 @@ The app may not read your folders. It needs Android's All files access to read d
 1. Tap **Allow file access** on Home. Android's settings open at the app.
 2. Allow access to all files, then come back to the app. If a game is still missing, tap Settings › Library › **Rescan**.
 
-Settings › Help › **Readiness check** shows the same under **All files access**, with an **Allow file access** button. A message such as "… cannot be read. Check that All files access is on." means the same.
+A message such as "… cannot be read. Check that All files access is on." means the same.
 
 ## A game you added is not on Home
 
@@ -92,4 +92,4 @@ The app found an update or DLC of the game, but not the game itself. Put the bas
 
 ## What to send
 
-A missing game, **Wrong version**, **File gone**, file access and storage go to the **Setup or app problem** form. Say what the cover and the game's page show, word for word, and paste the Readiness check's report (Settings › Help › **Readiness check** › **Copy report**). See [Troubleshooting](README.md) for the forms. A game this app version does not include is not a bug: see [Not Supported Yet](#not-supported-yet).
+A missing game, **Wrong version**, **File gone**, file access and storage go to the **Setup or app problem** form. Say what the cover and the game's page show, word for word. See [Troubleshooting](README.md) for the forms. A game this app version does not include is not a bug: see [Not Supported Yet](#not-supported-yet).

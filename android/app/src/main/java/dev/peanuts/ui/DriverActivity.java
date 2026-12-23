@@ -47,7 +47,7 @@ import java.util.TreeSet;
 import javax.net.ssl.HttpsURLConnection;
 
 /**
- * Settings › GPU driver (MainActivity's row, and the Readiness check's "Pick a GPU driver"), in place of upstream's three list dialogs. One page:
+ * Settings › GPU driver (MainActivity's row), in place of upstream's three list dialogs. One page:
  * the drivers on the phone (System and each installed one, a row to pick, Remove beside a custom one) and the ways to add one (a download source,
  * a zip in the app's folder, a zip picked anywhere). A source opens its own page: its GitHub releases, newest first, each with its date, its notes
  * (GitHubText) and its files; a file says which Adreno it is made for (DriverMatch) and installs with one tap: downloaded with its progress,

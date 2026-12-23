@@ -119,8 +119,8 @@ An Android device with a 64-bit ARM processor, Android 13 or newer, and a GPU wi
 for a Snapdragon (Adreno) GPU and recommends 12 GB of memory ([What you need](../../../README.md#what-you-need)). It is
 developed and tested on the AYN Thor, a dual-screen handheld.
 
-- **Your device:** Settings › Help › **Readiness check** checks whether this device can run your games: Android,
-  memory, file access, the GPU and its driver, and each game's needs.
+- **Your device:** before a game starts, the app checks the GPU and its driver against what the game needs. When something
+  is missing, **Not ready for this game** says what.
 - **Android 12:** the app installs and opens, and the library, settings, imports and saves work, but games need
   Android 13. Starting a game shows **Not ready for this game** and says what can help on that device.
 - **Older than Android 12, or not 64-bit ARM:** the app does not install.
@@ -136,11 +136,9 @@ developed and tested on the AYN Thor, a dual-screen handheld.
 12 GB or more is recommended, not required: if a game runs fine on your device with less, that is fine. On a device
 with less, builds still run, more slowly: the app runs fewer build workers when the device has less memory in total or
 little free memory when the build starts, and halves them again each time Android ended the build's process. Some games
-have been played normally on 8 GB phones; large games may run out of memory there, and then 12 GB is the answer. Where
-a game was tested with more memory than this device has, the Readiness check says so as a warning.
+have been played normally on 8 GB phones; large games may run out of memory there, and then 12 GB is the answer.
 
-Settings › Help › **Readiness check** shows the memory as Android reports it, which is less than the number on the
-box: a 16 GB device reports about 14.5 to 15.5 GiB.
+Android reports less memory than the number on the box: a 16 GB device reports about 14.5 to 15.5 GiB.
 
 ### How much storage do I need?
 
