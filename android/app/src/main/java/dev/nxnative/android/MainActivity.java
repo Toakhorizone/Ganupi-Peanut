@@ -206,6 +206,10 @@ public final class MainActivity extends Activity {
             if (e.getAction() == KeyEvent.ACTION_UP) onBackPressed();
             return true;
         }
+        if (PadFocus.isBack(k) && dev.peanuts.ui.Library.allShowing() && !settingsPage && settingsGame == null && !advancedOpen) {   // GANUPI: All games: B is Back to Home
+            if (e.getAction() == KeyEvent.ACTION_UP) onBackPressed();
+            return true;
+        }
         int step = PadFocus.tabStep(k);
         if (step != 0 && settingsGame != null) {
             if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0 && GameSettings.stepTab(settingsGame, step)) gameSettingsTop();
@@ -237,6 +241,7 @@ public final class MainActivity extends Activity {
         if (dev.peanuts.ui.SettingsPage.onBack(this)) return;   // PEANUTS: a tablet's Settings: from a section's page back to the tiles of the sections (dev.peanuts.ui.SettingsPage)
         if (advancedOpen) closeAdvanced();
         else if (settingsPage || settingsGame != null) page(false);
+        else if (dev.peanuts.ui.Library.backFromAll(this)) return;   // GANUPI: All games: back to Home's strip
         else super.onBackPressed();
     }
 
@@ -690,7 +695,10 @@ public final class MainActivity extends Activity {
         updating.clear();
         games.clear();
         games.addAll(Game.load(this));
-        if (gameBox == null) return;
+        if (gameBox == null) {   // GANUPI: Settings or a game's page shows, not Home: the library still gets the list, or a game deleted there stayed in it as Ready
+            dev.peanuts.ui.Library.listChanged(this, games);
+            return;
+        }
         if (!merged && games.size() > 1) {   // a list an older version left with two entries of one game: one card each (GameList.collapse; reads the dumps: off the main thread)
             merged = true;
             new Thread(() -> { if (Game.collapse(this)) runOnUiThread(() -> { if (!isFinishing()) refresh(); }); }, "nx-list-merge").start();

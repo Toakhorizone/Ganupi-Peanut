@@ -43,6 +43,12 @@ public final class RecentGames {
         }, "peanuts-recent").start();
     }
 
+    /** GANUPI: a deleted game leaves the list and the app icon's shortcuts. Off the main thread */
+    public static void forget(Context c, String titleId) {
+        List<Entry> list = load(c);
+        if (list.removeIf(e -> e.titleId.equalsIgnoreCase(titleId))) { save(c, list); publish(c, list); }
+    }
+
     /** The title ID of the game started last, or null (Game art without a focused game: dev.peanuts.ui.GameArt). Does its own I/O */
     public static String latest(Context c) {
         List<Entry> list = load(c);

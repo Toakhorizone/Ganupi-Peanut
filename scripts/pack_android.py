@@ -1588,7 +1588,7 @@ def main():
             if gaps: raise Error(f'--keep-code: the rewrite step has not finished for {", ".join(gaps)} in {out}: run the rewrite step again')
             print('  modules kept as they are (--keep-code)')
         else:
-            work = folder.parent / f'{app:016X}-work'
+            work = work_dir(out, app)   # GANUPI: beside the pack as the shader work is, not beside the game file
             game_nros = collect_nros(exe, romfs, work, a.in_process)
             modnros, modnro_rows = mod_nros(a.mod_nro)   # PEANUTS: NROs from mods
             nros = game_nros | modnros
@@ -1601,7 +1601,7 @@ def main():
             place_nros(nro_manifest(work, game_nros), out, modnro_rows)   # PEANUTS: modnro_rows. A refused-only collection too (nro_manifest)
         if a.code_only: print(f'done: the modules in {out} (--code-only: pack.tsv and the shaders unchanged)'); return
         if a.keep_code:
-            coll = collected_nros(folder.parent / f'{app:016X}-work')   # the collected NROs the keys were made from, when this machine collected them
+            coll = collected_nros(work_dir(out, app)) or collected_nros(folder.parent / f'{app:016X}-work')   # GANUPI: the first; the second as builds before it left them. The collected NROs the keys were made from, when this machine collected them
             upgrade_keys(srcs | {n: coll / f'{n}.nro' for n in pack_nros(out) if coll and (coll / f'{n}.nro').is_file()} | mod_nros(a.mod_nro)[0], out, g, xmod_files)   # PEANUTS: | the mods' NROs   # PEANUTS: xmod_files. Before the copy below replaces the game.tsv an earlier key was made with (a rewrite run did it in rewrite)
         shutil.copyfile(g.dir / 'game.tsv', out / 'game.tsv')
         place_cheats(g, out)

@@ -84,7 +84,7 @@ class Wiring(unittest.TestCase):
     def test_pinch_split_layout(self):
         self.assertIn('HomePinch.watch(a,', self.lib)
         self.assertIn('HomeViews.columns(view, split ? gridDp() : widthDp(), PeanutsPrefs.homeZoom(a, HomeViews.KEYS[view]))', self.render)
-        self.assertIn('split = HomeViews.split(view, dual, docked(), widthDp(), heightDp()) && filter != BUILDING;', self.render)
+        self.assertIn('split = !allGames && HomeViews.split(view, dual, docked(), widthDp(), heightDp()) && filter != BUILDING;', self.render)
         self.assertIn('m.put("layout", l.layout());', (UI / 'CtlPort.java').read_text(encoding='utf-8'))
         self.assertTrue((REPO / 'peanuts/scripts/home_layout.py').exists())
 

@@ -418,6 +418,12 @@ public final class BuildPipeline {
         return ok;
     }
 
+    /** GANUPI: a deleted game leaves Builds: its finished or stopped card in the queue (never one that runs or waits) and its lines in the history */
+    public static void forget(Context ctx, String titleId) {
+        for (BuildQueue.Item i : queue(ctx).items()) if (i.titleId().equalsIgnoreCase(titleId) && !i.running() && !i.waiting()) remove(ctx, i.id);
+        for (BuildHistory.Record r : history(ctx).list()) if (r.titleId.equalsIgnoreCase(titleId)) history(ctx).remove(r.id, r.ended);
+    }
+
     /** Pause (the control interface's job pause): the game that builds stops between steps and goes on first at Resume; the queue keeps its games */
     public static void pause(Context ctx) {
         try { ctx.startService(new android.content.Intent(ctx, BuildService.class).setAction(BuildService.ACTION_PAUSE)); }

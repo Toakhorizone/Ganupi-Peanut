@@ -87,6 +87,21 @@ public final class Library {
     private static List<LibraryScanner.Title> lastTitles = new ArrayList<>();
     /** The newest scan's titles (Settings › Library › Free up space reads them) */
     static List<LibraryScanner.Title> titlesNow() { return lastTitles; }
+
+    /** GANUPI: the files the library's other games need (their game file, what a direct .nsp refers to, a collection's shared .nup): Delete keeps these. Reads files */
+    public static List<File> filesOfOthers(String titleId) {
+        List<File> out = new java.util.ArrayList<>();
+        for (LibraryScanner.Title t : lastTitles) {
+            if (t.titleId.equalsIgnoreCase(titleId)) continue;
+            if (t.launch != null) out.add(t.launch);
+            for (LibraryScanner.Source s : t.originals) out.add(s.file);
+            if (t.base == null) continue;
+            out.add(t.base.file);
+            if (t.base.isDirect()) for (String p : dev.peanuts.build.NspDirect.referencedFiles(t.base.file)) out.add(new File(p));
+        }
+        return out;
+    }
+
     /** Each scan for Peanuts Local's rooms (dev.peanuts.local.ScannedGames): Home shows the games the scan finds, and many of them are in no
      *  other list. Title ID upper case, the name (the title ID when the scan has none), the pack folder where there is one */
     private static void handToRooms(List<LibraryScanner.Title> titles) {
@@ -590,6 +605,31 @@ public final class Library {
      * MainActivity.refresh's game box: games is upstream's list, ondeviceCard its progress card when it shows (Ondevice.cardView), shows says whether that card is a
      * game's (Ondevice.shows), card makes a game's own card (gameCard; unused since the covers, kept for the hook's shape), manage opens its Manage sheet, refresh is refresh() itself
      */
+    /** GANUPI: the app's own list changed while Home does not show (MainActivity.refresh): the library's copy of it and Settings › Library follow at once */
+    public static <G> void listChanged(Activity a, List<G> games) {
+        if (current == null || current.a != a) return;
+        current.games = new ArrayList<>(games); gen++;
+        SettingsGames.refresh();
+    }
+
+    /** GANUPI: a game and its file are deleted: its cover goes from memory too, and what the last scan said of it (a new scan follows) */
+    public static void forget(String titleId) {
+        icons.keySet().removeIf(titleId::equalsIgnoreCase);
+        drop(titleId);
+    }
+
+    /** GANUPI: what the last scan said of a game whose build is gone: not shown as Ready until the folders are read again */
+    public static void drop(String titleId) {
+        lastTitles = without(lastTitles, titleId);
+        if (current != null) { current.titles = without(current.titles, titleId); gen++; }
+    }
+
+    private static List<LibraryScanner.Title> without(List<LibraryScanner.Title> l, String titleId) {
+        List<LibraryScanner.Title> out = new ArrayList<>(l);
+        out.removeIf(t -> t.titleId.equalsIgnoreCase(titleId));
+        return out;
+    }
+
     @SuppressWarnings("unchecked")
     public static <G> void fill(Activity a, LinearLayout box, List<G> games, View ondeviceCard, Predicate<G> shows, Function<G, View> card, Consumer<G> manage, Runnable refresh) {
         box.post(() -> LayoutChoice.offer(a));   // how the in-game menus look, asked at the app's start until it is picked (twice at most)
@@ -810,9 +850,11 @@ public final class Library {
         if (Motion.on()) box.animate().alpha(1f).setDuration(240).start(); else box.setAlpha(1f);
     }
 
+    private boolean scanAgain;
+
     private void scan() {
-        if (scanning) return;
-        scanning = true;
+        if (scanning) { scanAgain = true; return; }   // GANUPI: asked while the folders are read (a game deleted meanwhile): once more after it, not lost
+        scanning = true; scanAgain = false;
         if (!everScanned && box != null && !SetupPage.needed(a)) {   // GANUPI: the app's start: Home waits for the folders before it shows its games
             heldForScan = true;
             box.animate().cancel();
@@ -827,6 +869,7 @@ public final class Library {
             staleGames(list, a);
             for (LibraryScanner.Title x : t) {
                 if (x.status != LibraryScanner.Status.READY || x.launch == null || x.packDir == null || listedIn(list, x)) continue;
+                if (!x.launch.exists() || !x.packDir.exists()) continue;   // GANUPI: deleted since this scan read it: not put back
                 if (!listed.add(x.launch.getPath())) continue;
                 Upstream.addToList(a, x.launch, x.packDir, x.titleId, x.name);
             }
@@ -841,11 +884,13 @@ public final class Library {
                 titles = t; gen++; scanning = false; companions.clear();
                 everScannedHere = true;
                 kits();
-                if (box != null && box.isAttachedToWindow()) refresh.run(); else render();   // upstream's list again too (Prepare and the add above put games into it)
+                refresh.run();   // upstream's list again too (Prepare and the add above put games into it); GANUPI: also while Settings shows (listChanged)
+                if (box == null || !box.isAttachedToWindow()) render();
                 if (heldForScan && box != null) box.postDelayed(this::showHeld, 120);   // GANUPI: once the new rows are laid out and the focus is back on its game
                 PackImportUi.scanned(a);   // a pack picked while Android made the process anew (GitHub issue #44) goes on now that the game is known
                 LibrarySettings.scanned();   // Settings › Library › Rescan says what it found
                 SettingsGames.refresh();   // GANUPI: Settings › Library's Rescan comes back
+                if (scanAgain) scan();
             });
             for (LibraryScanner.Title x : t) {   // the icons not kept yet (preloadIcons has the others), before anything slow: the catalog and the build ids below
                 if (icons.containsKey(x.titleId)) { LibraryScanner.keep(a, x); continue; }   // a .nup without an icon of its own gets this one beside it (issue #158)
@@ -1152,7 +1197,7 @@ public final class Library {
     String filterName() { return FILTER_NAMES[filter]; }
     String findText() { return find; }
     String viewName() { return HomeViews.KEYS[view]; }
-    String chosenTitle() { return chosenId; }
+    String chosenTitle() { return ALL_ID.equals(chosenId) ? null : chosenId; }
     boolean hiddenShown() { return showHidden; }
     boolean scanningNow() { return scanning; }
     int gamesShown() { return rows().size(); }   // Home's All: Settings › Library › Rescan says the same number
@@ -1663,9 +1708,15 @@ public final class Library {
             default: show.addAll(bl); show.addAll(rd);   // GANUPI: Home: the games being built (dimmed, their percent), then the ones ready to play
         }
         int hidden = hiddenGameCount();
-        view = HomeViews.of(PeanutsPrefs.homeView(a));
+        view = allGames ? HomeViews.GRID : HomeViews.of(PeanutsPrefs.homeView(a));   // GANUPI: All games: every game as a grid
+        moreGames = 0;
+        if (!allGames && find.isEmpty() && HomeViews.shelf(view) && show.size() > HomeViews.HOME_MAX) {   // GANUPI: Home: the newest seven, then the All games card; Find looks through every game
+            moreGames = show.size();
+            show = HomeViews.newest(show, bl.size(), HomeViews.HOME_MAX, r -> Math.max(r.used(), added(r)));
+        }
+        List<Row> showing = show;   // for the grids' lambdas
         dual = BottomScreen.twoScreens(a);
-        split = HomeViews.split(view, dual, docked(), widthDp(), heightDp()) && filter != BUILDING;   // GANUPI: All games: the grid alone, across the screen
+        split = !allGames && HomeViews.split(view, dual, docked(), widthDp(), heightDp()) && filter != BUILDING;   // GANUPI: All games: the grid alone, across the screen
         int cols = HomeViews.shelf(view) ? Math.max(1, show.size()) : HomeViews.columns(view, split ? gridDp() : widthDp(), PeanutsPrefs.homeZoom(a, HomeViews.KEYS[view]));   // a pinch's change kept per view   // the bottom screen slides the way the D-pad went: a strip is one row
         gridPos.clear();
         for (int i = 0; i < show.size(); i++) gridPos.put(show.get(i).id(), i);
@@ -1674,7 +1725,7 @@ public final class Library {
         if (!rows.isEmpty() && filter != BUILDING) BottomScreen.only(gridPos.keySet());
 
         // nothing visible changed: the views stay, with their focus, their scroll position and whatever is animating
-        String sig = signature(show, pc, b, buildCard, building, all, ready, toBuild, noProfile, hidden, cols) + queueSignature();
+        String sig = signature(show, pc, b, buildCard, building, all, ready, toBuild, noProfile, hidden, cols) + queueSignature() + '|' + allGames + moreGames;
         boolean user = animateNext;
         animateNext = false;
         if (sig != null && sig.equals(shown) && box.getChildCount() > 0) {
@@ -1794,15 +1845,16 @@ public final class Library {
         else if (HomeViews.shelf(view)) shelf(show);
         else if (view == HomeViews.COMPACT) {
             splitStart();
-            lazyGrid(show.size(), cols, 10, PUi.GAP, 48, i -> compactCell(show.get(i)));
+            lazyGrid(show.size(), cols, 10, PUi.GAP, 48, i -> compactCell(showing.get(i)));
             splitEnd(show);
         } else {
             boolean named = view != HomeViews.COVERS;   // Covers: many small covers without names (the bottom screen, a long press or the name bar names them)
             int gap = named ? PUi.GAP : 10;
             int cell = (gridDp() - 40 - gap * (cols - 1)) / cols;   // Banana's 20 dp gutters
             splitStart();
-            lazyGrid(show.size(), cols, named ? 16 : gap, gap, cell, i -> coverCell(show.get(i), cell, named));
+            lazyGrid(show.size(), cols, named ? 16 : gap, gap, cell, i -> coverCell(showing.get(i), cell, named));
             splitEnd(show);
+            if (allGames && !docked()) allKeys();
         }
         PUi.add(box, PcBar.shelf(a), PUi.SECTION_GAP);   // the games the PC can bring, while it is connected
         dockRoom(any);
@@ -2156,7 +2208,7 @@ public final class Library {
     private void jumpLetter(View v, int d, boolean held) {
         List<Row> list = showNow;
         if (list.isEmpty()) return;
-        Integer at = chosenId == null ? null : gridPos.get(chosenId);
+        Integer at = chosenId == null ? null : ALL_ID.equals(chosenId) && shelf != null ? (Integer) (list.size() - 1) : gridPos.get(chosenId);
         int from = at == null ? 0 : at, n = list.size();
         boolean az = LibrarySort.AZ.equals(PeanutsPrefs.librarySort(a));
         int to;
@@ -2938,11 +2990,13 @@ public final class Library {
             }
             ks.add(k); views.add(k.frame); ids.add(r.id());
         }
+        if (moreGames > 0) { views.add(allCard()); ids.add(ALL_ID); }   // GANUPI: beside the last cover
         shelfCovers = ks;
         int at = HomeViews.indexOf(ids, chosenId);
         HomeShelf[] made = new HomeShelf[1];
         HomeShelf sh = new HomeShelf(a, carousel, new HomeShelf.Listener() {
             @Override public void chosen(int i, boolean byUser) {
+                if (shelf == made[0] && i == ks.size() && moreGames > 0) { chosenId = ALL_ID; fillAll(); return; }
                 if (shelf != made[0] || i < 0 || i >= ks.size()) return;
                 Cover k = ks.get(i);
                 chosenId = k.r.id();
@@ -2950,13 +3004,14 @@ public final class Library {
                 if (made[0].isFocused() || byUser) bottom(k.r, k.tap, k.hold);
             }
             @Override public void tap(int i) {
+                if (i == ks.size() && moreGames > 0) { Haptics.play(made[0], Haptics.Word.CLICK); toggleAll(); return; }
                 if (i < 0 || i >= ks.size()) return;
                 Cover k = ks.get(i);
                 Haptics.play(made[0], k.plays ? Haptics.Word.HEAVY : Haptics.Word.CLICK);
                 k.tap.run();
             }
             @Override public void hold(int i) { if (i >= 0 && i < ks.size()) ks.get(i).hold.run(); }
-            @Override public CharSequence describe(int i) { return i >= 0 && i < ks.size() ? ks.get(i).description() + ", " + HomeViews.NAMES[view] : ""; }
+            @Override public CharSequence describe(int i) { return i >= 0 && i < ks.size() ? ks.get(i).description() + ", " + HomeViews.NAMES[view] : i == ks.size() ? "All games, " + moreGames : ""; }
         });
         made[0] = sh;
         shelf = sh;
@@ -2969,6 +3024,7 @@ public final class Library {
         track(sh, "shelf", null);
         sh.setOnKeyListener((v, code, ev) -> {
             if (ev.getAction() == KeyEvent.ACTION_DOWN && ev.getRepeatCount() == 0 && code == KeyEvent.KEYCODE_BUTTON_Y) {
+                if (sh.chosen() >= ks.size()) return true;   // GANUPI: the All games card has no page
                 Haptics.play(v, Haptics.Word.HEAVY);
                 ks.get(sh.chosen()).second().run();
                 return true;
@@ -3015,7 +3071,7 @@ public final class Library {
             floatBar(keyBar, holder);
         }
         unclip(sh);
-        fillFacts(ks.get(at));
+        if (at < ks.size()) fillFacts(ks.get(at)); else fillAll();
         fit(sh, view, beside, upright ? big : Math.round(content * (carousel ? 0.34f : 0.36f)));
     }
 
@@ -3300,6 +3356,115 @@ public final class Library {
     private void overArt(TextView t) {
         t.setTextColor(Color.WHITE);
         t.setShadowLayer(PUi.dp(a, 4), 0, PUi.dp(a, 1), 0xD9000000);
+    }
+
+    // ---- GANUPI: All games (owner 2026-12-23): Home holds seven games at most; the card beside the last one opens every game as a grid, Back or B closes it ----
+
+    /** Every game as a grid instead of Home's strip */
+    private static boolean allGames;
+    private static final String ALL_ID = "all-games";   // the card's place in the strip (chosenId), no title ID
+    private int moreGames;   // how many games there are when Home does not show them all, else 0
+
+    private boolean turning;   // the page fades out to turn: a second press waits for it
+
+    /** All games or Home again: what shows fades out, the other fades in (owner 2026-12-23) */
+    private void toggleAll() {
+        if (turning) return;
+        if (!Motion.fades()) { turnAll(); return; }
+        turning = true;
+        fade(box, 0f, 0, 150);
+        fade(keyBar, 0f, 0, 150);
+        UI.postDelayed(() -> {   // not the animation's end: a cancelled one would leave the page out
+            turning = false;
+            turnAll();
+            for (View v : new View[] {box, keyBar}) if (v != null) { v.setAlpha(0f); fade(v, 1f, 50, 280); }   // a moment for the strip to find its size
+        }, 160);
+    }
+
+    private static void fade(View v, float to, int after, int ms) { if (v != null) v.animate().alpha(to).setStartDelay(after).setDuration(ms).setInterpolator(Motion.OUT).start(); }
+
+    private void turnAll() {
+        allGames = !allGames;
+        focusGrid = true;   // a controller: the first cover, or the strip where it was
+        android.widget.ScrollView pg = page();
+        if (pg != null) pg.scrollTo(0, 0);
+        render();
+    }
+
+    /** Back on Home while All games shows: Home again; false when it does not show */
+    public static boolean backFromAll(Activity a) {
+        if (!allGames) return false;
+        act(a, Library::toggleAll);
+        return true;
+    }
+
+    public static boolean allShowing() { return allGames; }
+
+    /** The strip's last card: the library's squares, nearly half as wide as the card, and its name on glass, as large as a cover */
+    private View allCard() {
+        LinearLayout c = new LinearLayout(a) {
+            @Override protected void onMeasure(int w, int h) {
+                ViewGroup.LayoutParams l = getChildAt(0).getLayoutParams();
+                l.width = l.height = Math.round(MeasureSpec.getSize(w) * 0.46f);
+                super.onMeasure(w, h);
+            }
+        };
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setGravity(Gravity.CENTER);
+        c.setBackground(PUi.round(0x33FFFFFF, ThemeParts.radius(a, ThemeParts.Part.COVER, PUi.dp(a, 16)), 0x40FFFFFF, Math.max(1, PUi.dp(a, 1))));
+        ImageView i = new ImageView(a);
+        i.setImageDrawable(CoverMarks.icon(a, "library", Color.WHITE));
+        c.addView(i, new LinearLayout.LayoutParams(PUi.dp(a, 56), PUi.dp(a, 56)));
+        TextView t = PUi.text(a, "All games", 20, R.color.bn_text, 700);
+        t.setTextColor(Color.WHITE);
+        t.setSingleLine(true);
+        LinearLayout.LayoutParams tl = PUi.wrap();
+        tl.topMargin = PUi.dp(a, 4);   // the icon has room of its own around it
+        c.addView(t, tl);
+        return c;
+    }
+
+    /** What stands under the strip while the card is chosen: its name, how many games there are, and A opens it. The backdrop stays the last game's */
+    private void fillAll() {
+        if (facts == null) return;
+        facts.removeAllViews();
+        if (factsKeys != null && factsKeys != facts) factsKeys.removeAllViews();
+        factsBuild = null;
+        boolean upright = heightDp() > widthDp();
+        facts.setGravity(Gravity.CENTER_HORIZONTAL);
+        if (keyBar != null) { footer(); keyHint("A", "Open", this::toggleAll, false); }
+        TextView n = PUi.text(a, "All games", upright ? 24 : dual ? 18 : 21, R.color.bn_text, 800);
+        overArt(n);
+        n.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        facts.addView(n, PUi.wrap());
+        TextView c = PUi.text(a, moreGames + " games", 15, R.color.bn_text_2, 500);
+        LinearLayout.LayoutParams cl = PUi.wrap();
+        cl.topMargin = PUi.dp(a, 4);
+        facts.addView(c, cl);
+    }
+
+    /** The strip's footer emptied, with the battery and the gamepad at its left; the keys follow */
+    private void footer() {
+        keyBar.removeAllViews();
+        LinearLayout left = PUi.row(a);
+        left.setGravity(Gravity.CENTER_VERTICAL);
+        keyBar.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        footFacts(a, left);
+    }
+
+    /** All games' footer: B goes back to Home (a finger too) */
+    private void allKeys() {
+        keyBar = new LinearLayout(a);
+        keyBar.setOrientation(LinearLayout.HORIZONTAL);
+        keyBar.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
+        keyBar.setMinimumHeight(PUi.dp(a, 40));
+        View holder = new View(a);
+        LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, PUi.dp(a, 40));
+        hl.topMargin = PUi.dp(a, 8);
+        box.addView(holder, hl);
+        floatBar(keyBar, holder);
+        keyHint("B", "Home", this::toggleAll, false);   // the key alone: the battery and the gamepad stood over the covers that scroll behind them
+        backdrop(ALL_ID.equals(chosenId) || chosenId == null ? showNow.isEmpty() ? null : showNow.get(0).id() : chosenId);
     }
 
     private void fillFacts(Cover k) {

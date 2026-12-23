@@ -96,7 +96,56 @@ public final class BuildFolders {
         return new File(root, freshName(root, id));
     }
 
+    /**
+     * Where a game's build keeps its job and logs (DumpCheck.workOf): {@code <build folder>/<game's name>/<title ID>-work}. beside, the folder next to the game file, when
+     * there is no build folder, or while a job from before is still there ({@link #gatherWork} moves it once nothing runs)
+     */
+    static File workOf(File beside, String titleId) {
+        Context c = PathUtil.app;
+        File g = c == null ? null : dev.peanuts.PeanutsPrefs.buildGameDir(c, titleId);
+        if (g == null) return beside;
+        File in = new File(g, beside.getName());
+        return beside.isDirectory() && !in.isDirectory() ? beside : in;
+    }
+
     // ---- the folders made before ----
+
+    /** What a build leaves in a work folder: job.json with its logs, the NROs it collected. With anything else in it (a pack from a computer) a folder stays where it is */
+    private static final Set<String> WORK_FILES = Set.of("ondevice", "android-nro", "android-nro.key", "nro_collect.log");
+
+    static boolean onlyWork(File d) {
+        String[] l = d.list();
+        if (l == null) return false;
+        for (String n : l) if (!WORK_FILES.contains(n)) return false;
+        return true;
+    }
+
+    /** Each &lt;title ID&gt;-work beside the game files into its game's folder in built, on the same storage (a rename), its job's own path with it. Returns how many */
+    private static int gatherWork(Context c, File into, Set<File> roots) {
+        int n = 0;
+        for (File root : roots) {
+            if (root.equals(into)) continue;
+            File[] l = root.listFiles(f -> f.isDirectory() && f.getName().matches("(?i)[0-9A-F]{16}-work"));
+            if (l != null) for (File d : l) {
+                File g = find(into, d.getName().substring(0, 16)), to = g == null ? null : new File(g, d.getName());
+                if (to == null || to.exists() || !onlyWork(d) || !d.renameTo(to)) continue;
+                n++;
+                Log.i(TAG, "moved " + d + " to " + to);
+                String was = d.getPath(), now = to.getPath();
+                File job = new File(to, "ondevice/job.json");
+                try {
+                    if (job.isFile()) {
+                        String s = new String(Files.readAllBytes(job.toPath()), StandardCharsets.UTF_8);
+                        Files.write(job.toPath(), s.replace(was.replace("/", "\\/"), now.replace("/", "\\/")).replace(was, now).getBytes(StandardCharsets.UTF_8));
+                    }
+                } catch (IOException | RuntimeException e) { Log.w(TAG, job + ": " + e); }
+                android.content.SharedPreferences p = Prefs.open(c, "ondevice");   // the job Home's card follows, and the one whose game is in the list already
+                for (String k : new String[] {"job", "added"}) { String v = p.getString(k, null); if (v != null && v.startsWith(was + "/")) p.edit().putString(k, now + v.substring(was.length())).commit(); }
+            }
+        }
+        return n;
+    }
+
 
     private static boolean busy(Context c) {
         ActivityManager am = c.getSystemService(ActivityManager.class);
@@ -105,7 +154,7 @@ public final class BuildFolders {
         if (ps != null) for (ActivityManager.RunningAppProcessInfo p : ps) if (p.processName.equals(c.getPackageName() + ":game")) return true;
         @SuppressWarnings("deprecation") List<ActivityManager.RunningServiceInfo> ss = am.getRunningServices(200);   // the app's own services only
         if (ss != null) for (ActivityManager.RunningServiceInfo s : ss)
-            if (s.started && s.service.getPackageName().equals(c.getPackageName()) && s.service.getClassName().contains("Build")) return true;
+            if (s.started && s.service.getPackageName().equals(c.getPackageName()) && (s.service.getClassName().contains("Build") || s.service.getClassName().endsWith(".PackService"))) return true;
         return false;
     }
 
@@ -163,6 +212,7 @@ public final class BuildFolders {
             }
         }
         if (!moved.isEmpty()) Game.relocate(c, moved);
+        gatherWork(c, into, roots);
         return count;
     }
 

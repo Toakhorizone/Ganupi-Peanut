@@ -38,11 +38,11 @@ class Library(unittest.TestCase):
 
     def test_views_drawn(self):
         r = self.render
-        self.assertIn('view = HomeViews.of(PeanutsPrefs.homeView(a));', r)
+        self.assertIn('view = allGames ? HomeViews.GRID : HomeViews.of(PeanutsPrefs.homeView(a));', r)
         self.assertIn('dual = BottomScreen.twoScreens(a);', r, 'the one-screen rule asks the bottom screen')
         self.assertIn('else if (HomeViews.shelf(view)) shelf(show);', r)
-        self.assertIn('lazyGrid(show.size(), cols, 10, PUi.GAP, 48, i -> compactCell(show.get(i)));', r)
-        self.assertIn('lazyGrid(show.size(), cols, named ? 16 : gap, gap, cell, i -> coverCell(show.get(i), cell, named));', r, 'Grid and Covers build their rows as they come near (LazyGrid)')
+        self.assertIn('lazyGrid(show.size(), cols, 10, PUi.GAP, 48, i -> compactCell(showing.get(i)));', r)
+        self.assertIn('lazyGrid(show.size(), cols, named ? 16 : gap, gap, cell, i -> coverCell(showing.get(i), cell, named));', r, 'Grid and Covers build their rows as they come near (LazyGrid)')
         self.assertIn('boolean named = view != HomeViews.COVERS;', r, 'Covers carries no names')
         self.assertIn('if (show.isEmpty() && !find.isEmpty()) noHit();', r, 'Find with no game: a sentence and Clear')
         self.assertLess(r.index('if (filter == BUILDING) {'), r.index('else if (HomeViews.shelf(view)) shelf(show);'), 'the Building tab keeps its cards in every view')

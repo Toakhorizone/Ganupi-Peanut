@@ -113,6 +113,24 @@ final class HomeViews {
     /** The smaller covers beside it */
     static int smallCover(int view, int big) { return Math.round(big * (view == CAROUSEL ? 0.69f : 0.67f)); }
 
+    /** GANUPI: Home's strip shows this many games at most (owner 2026-12-23), then the All games card, which opens every game as a grid */
+    static final int HOME_MAX = 7;
+
+    /**
+     * GANUPI: the games Home shows of a longer list: the first pinned ones (being built) and the newest of the rest by when (last played or added), max in
+     * all, in the list's own order (the player's Sort)
+     */
+    static <T> List<T> newest(List<T> list, int pinned, int max, java.util.function.ToLongFunction<T> when) {
+        if (list.size() <= max) return new java.util.ArrayList<>(list);
+        List<Integer> rest = new java.util.ArrayList<>();
+        for (int i = pinned; i < list.size(); i++) rest.add(i);
+        rest.sort((x, y) -> Long.compare(when.applyAsLong(list.get(y)), when.applyAsLong(list.get(x))));   // stable: of two as new, the first in the list
+        java.util.Set<Integer> in = new java.util.HashSet<>(rest.subList(0, Math.max(0, Math.min(rest.size(), max - pinned))));
+        List<T> out = new java.util.ArrayList<>();
+        for (int i = 0; i < list.size() && out.size() < max; i++) if (i < pinned || in.contains(i)) out.add(list.get(i));
+        return out;
+    }
+
     // ---- The strip's places (HomeShelf), d: how many games after the chosen one a cover is, fractional while it moves ----
 
     /** A cover's size: the chosen one large, the others small, in between while it moves */
