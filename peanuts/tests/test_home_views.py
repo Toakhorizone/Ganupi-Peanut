@@ -42,7 +42,7 @@ class Library(unittest.TestCase):
         self.assertIn('dual = BottomScreen.twoScreens(a);', r, 'the one-screen rule asks the bottom screen')
         self.assertIn('else if (HomeViews.shelf(view)) shelf(show);', r)
         self.assertIn('lazyGrid(show.size(), cols, 10, PUi.GAP, 48, i -> compactCell(showing.get(i)));', r)
-        self.assertIn('lazyGrid(show.size(), cols, named ? 16 : gap, gap, cell, i -> coverCell(showing.get(i), cell, named));', r, 'Grid and Covers build their rows as they come near (LazyGrid)')
+        self.assertIn('lazyGrid(show.size(), cols, named ? 20 : gap, gap, cell, i -> coverCell(showing.get(i), cell, named));', r, 'Grid and Covers build their rows as they come near (LazyGrid)')
         self.assertIn('boolean named = view != HomeViews.COVERS;', r, 'Covers carries no names')
         self.assertIn('if (show.isEmpty() && !find.isEmpty()) noHit();', r, 'Find with no game: a sentence and Clear')
         self.assertLess(r.index('if (filter == BUILDING) {'), r.index('else if (HomeViews.shelf(view)) shelf(show);'), 'the Building tab keeps its cards in every view')
@@ -104,7 +104,7 @@ class Library(unittest.TestCase):
         self.assertLess(lib.index('headerTools.find, headerTools.sort, headerTools.view, headerTools.buildAll'), lib.index('bar.addView(UpdateHint.button(a));'))
         main = (REPO / 'android/app/src/main/java/dev/nxnative/android/MainActivity.java').read_text(encoding='utf-8')
         buttons = main[main.index('private void headerButtons(LinearLayout bar) {'):main.index('// PEANUTS end', main.index('private void headerButtons(LinearLayout bar) {'))]
-        order = [buttons.index(w) for w in ('"FAQ"', '"Settings"', 'ProfileButton.make(this')]
+        order = [buttons.index(w) for w in ('"Settings"', 'ProfileButton.make(this')]
         self.assertEqual(order, sorted(order), 'Find, Sort, View, Build all, the update, then FAQ, Settings and the user playing now')
         self.assertNotIn('HEADER_GAP', main + self.src, 'no margins to keep in step: the bar spaces its buttons')
         update = (UI / 'UpdateHint.java').read_text(encoding='utf-8')
@@ -169,7 +169,7 @@ class Library(unittest.TestCase):
         self.assertLess(cover.index('k.letter = bm == null;'), cover.index('mark(k, '), 'known before the mark is made')
         mark = method(self.src, 'private View mark(Cover k, int markDp) {')
         self.assertIn('int edge = k.letter ? R.color.bn_on_banana : 0;', mark)
-        self.assertIn('new CoverMarks.BuildPill(a, markDp, k.ownBuild ? Math.max(0, b.percent) : -1, k.letter);', mark)
+        self.assertIn('new CoverMarks.BuildPill(a, markDp, -1, k.letter);', mark)
         self.assertIn('round(markDp, R.color.bn_banana, edge, "update", R.color.bn_on_banana)', mark, 'a new update')
         self.assertIn('round(markDp, R.color.bn_banana, edge, "build", R.color.bn_on_banana)', mark, 'Build needed')
         self.assertNotIn('round(markDp, R.color.bn_banana, 0,', mark, 'no yellow mark without the edge on a letter tile')

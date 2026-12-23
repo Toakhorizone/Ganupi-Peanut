@@ -380,7 +380,6 @@ public final class GamePage {
         side.addView(new View(a), new LinearLayout.LayoutParams(1, 0, 1));   // GANUPI: the game in the middle of the height
         ImageView cover = coverView(a);
         side.cover = cover;
-        cover.setElevation(PUi.dp(a, 8));
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(PUi.dp(a, 140), PUi.dp(a, 140));
         cp.topMargin = PUi.dp(a, 12);
         side.addView(cover, cp);
@@ -540,8 +539,9 @@ public final class GamePage {
         File kept = new File(dev.peanuts.PeanutsPrefs.iconsDir(a), f.titleId.toUpperCase(java.util.Locale.ROOT) + ".png");
         if (!same || shownCover == null) new Thread(() -> {
             Bitmap b = kept.isFile() ? BitmapFactory.decodeFile(kept.getPath()) : null;
-            if (b != null) a.runOnUiThread(() -> {
-                if (cover.getDrawable() == null) cover.setImageBitmap(b);
+            if (b == null) a.runOnUiThread(() -> { if (cover.getDrawable() == null) cover.setBackground(PUi.letter(a, f.name, 140)); });   // GANUPI: no picture: Home's letter, not an empty square
+            else a.runOnUiThread(() -> {
+                cover.setImageBitmap(b);
                 if (f.titleId.equalsIgnoreCase(shownFor) && shownCover == null) shownCover = b;
                 cover.post(() -> CoverBackdrop.under(cover, f.titleId, b));   // GANUPI: and behind the page, as on Home
             });

@@ -251,6 +251,17 @@ public final class PUi {
         return t;
     }
 
+    /** GANUPI: tile()'s letter as a picture, for a view that is no tile (the game page's cover) */
+    public static android.graphics.drawable.Drawable letter(Context c, String name, int sizeDp) {
+        TextView t = tile(c, name, sizeDp);
+        int s = View.MeasureSpec.makeMeasureSpec(dp(c, sizeDp), View.MeasureSpec.EXACTLY);
+        t.measure(s, s);
+        t.layout(0, 0, t.getMeasuredWidth(), t.getMeasuredHeight());
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(t.getMeasuredWidth(), t.getMeasuredHeight(), android.graphics.Bitmap.Config.ARGB_8888);
+        t.draw(new android.graphics.Canvas(b));
+        return new android.graphics.drawable.BitmapDrawable(c.getResources(), b);
+    }
+
     /** Shows a picture (the game's icon) in a tile made by tile(), in place of its letter and with the same rounded corners. Pass null to get the letter back */
     public static void tileIcon(TextView t, android.graphics.Bitmap b) {
         Context c = t.getContext();

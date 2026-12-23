@@ -60,7 +60,6 @@
     <!-- A dialog of glass: what is behind it blurred where the device blurs behind windows, a little more of the page blurred under its dim -->
     <style name="PeanutsParts.Dialog" parent="@style/Theme.Banana.Dialog">
         <item name="android:windowBackground">@drawable/pn_parts_dialog</item>
-        <item name="android:windowBackgroundBlurRadius">28dp</item>
         <item name="android:windowBlurBehindEnabled">true</item>
         <item name="android:windowBlurBehindRadius">10dp</item>
         <item name="android:backgroundDimAmount">0.35</item>

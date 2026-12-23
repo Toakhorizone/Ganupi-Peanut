@@ -2954,6 +2954,7 @@ public final class Library {
             n.setEllipsize(TextUtils.TruncateAt.END);
             n.setBreakStrategy(Layout.BREAK_STRATEGY_SIMPLE);
             n.setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE);
+            n.setGravity(Gravity.CENTER_HORIZONTAL);   // GANUPI: under the middle of its cover (owner 2026-12-23)
             n.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         }
         TextView nameView = n;
@@ -3474,8 +3475,15 @@ public final class Library {
         return nameH + PUi.dp(a, 4) + line.getMeasuredHeight() + PUi.dp(a, 8) + PUi.dp(a, 6);
     }
 
-    /** GANUPI: words over the game's art (Home's name and its Building line): white, with a soft black shadow under them */
-    private void overArt(TextView t) {
+    /** GANUPI: whether a game has a picture to stand behind Home: read already, or kept in files/icons */
+    private boolean hasArt(String titleId) {
+        return titleId != null && (icons.get(titleId) != null || new java.io.File(dev.peanuts.PeanutsPrefs.iconsDir(a), titleId + ".png").isFile());
+    }
+
+    /** GANUPI: words over the game's art (Home's name and its Building line): white, with a soft black shadow under them. art false: a game without a picture has
+     *  the theme's plain page behind it, near white in the light theme, so its words keep the theme's own colour */
+    private void overArt(TextView t, boolean art) {
+        if (!art) return;
         t.setTextColor(Color.WHITE);
         t.setShadowLayer(PUi.dp(a, 4), 0, PUi.dp(a, 1), 0xD9000000);
     }
@@ -3536,7 +3544,9 @@ public final class Library {
         };
         c.setOrientation(LinearLayout.VERTICAL);
         c.setGravity(Gravity.CENTER);
-        c.setBackground(PUi.round(0x33FFFFFF, ThemeParts.radius(a, ThemeParts.Part.COVER, PUi.dp(a, 16)), 0x40FFFFFF, Math.max(1, PUi.dp(a, 1))));
+        // GANUPI: a light theme's page is near white: a dark glass there, as white on white could not be read
+        boolean light = Themes.light(a, Themes.current(a));
+        c.setBackground(PUi.round(light ? 0x80303A44 : 0x33FFFFFF, ThemeParts.radius(a, ThemeParts.Part.COVER, PUi.dp(a, 16)), 0x40FFFFFF, Math.max(1, PUi.dp(a, 1))));
         ImageView i = new ImageView(a);
         i.setImageDrawable(CoverMarks.icon(a, "library", Color.WHITE));
         c.addView(i, new LinearLayout.LayoutParams(PUi.dp(a, 56), PUi.dp(a, 56)));
@@ -3559,7 +3569,7 @@ public final class Library {
         facts.setGravity(Gravity.CENTER_HORIZONTAL);
         if (keyBar != null) { footer(); keyHint("A", "Open", this::toggleAll, false); }
         TextView n = PUi.text(a, "All games", upright ? 24 : dual ? 18 : 21, R.color.bn_text, 800);
-        overArt(n);
+        overArt(n, CoverBackdrop.shown() != null);
         n.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         facts.addView(n, PUi.wrap());
         TextView c = PUi.text(a, moreGames + " games", 15, R.color.bn_text_2, 500);
@@ -3596,6 +3606,7 @@ public final class Library {
     private void fillFacts(Cover k) {
         if (facts == null || k == null) return;
         backdrop(k.r.id());   // GANUPI: the selected game's cover behind Home
+        boolean art = factsArt = hasArt(k.r.id());
         facts.removeAllViews();
         if (factsKeys != null && factsKeys != facts) factsKeys.removeAllViews();
         factsBuild = null;
@@ -3612,7 +3623,7 @@ public final class Library {
         }
         TextView n = PUi.text(a, k.name, upright ? 24 : dual ? 18 : 21, R.color.bn_text, 800);
         n.setMaxLines(upright ? 2 : 1);   // a wide screen's stage keeps its height whatever the name
-        overArt(n);   // GANUPI: white with a black shadow, over the game's art behind Home
+        overArt(n, art);   // GANUPI: white with a black shadow, over the game's art behind Home
         n.setEllipsize(TextUtils.TruncateAt.END);
         n.setGravity(along);
         n.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);   // the strip says it
@@ -3646,8 +3657,8 @@ public final class Library {
             ProgressBar bar = new ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal);
             bar.setMax(100);
             bar.setProgress(Math.max(0, bb.percent));
-            bar.setProgressTintList(ColorStateList.valueOf(Color.WHITE));   // GANUPI: white with a black shadow, as the words over it
-            bar.setProgressBackgroundTintList(ColorStateList.valueOf(0x40FFFFFF));
+            bar.setProgressTintList(ColorStateList.valueOf(art ? Color.WHITE : PUi.col(a, R.color.bn_accent)));   // GANUPI: white with a black shadow, as the words over it
+            bar.setProgressBackgroundTintList(ColorStateList.valueOf(art ? 0x40FFFFFF : PUi.col(a, R.color.bn_tint)));
             bar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             float br = PUi.dp(a, 3);
             bar.setOutlineProvider(new android.view.ViewOutlineProvider() {
@@ -3665,7 +3676,7 @@ public final class Library {
             sw.setSingleLine(true);
             sw.setEllipsize(TextUtils.TruncateAt.END);
             line.addView(sw, PUi.wrap());
-            if (k.ownBuild) { factsBuild = sw; if (!k.stopped) overArt(sw); }
+            if (k.ownBuild) { factsBuild = sw; if (!k.stopped) overArt(sw, art); }
         }
         dev.peanuts.launch.PlayLedger.Entry e = playTimes.get(k.r.id().toUpperCase(Locale.ROOT));
         boolean homeTimes = false;   // GANUPI: Home says only Play and Game page; when and how long it was played is on the game page
@@ -4113,10 +4124,12 @@ public final class Library {
 
     /** GANUPI: Home's backdrop: the selected game's cover behind every page (CoverBackdrop); read off the main thread when the cache has none yet */
     private String backdropLoading;
+    private boolean factsArt;   // the chosen game has a picture behind its name (fillFacts)
     private void backdrop(String titleId) {
         Bitmap bm = titleId == null ? null : icons.get(titleId);
         if (bm == null && titleId != null) {
             if (titleId.equalsIgnoreCase(CoverBackdrop.shown())) return;   // it shows already
+            if (!hasArt(titleId)) { CoverBackdrop.set(a, null, null); return; }   // no picture at all: the last game's art leaves, it is not this one's
             if (titleId.equals(backdropLoading)) return;
             backdropLoading = titleId;
             java.io.File file = new java.io.File(dev.peanuts.PeanutsPrefs.iconsDir(a), titleId + ".png");
@@ -4494,7 +4507,7 @@ public final class Library {
         for (TextView w : new TextView[] {coverWords, factsBuild}) {
             if (w == null) continue;
             w.setText(b.failed ? "Build stopped" : PUi.joined("Building", b.percent + " %"));
-            w.setTextColor(b.failed ? PUi.col(a, R.color.bn_danger) : w == factsBuild ? Color.WHITE : PUi.col(a, R.color.bn_accent));   // GANUPI: Home's line under the name: white
+            w.setTextColor(b.failed ? PUi.col(a, R.color.bn_danger) : w == factsBuild && factsArt ? Color.WHITE : PUi.col(a, R.color.bn_accent));   // GANUPI: Home's line under the name: white
         }
         if (buildStatus == null) return;
         PUi.status(buildStatus, stepWords(b), b.failed ? R.color.bn_danger : b.step.equals("done") ? R.color.bn_leaf : R.color.bn_accent);

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Theme parts: a dialog's glass, the card's colour over what the device blurs behind it -->
+<!-- Theme parts: a dialog's ground, the card's colour. GANUPI: not see-through (it was 0.86 over the device's blur): the page's words were read through the
+     dialog's own on a Lenovo TB323FU, whose blur behind a dialog is weak -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:color="?attr/pnCard" android:alpha="0.86" />
+    <item android:color="?attr/pnCard" android:alpha="1.0" />
 </selector>
