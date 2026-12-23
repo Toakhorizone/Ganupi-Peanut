@@ -23,8 +23,8 @@ class RescanRow(unittest.TestCase):
 
     def test_library_says_when_a_scan_ends(self):
         scan = self.library[self.library.index('    private void scan() {'):self.library.index('The lightweight half of')]
-        self.assertEqual(scan.count('LibrarySettings.scanned();'), 2, 'a scan that ends, and one that failed')
-        self.assertLess(scan.index('scanning = false; companions.clear();'), scan.index('LibrarySettings.scanned();'), 'after the scan is marked done')
+        self.assertEqual(scan.count('LibrarySettings.scanned();'), 3, 'a scan that ends, one whose Home was made anew meanwhile, and one that failed')
+        self.assertIn('LibrarySettings.scanned();   // Settings › Library › Rescan', scan[scan.index('scanning = false; companions.clear();'):], 'after the scan is marked done')
 
 
 if __name__ == '__main__':

@@ -352,6 +352,8 @@ public final class MainActivity extends Activity {
 
     private void buildSettings(LinearLayout content) {
         gameBox = null;
+        if (games.isEmpty()) games.addAll(Game.load(this));
+        dev.peanuts.ui.Library.ready(this, games, Ondevice::shows, this::manage, this::refresh);   // GANUPI: Settings shows first in an activity made anew (a theme picked)
         content.addView(Ui.header(this, Ui.back(this, v -> page(false)), "Settings", null));
 
         dev.peanuts.ui.LibrarySettings.add(this, content);   // PEANUTS: Settings › Library (folders, keys, fonts, rescan, the companions catalog)

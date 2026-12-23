@@ -232,7 +232,7 @@ public final class Library {
     private boolean restoring;   // the focus is being put back by code: no focus animation, the scale is set
     private boolean animateNext;   // the next rebuild was caused by the user (a filter, Find): its rows enter (Motion.enterRows)
     private int lastCells = -1;   // how many cells the last rebuild showed (-1 before the first): the grid's first appearance after an empty one enters too
-    private boolean hadNote;   // the last rebuild showed the scan's or the empty library's line (it fades in only when it is new)
+    private boolean hadNote;   // the last rebuild showed the empty library's line (it fades in only when it is new)
     private Cover crackFor; private View crackMark;   // the cover whose build just ended, and its check, while the peanut cracks on it
     private String popReady;   // the title whose build just ended well: its Ready check pops in at the rebuild that shows it
     private long popReadyAt;
@@ -529,6 +529,7 @@ public final class Library {
         date.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, 500, false));
         date.setIncludeFontPadding(false);
         box.addView(date, PUi.wrap());
+        box.addView(scanMark(c), PUi.wrap());
         frame.addView(box, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START));
         Runnable place = () -> {
             android.view.WindowInsets in = box.getRootWindowInsets();
@@ -546,6 +547,7 @@ public final class Library {
             }
         };
         place.run();
+        if (current != null) current.showScan(frame);   // the first scan began before the clock was there
         bar.addOnLayoutChangeListener((v, a1, a2, a3, a4, a5, a6, a7, a8) -> box.post(place));
         bar.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
             @Override public void onViewAttachedToWindow(View v) {}
@@ -555,6 +557,60 @@ public final class Library {
                 new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> { if (!bar.isAttachedToWindow() && box.getParent() == frame) frame.removeView(box); });
             }
         });
+    }
+
+    private static final String SCAN_TAG = "ganupi.homescan";
+    /** GANUPI: a scan shorter than this says nothing: a mark that comes and goes at once is only a flash */
+    private static final int SCAN_AFTER_MS = 200;
+
+    /**
+     * GANUPI: the folders being read, said beside the date: a hairline as the one between the time and the date, a small turning ring and the words (a narrow
+     * screen keeps the ring alone). It was a line over the games, which pushed the covers down while it showed and let them jump up again after it
+     */
+    private static View scanMark(Context c) {
+        LinearLayout r = new LinearLayout(c);
+        r.setTag(SCAN_TAG);
+        r.setOrientation(LinearLayout.HORIZONTAL);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setVisibility(View.GONE);
+        View rule = new View(c);
+        rule.setBackgroundColor((PUi.col(c, R.color.bn_text_2) & 0x00FFFFFF) | 0x66000000);
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(Math.max(1, PUi.dp(c, 1)), PUi.dp(c, 28));
+        rl.leftMargin = PUi.dp(c, 14);
+        rl.rightMargin = PUi.dp(c, 14);
+        r.addView(rule, rl);
+        android.widget.ProgressBar ring = new android.widget.ProgressBar(c, null, android.R.attr.progressBarStyleSmall);
+        ring.setIndeterminate(true);
+        ring.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(PUi.col(c, R.color.bn_banana)));
+        ring.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        r.addView(ring, new LinearLayout.LayoutParams(PUi.dp(c, 20), PUi.dp(c, 20)));
+        TextView words = PUi.text(c, "", 15, R.color.bn_text_2, 500);
+        words.setSingleLine(true);
+        words.setIncludeFontPadding(false);
+        words.setVisibility(HomeBar.labels(c) ? View.VISIBLE : View.GONE);
+        LinearLayout.LayoutParams wl = PUi.wrap();
+        wl.leftMargin = PUi.dp(c, 10);
+        r.addView(words, wl);
+        return r;
+    }
+
+    /** GANUPI: the mark follows the scan: it fades in while the folders are read and out when they are */
+    private void showScan(FrameLayout frame) {
+        View m = frame == null ? null : frame.findViewWithTag(SCAN_TAG);
+        if (m == null) return;
+        boolean on = scanning && !SetupPage.needed(a);
+        if (on == m.isActivated()) return;   // activated: shown, or on its way in
+        m.setActivated(on);
+        m.animate().cancel();
+        if (on) {
+            int n = PeanutsPrefs.roots(a).size();
+            String words = "Looking in " + n + (n == 1 ? " folder…" : " folders…");
+            ((TextView) ((ViewGroup) m).getChildAt(2)).setText(words);
+            m.setContentDescription(words);
+            m.setAlpha(0f);
+            m.setVisibility(View.VISIBLE);
+            m.animate().alpha(1f).setStartDelay(SCAN_AFTER_MS).setDuration(Motion.ENTER).withEndAction(null).start();
+        } else m.animate().alpha(0f).setStartDelay(0).setDuration(Motion.EXIT).withEndAction(() -> m.setVisibility(View.GONE)).start();
     }
 
     /**
@@ -605,6 +661,28 @@ public final class Library {
      * MainActivity.refresh's game box: games is upstream's list, ondeviceCard its progress card when it shows (Ondevice.cardView), shows says whether that card is a
      * game's (Ondevice.shows), card makes a game's own card (gameCard; unused since the covers, kept for the hook's shape), manage opens its Manage sheet, refresh is refresh() itself
      */
+    /**
+     * GANUPI: the library for Settings when Home has not been made in this activity: a theme picked in Settings makes the activity anew with Settings showing,
+     * and until Home was opened Settings › Library said "No games found yet", its Rescan did nothing and Mod Manager had letters in place of covers
+     */
+    @SuppressWarnings("unchecked")
+    public static <G> void ready(Activity a, List<G> games, Predicate<G> shows, Consumer<G> manage, Runnable refresh) {
+        if (current != null && current.a == a) return;
+        Library l = current = after(current, a);
+        l.games = new ArrayList<>(games); gen++;
+        l.shows = (Predicate<Object>) shows; l.manage = (Consumer<Object>) manage; l.refresh = refresh;
+        if (build != null && BuildPipeline.running() == build.id) BuildPipeline.attach(build.id, l.listener(build.id));   // as fill: a build that runs is followed
+        preloadIcons(a);
+        if (!everScanned && PeanutsPrefs.gameDir(a) != null) l.scan();
+    }
+
+    /** GANUPI: the library of a window made anew (another theme): the game chosen in the one before stays chosen, and the backdrop with it */
+    private static Library after(Library old, Activity a) {
+        Library l = new Library(a);
+        if (old != null) l.chosenId = old.chosenId;
+        return l;
+    }
+
     /** GANUPI: the app's own list changed while Home does not show (MainActivity.refresh): the library's copy of it and Settings › Library follow at once */
     public static <G> void listChanged(Activity a, List<G> games) {
         if (current == null || current.a != a) return;
@@ -633,7 +711,7 @@ public final class Library {
     @SuppressWarnings("unchecked")
     public static <G> void fill(Activity a, LinearLayout box, List<G> games, View ondeviceCard, Predicate<G> shows, Function<G, View> card, Consumer<G> manage, Runnable refresh) {
         box.post(() -> LayoutChoice.offer(a));   // how the in-game menus look, asked at the app's start until it is picked (twice at most)
-        if (current == null || current.a != a) current = new Library(a);
+        if (current == null || current.a != a) current = after(current, a);
         Library l = current;
         l.box = box; l.games = new ArrayList<>(games); l.ondeviceCard = ondeviceCard; gen++;
         if (l.everScannedHere) l.kits();   // the app's own list changed (a game added or built): its games' kits too
@@ -885,7 +963,16 @@ public final class Library {
                 handToRooms(t);
                 dev.peanuts.ctl.Ctl.libraryChanged();
                 dev.peanuts.launch.FrontendFolder.changed(a);   // a Rescan brings the Frontend folder up to date too
-                if (current != this) return;
+                if (current != this) {   // GANUPI: Home was made anew while the folders were read (the theme, a turn): the new one takes the result, it kept the list from before
+                    scanning = false;
+                    if (current != null && !current.scanning) {
+                        current.titles = t; gen++; current.companions.clear(); current.everScannedHere = true;
+                        if (current.refresh != null) current.refresh.run();
+                        LibrarySettings.scanned();
+                        SettingsGames.refresh();
+                    }
+                    return;
+                }
                 titles = t; gen++; scanning = false; companions.clear();
                 everScannedHere = true;
                 kits();
@@ -1658,6 +1745,7 @@ public final class Library {
     private void render() {
         if (box == null) return;
         dev.peanuts.ctl.Ctl.screen();   // the control interface's status file follows the filter, Find and what builds
+        showScan(frame());
         if (SetupPage.needed(a)) {   // the first-run setup: its own page in place of the library (SetupPage keeps it, and builds a step again only when what it shows changed)
             Motion.clear();
             if (lazy != null) { lazy.stop(); lazy = null; }
@@ -1800,11 +1888,8 @@ public final class Library {
             View on = keyed.get("chip:" + filter);
             if (on != null) chips.post(() -> { if (on.getRight() > chips.getWidth() + chips.getScrollX() || on.getLeft() < chips.getScrollX()) chips.smoothScrollTo(Math.max(0, on.getLeft() - PUi.dp(a, 16)), 0); });   // large type: the chosen tab stays in sight
         }
-        TextView note = null;   // the scan's line, or the empty library's: it fades in when the last rebuild did not have it
-        if (scanning) {
-            int n = PeanutsPrefs.roots(a).size();
-            note = PUi.add(box, PUi.small(a, "Looking in " + n + (n == 1 ? " folder…" : " folders…")), 8);
-        } else if (rows.isEmpty() && pc == null) {
+        TextView note = null;   // the empty library's line: it fades in when the last rebuild did not have it (GANUPI: the scan's is beside the date, showScan)
+        if (!scanning && rows.isEmpty() && pc == null) {
             List<String> dirs = PeanutsPrefs.gameDirs(a);
             note = PUi.add(box, PUi.small(a, (dirs.size() == 1 ? "No games found in " + dirs.get(0) + ". Put NSP, NSZ, XCI, XCZ, .nup files or dump folders there"
                     : "No games found in your " + dirs.size() + " game folders. Put NSP, NSZ, XCI, XCZ, .nup files or dump folders in one of them") + ", then Rescan (Settings › Library)."), 8);

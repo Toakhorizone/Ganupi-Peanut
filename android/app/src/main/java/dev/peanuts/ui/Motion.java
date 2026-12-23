@@ -242,7 +242,7 @@ final class Motion {
         v.animate().scaleX(1f).scaleY(1f).setStartDelay(0).setDuration(time(FOCUS)).setInterpolator(ease());
     }
 
-    /** A line of text that was not there before (the scan's "Looking in...", the empty library's sentence): it fades in (ENTER) */
+    /** A line of text that was not there before (the empty library's sentence): it fades in (ENTER) */
     static void fadeIn(View v) {
         if (!enabled) return;
         v.setAlpha(0f);
