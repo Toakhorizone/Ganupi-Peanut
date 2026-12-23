@@ -1109,6 +1109,21 @@ The replay on Metal (`dm/gfx/nvn/nvn_mtl.m`) and the Vulkan and OpenGL layers. E
 - **Found on:** [The Legend of Zelda: Tears of the Kingdom](../../dm/games/0100F2C0115B6000/README.md) on a Lenovo TB520FU with Turnip.
 - **Check:** `t_android_memuahead` (no mesh draw recorded, one recorded, the switch, mesh draws through compute off). On the tablet (a build of `dev` 9a70c629 with this change and other open changes), Tears of the Kingdom in the open world at its 30 cap, mesh draws through compute on (no mesh shaders on Turnip there): a `simpleperf` profile of the replay thread (`vk-replay`) over 10 s with `DM_VK_MESH_SCAN_ALWAYS=1`, then 10 s with the default, has 835 samples of 19,723 (4.2 %) in `memu_walk`, `memu_scan` and `memu_before_draw` before and 14 of 19,587 after. The game holds 30 fps either way; the 5 s pace lines move with the scene (4,200 to 5,300 draws a window) more than by this.
 
+### Mesh draws through compute drew nothing for a frame on Qualcomm's driver
+
+- **Symptom:** (Android, Qualcomm's own driver 842.31, Adreno 840, mesh draws through compute) whole walls blink: bright sky shows through a rock wall for a frame or a few, at a camera that stands still. Ocarina of Time beside Mido
+  in Kokiri Forest: two walls were missing in 50-52 % and 35-47 % of the recorded frames.
+- **Cause:** a fault in the driver. The first render pass begun after a batch of mesh compute is sorted into tiles before the compute has written its vertices and arguments, whatever barrier the replay put between them. Its mesh draws then
+  draw nothing, their occlusion queries count 0, and the game leaves the wall out of the frames that use those counts. No effect: naming the exact stages and accesses, a second barrier right before `vkCmdBeginRendering`, one or two empty
+  passes in between. What counts is how many draws the pass holds: ended after 1 / 2 / 3 / 4 draws, the wall was missing in 0 / 18 / 35 / 50 % of the frames. A pass of one draw is not sorted into tiles, and the passes after it read the
+  compute's output correctly.
+- **Fix:** general, in the Vulkan replay, on Qualcomm's own driver only (`vka_memu_first.h`, `vka_exec.c` `memu_before_draw`): the first render pass after a batch ends before its second draw when one of the two is such a mesh draw, once per
+  batch. `DM_VK_MEMU_FIRST_PASS=0` / `1` (live) turns it off / on.
+- **Check:** `t_android_memufirst`. On the tablet (1.3.0.77), switched live at the same camera, recordings of 5 s in turn: a wall gone in 24.7 and 19.5 % of the frames with `0`, in none of 599 with `1`. A test build with the same
+  rule: GPU 14.4 to 14.6 ms a frame there, 30 fps (the cap) both. In a view of 4,600 draws, three rounds in turn: 38.3 against 38.0 ms, no more than the readings spread.
+- **Open:** Adreno 830 and other builds of the driver; whether this is also what lies behind [the cave walls of Death Mountain Trail](../../dm/games/0400486024DEC000/README.md#found-on-this-game), which `DM_VK_OQ_SPLIT_PASS` hides at a much higher cost.
+- **Found on:** [The Legend of Zelda: Ocarina of Time](../../dm/games/0400486024DEC000/README.md#found-on-this-game), 1.1.1.
+
 ### Mesh draws through compute: white streaks where a depth prepass and an EQUAL pass meet
 
 - **Symptom:** (Android, mesh draws through compute: a driver without `VK_EXT_mesh_shader`) white streaks, dashes and blocks on scenery drawn with mesh shaders, white specks on the grass; the same on Turnip T30 and Turnip Gen8 V39, unchanged with a larger arena (`DM_VK_MESH_EMU_MB`).
