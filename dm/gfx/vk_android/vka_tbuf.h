@@ -87,10 +87,10 @@ enum { VKTS_WATCH, VKTS_STATIC, VKTS_DYNAMIC };
 #define VKTS_QUIET 8
 #define VKTS_WRITES 4
 // gseq: the GPU writes' sequence number at its last binding (vka_tex.c vka_tex_gw_seq): a GPU write recorded since then over the range counts as a write (vka_draw.c tbuf_static)
-typedef struct { uint64_t addr, n, stamp, sub, gseq; uint16_t quiet; uint8_t writes, state; } vktb_static;
+typedef struct { uint64_t addr, n, stamp, sub, gseq; uint16_t quiet; uint8_t writes, state; const void *span; } vktb_static;   // GANUPI: span: the dirty tracker's handle of the range (nvn_dirty_span), so the look at it does not scan every pool
 // A range seen for the first time in submission sub: watched from now on. 1 = the caller stamps it and protects its pages
 static inline int vktb_static_start(vktb_static *e, uint64_t addr, uint64_t n, uint64_t sub) {
-    e->addr = addr; e->n = n; e->stamp = 0; e->sub = sub; e->gseq = 0; e->quiet = 0; e->writes = 0; e->state = VKTS_WATCH;
+    e->addr = addr; e->n = n; e->stamp = 0; e->sub = sub; e->gseq = 0; e->quiet = 0; e->writes = 0; e->state = VKTS_WATCH; e->span = 0;
     return 1;
 }
 // The range bound again in submission sub; wrote: the CPU wrote it since its stamp (nvn_dirty_since; an untracked range counts as written). Looked at once a submission:
