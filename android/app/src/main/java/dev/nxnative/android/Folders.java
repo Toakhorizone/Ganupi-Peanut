@@ -183,7 +183,7 @@ final class Folders {
     /** Settings › Folders: the only game's folders, else the user picks the game first */
     static void dialog(MainActivity a) {
         List<Game> list = Game.load(a);
-        if (list.isEmpty()) { a.error("No games yet: + Add game first. Each game has its own folders (tap its tile, then Storage › Folders…)."); return; }
+        if (list.isEmpty()) { a.error("No games yet: + Add game first. Each game has its own folders (its page › Files)."); return; }
         if (list.size() == 1) { dialog(a, list.get(0)); return; }
         String[] names = new String[list.size()];
         for (int i = 0; i < names.length; i++) names[i] = list.get(i).name + "  (" + list.get(i).titleId + ")";
@@ -241,12 +241,14 @@ final class Folders {
 
     /** Every list entry of this title uses the pack folder from now on */
     static void setPack(MainActivity a, String id, File pack) {
-        List<Game> list = Game.load(a);
-        for (int i = 0; i < list.size(); i++) {
-            Game x = list.get(i);
-            if (x.titleId.equals(id)) list.set(i, new Game(x.titleId, x.name, x.gameDir, pack.getPath()));
+        synchronized (Game.class) {   // GANUPI: read and written as one step: a build that ends or a scan adds to the list from its own thread
+            List<Game> list = Game.load(a);
+            for (int i = 0; i < list.size(); i++) {
+                Game x = list.get(i);
+                if (x.titleId.equals(id)) list.set(i, new Game(x.titleId, x.name, x.gameDir, pack.getPath()));
+            }
+            Game.save(a, list);
         }
-        Game.save(a, list);
         a.refresh();
     }
 
@@ -294,8 +296,14 @@ final class Folders {
                     .setMessage("The folder you picked is empty. Your current save is in " + old + ".\n\nCopy it into " + dir + "? The current folder stays as it is: nothing is deleted.")
                     .setPositiveButton("Copy and use", (x, w) -> new Thread(() -> {
                         String err = null;
-                        try {
-                            copyTree(old, dir);
+                        // GANUPI: the whole save, as every other copy of it is made: each user's part and the console's too (they lie beside the main one), under the save's lock, and
+                        // checked file by file. Only the main part went along before, a file that could not be read was left out without a word, and a game could write meanwhile
+                        try (SaveStore.Lock from = SaveStore.lock(old); SaveStore.Lock into = SaveStore.lock(dir)) {
+                            for (java.util.Map.Entry<String, File> u : UserSaveDirs.others(old).entrySet())
+                                SavesFolder.copyPart(u.getValue(), new File(dir.getPath() + SaveStore.USER_SUFFIX + u.getKey()));
+                            SavesFolder.copyPart(SaveStore.device(old), SaveStore.device(dir));
+                            SavesFolder.copyPart(old, dir);
+                            if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("cannot create " + dir);
                         } catch (IOException | RuntimeException e) {
                             err = e.getMessage();
                         }
@@ -316,12 +324,4 @@ final class Folders {
 
     private static boolean isEmpty(File d) { String[] l = d.list(); return l == null || l.length == 0; }
 
-    /** Copies, never overwrites: a file already in the target stays */
-    private static void copyTree(File from, File to) throws IOException {
-        if (from.isDirectory()) {
-            if (!to.isDirectory() && !to.mkdirs()) throw new IOException("cannot create " + to);
-            File[] l = from.listFiles();
-            if (l != null) for (File f : l) copyTree(f, new File(to, f.getName()));
-        } else if (!to.exists()) Files.copy(from.toPath(), to.toPath());   // no attributes: FUSE /sdcard has no xattrs
-    }
 }

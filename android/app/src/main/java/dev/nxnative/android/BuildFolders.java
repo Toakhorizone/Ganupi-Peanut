@@ -48,14 +48,17 @@ public final class BuildFolders {
     }
 
     static String markOf(File dir) {
-        try { return new String(Files.readAllBytes(new File(dir, MARK).toPath()), StandardCharsets.UTF_8).trim().toUpperCase(Locale.ROOT); }
+        try {
+            String s = new String(Files.readAllBytes(new File(dir, MARK).toPath()), StandardCharsets.UTF_8).trim().toUpperCase(Locale.ROOT);
+            return dev.peanuts.PeanutsPrefs.validTitleId(s) ? s : null;   // an empty or damaged mark is none: the folder is found by its name or its pack, and marked again
+        }
         catch (IOException | RuntimeException e) { return null; }
     }
 
     /** Writes the title ID into the folder's mark; quiet when it cannot */
     static void mark(File dir, String id) {
-        if (!dir.isDirectory() || id.equalsIgnoreCase(markOf(dir))) return;
-        try { Files.write(new File(dir, MARK).toPath(), (id.toUpperCase(Locale.ROOT) + "\n").getBytes(StandardCharsets.UTF_8)); }
+        if (!dir.isDirectory() || !dev.peanuts.PeanutsPrefs.validTitleId(id) || id.equalsIgnoreCase(markOf(dir))) return;
+        try { dev.peanuts.SafeFile.write(new File(dir, MARK), (id.toUpperCase(Locale.ROOT) + "\n").getBytes(StandardCharsets.UTF_8)); }   // whole or not at all: a half-written mark made the folder nobody's
         catch (IOException | RuntimeException e) { Log.w(TAG, "no mark in " + dir + ": " + e); }
     }
 

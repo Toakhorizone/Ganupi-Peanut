@@ -89,8 +89,9 @@ public final class Library {
     static List<LibraryScanner.Title> titlesNow() { return lastTitles; }
 
     /** GANUPI: the files the library's other games need (their game file, what a direct .nsp refers to, a collection's shared .nup): Delete keeps these. Reads files */
-    public static List<File> filesOfOthers(String titleId) {
+    public static List<File> filesOfOthers(android.content.Context c, String titleId) {
         List<File> out = new java.util.ArrayList<>();
+        for (Upstream.Entry e : Upstream.games(c)) if (!e.titleId.equalsIgnoreCase(titleId)) out.add(new File(e.gameDir));   // also a game the last scan did not reach (its card is out)
         for (LibraryScanner.Title t : lastTitles) {
             if (t.titleId.equalsIgnoreCase(titleId)) continue;
             if (t.launch != null) out.add(t.launch);
@@ -116,7 +117,7 @@ public final class Library {
     private static List<CompanionPort.Item> catalog = new ArrayList<>();
     private static boolean catalogFetched, everScanned;
     /** Whether this process scanned the folders once: before that the library has no game that is not in upstream's list (PackImportUi waits for it) */
-    static boolean scannedOnce() { return everScanned; }
+    public static boolean scannedOnce() { return everScanned; }
     /** Home asks for All files access (MainActivity.onResumeViews: none, and a game outside the app's storage or no game yet): accessRow over the tabs */
     private static boolean accessNeeded;
 

@@ -137,13 +137,13 @@ public final class PlayTime {
     private static void write(Context c, String id, long ms, String runId, long runMs) {
         if ((id == null || ms <= 0) && runId == null) return;
         synchronized (LOCK) {
-            File f = file(c), tmp = new File(f.getPath() + ".tmp");
+            File f = file(c);
             try {
-                Map<String, PlayLedger.Entry> m = PlayLedger.parse(read(f));
+                String was = f.isFile() ? new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8) : null;   // GANUPI: a ledger that cannot be read now stays (the catch): it was replaced by one game's minutes
+                Map<String, PlayLedger.Entry> m = PlayLedger.parse(was);
                 PlayLedger.add(m, id, ms, System.currentTimeMillis());
                 PlayLedger.lastRun(m, runId, runMs);
-                Files.write(tmp.toPath(), PlayLedger.format(m).getBytes(StandardCharsets.UTF_8));
-                Files.move(tmp.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                dev.peanuts.SafeFile.write(f, PlayLedger.format(m).getBytes(StandardCharsets.UTF_8));
             } catch (Exception e) { Log.w("peanuts", "PlayTime: write " + f + ": " + e); }
         }
     }

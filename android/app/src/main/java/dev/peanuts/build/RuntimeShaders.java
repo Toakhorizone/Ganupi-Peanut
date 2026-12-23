@@ -156,7 +156,7 @@ final class RuntimeShaders {
             o.remove("shaders_missing");
             o.remove("shaders_failed");
             o.remove("shader_cache");
-            Files.write(jobFile.toPath(), o.toString(1).getBytes(StandardCharsets.UTF_8));
+            dev.peanuts.SafeFile.write(jobFile, o.toString(1).getBytes(StandardCharsets.UTF_8));
         } catch (JSONException e) {
             throw new IOException("Finishing graphics setup could not go on with the build. " + Prepare.RETRY_SHARE + "\njob.json cannot be reset: " + e.getMessage());
         }

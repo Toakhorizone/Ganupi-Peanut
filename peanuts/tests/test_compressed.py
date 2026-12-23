@@ -42,7 +42,10 @@ class Logic(unittest.TestCase):
         cls.classes.mkdir()
         runner = cls.root / 'CompressedTest.java'
         runner.write_text(RUNNER, encoding='utf-8')
-        subprocess.run(['javac', '-Xlint:all', '-Werror', '-encoding', 'UTF-8', '-d', str(cls.classes), *map(str, SRC), str(runner)], check=True)
+        stub = cls.root / 'android/os/StatFs.java'
+        stub.parent.mkdir(parents=True)
+        stub.write_text('package android.os; public class StatFs { public StatFs(String p) {} public long getAvailableBytes() { return 0; } public long getTotalBytes() { return 0; } }', encoding='utf-8')
+        subprocess.run(['javac', '-Xlint:all', '-Werror', '-encoding', 'UTF-8', '-d', str(cls.classes), *map(str, SRC), str(stub), str(runner)], check=True)
 
     @classmethod
     def tearDownClass(cls):

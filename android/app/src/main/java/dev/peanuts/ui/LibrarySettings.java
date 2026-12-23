@@ -709,6 +709,17 @@ public final class LibrarySettings {
         for (LibraryScanner.Title t : Library.titlesNow()) {
             if (t.base != null && t.base.isDirect()) protectedDirect.addAll(dev.peanuts.build.NspDirect.referencedFiles(t.base.file));
         }
+        java.util.Map<String, String> of = new java.util.HashMap<>();   // GANUPI: a file with several games in it (a card's whole dump) may be another game's only one: it stays
+        for (LibraryScanner.Title t : Library.titlesNow()) {
+            java.util.List<File> uses = new java.util.ArrayList<>();
+            if (t.launch != null) uses.add(t.launch);
+            if (t.base != null) uses.add(t.base.file);
+            for (LibraryScanner.Source s : t.originals) uses.add(s.file);
+            for (File f : uses) {
+                String c = dev.peanuts.build.NspDirect.canon(f), who = of.putIfAbsent(c, t.titleId);
+                if (who != null && !who.equalsIgnoreCase(t.titleId)) protectedDirect.add(c);
+            }
+        }
         java.util.List<LibraryScanner.Title> ready = new java.util.ArrayList<>();
         for (LibraryScanner.Title t : Library.titlesNow()) {
             if (t.status != LibraryScanner.Status.READY || t.base == null || !t.base.isNup() || !t.base.file.isFile() || t.base.file.length() == 0) continue;

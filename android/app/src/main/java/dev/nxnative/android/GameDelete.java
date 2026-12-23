@@ -23,7 +23,7 @@ import java.util.Locale;
  * Refused while the game runs or while a build of it runs or waits.
  * The dialog's switch Delete game file too (owner 2026-12-23), off each time, deletes the game file for good as well (RomFile: one plain file no other game needs); the saves stay.
  */
-final class GameDelete {
+public final class GameDelete {
     private GameDelete() {}
 
     /** Asks first (what goes with its size, what stays), then deletes; after (may be null) runs on the main thread once it is done */
@@ -48,7 +48,8 @@ final class GameDelete {
             String mods = dir != null && new File(dir, "mods").isDirectory() ? ", the mods in its folder" : "";
             String stop = why;
             File rom = new File(g.gameDir);
-            String keep = PickedNup.is(a, rom) ? "it was picked in another app" : RomFile.refuse(rom, saves, dev.peanuts.ui.Library.filesOfOthers(g.titleId));
+            String keep = PickedNup.is(a, rom) ? "it was picked in another app" : !dev.peanuts.ui.Library.scannedOnce() ? "the game folders are still being read, so it is not known yet whether another game uses it"
+                    : RomFile.refuse(rom, saves, dev.peanuts.ui.Library.filesOfOthers(a, g.titleId));
             long romBytes = rom.length();
             a.runOnUiThread(() -> {
                 if (a.isFinishing() || a.isDestroyed()) return;
@@ -116,7 +117,14 @@ final class GameDelete {
         return null;
     }
 
+    private static final java.util.Set<String> DELETING = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** Whether the game's files are being deleted now: no build of it starts meanwhile (BuildPipeline), whose new files would go too */
+    public static boolean deleting(String titleId) { return titleId != null && DELETING.contains(titleId.toUpperCase(Locale.ROOT)); }
+
     private static boolean busy(MainActivity a, Game g) {
+        if (deleting(g.titleId)) { a.error(g.name + " is being deleted already."); return true; }
+        if (dev.peanuts.build.ModBuildPipeline.running() != 0) { a.error("A build with mods runs now: wait for it to finish, or stop it first."); return true; }   // it reads the game's build
         if (SaveUi.gameRunning(a, g)) { a.error(g.name + " is running: stop it first (its in-game panel › Stop the game)."); return true; }
         dev.peanuts.build.BuildQueue q = dev.peanuts.build.BuildPipeline.queueNow();
         if (q != null) for (dev.peanuts.build.BuildQueue.Item it : q.items())
@@ -155,14 +163,19 @@ final class GameDelete {
         List<File> saves = saves(a, g);
         File hit = savesIn(parts, saves);   // GANUPI: checked again just before, in case a save folder was set meanwhile
         if (hit != null) { a.error("A save folder is inside what would be deleted (" + hit.getPath() + "): nothing was deleted, so no save is lost."); return; }
-        List<Game> list = Game.load(a);
-        list.removeIf(x -> x.gameDir.equals(g.gameDir) && !GameList.otherProgram(x.titleId, g.titleId, g.gameDir));
-        Game.save(a, list);
+        List<Game> list;
+        synchronized (Game.class) {   // read and written as one step: a scan or a build that ends adds to the list from its own thread
+            list = Game.load(a);
+            list.removeIf(x -> x.gameDir.equals(g.gameDir) && !GameList.otherProgram(x.titleId, g.titleId, g.gameDir));
+            Game.save(a, list);
+        }
+        String deleting = g.titleId.toUpperCase(Locale.ROOT);
+        DELETING.add(deleting);
         PickedNup.forget(a, new File(g.gameDir));   // a .nup used where it is: its read permission goes back (another entry of it keeps it)
         dev.peanuts.ui.Library.drop(g.titleId);
         a.refresh();   // off the lists at once: the deleting below takes some seconds
         boolean twice = list.stream().anyMatch(x -> x.titleId.equalsIgnoreCase(g.titleId));   // the same game listed from another file keeps its settings and caches
-        new Thread(() -> {
+        new Thread(() -> { try {
             if (!twice) settings(a, g.titleId);   // before graphics.ini goes, which mirrors them (GanupiHome)
             for (File p : parts) SaveStore.deleteTree(p);
             BuildSize.forget(g.titleId);
@@ -175,7 +188,7 @@ final class GameDelete {
             }
             boolean notAll = left, notAllTraces = false;
             // the build first: a game file without its build can be built again, a build without its game file cannot be played
-            String kept = rom == null ? null : RomFile.refuse(rom, saves, dev.peanuts.ui.Library.filesOfOthers(g.titleId));
+            String kept = rom == null ? null : RomFile.refuse(rom, saves, dev.peanuts.ui.Library.filesOfOthers(a, g.titleId));
             if (rom != null && kept == null && !RomFile.delete(rom, romBytes)) kept = "it changed meanwhile, or Android did not let the app delete it";
             String romKept = kept;
             boolean gone = rom != null && kept == null;
@@ -202,7 +215,7 @@ final class GameDelete {
                 else if (tracesLeft) a.error(g.name + " is deleted, but not all of its caches and logs could be.");
                 else dev.peanuts.ui.Toasts.makeText(a, g.name + (rom != null ? " and its game file deleted. Your saves are kept." : " deleted. Your game file and saves are kept."), Toast.LENGTH_LONG).show();
             });
-        }, "ganupi-delete").start();
+        } finally { DELETING.remove(deleting); } }, "ganupi-delete").start();
     }
 
     /** GameTraces.find with this app's folders. Off the main thread */

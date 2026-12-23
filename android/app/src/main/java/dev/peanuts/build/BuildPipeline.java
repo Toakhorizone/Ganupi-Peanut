@@ -599,7 +599,7 @@ public final class BuildPipeline {
         for (int k = 0; k < n; k++) {
             BuildRequest req = reqs.get(k);
             BuildListener l = ls.get(k);
-            String why = check(ctx, req);
+            String why = dev.nxnative.android.GameDelete.deleting(req.titleId) ? "The game's old build is still being deleted. Try again in a moment." : check(ctx, req);
             if (why != null) { if (l != null) MAIN.post(() -> l.done(false, why, BuildListener.OTHER)); continue; }
             BuildQueue.Item was = q.of(req.titleId);
             if (was != null && was.waiting()) there.add(req.titleId.toUpperCase(java.util.Locale.ROOT));

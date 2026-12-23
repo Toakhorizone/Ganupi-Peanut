@@ -327,7 +327,8 @@ public final class GanupiHome {
             if (body.equals(lastWritten)) return;
             long now = System.currentTimeMillis();
             String stamp = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.ROOT).format(new java.util.Date(now));
-            boolean own = st.getBoolean("own_file", false);
+            // the files are this install's own only in the folder it wrote them to: with another game folder (one from another device, say) the ones there are kept beside the new ones
+            boolean own = st.getBoolean("own_file", false) && home.getPath().equals(st.getString("own_home", home.getPath()));
             java.util.Map<String, String> names = gameNames(prefs);
             java.util.TreeMap<String, JSONObject> games = splitGames(prefs);
             for (java.util.Map.Entry<String, JSONObject> g : games.entrySet()) {
@@ -338,7 +339,7 @@ public final class GanupiHome {
                 moveOld(home, g.getKey(), dir);
             }
             put(home, FILE, toIni(c, prefs, now), own, stamp);
-            st.edit().putBoolean("own_file", true).apply();
+            st.edit().putBoolean("own_file", true).putString("own_home", home.getPath()).apply();
             lastWritten = body;
         } catch (IOException | JSONException | RuntimeException e) {
             Log.w(TAG, "settings.ini not written: " + e);
