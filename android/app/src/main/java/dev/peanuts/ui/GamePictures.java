@@ -313,6 +313,7 @@ public final class GamePictures {
     private static void changed(Context c, String id, Bitmap b) {
         Library.coverChanged(id.toUpperCase(Locale.ROOT), b);
         GameArt.pictureChanged(id);
+        GamePage.pictureChanged(id);   // GANUPI: the page and the backdrop kept the old one
     }
 
     /** A picture read whole (at most MAX_BYTES), decoded at no less than max px on its short side (a cover's square cut), or on its long side (longSide:

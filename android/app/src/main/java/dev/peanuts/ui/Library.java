@@ -331,7 +331,7 @@ public final class Library {
                 l.restoring = true;
                 boolean has = cover.isFocused() || cover.requestFocus();
                 l.restoring = false;
-                if (has) Motion.land(tile);
+                if (has && cover != l.shelf) Motion.land(NeonFrame.own(cover) ? cover : tile);   // GANUPI: the strip lights its frame by itself; its picture alone grew out of the frame
             }
             @Override public void onActivityPaused(Activity x) {
                 if (top == x) { top = null; front(false); }   // from one of the app's screens to another, the next one's resume says in front again
@@ -629,8 +629,26 @@ public final class Library {
             if (i == header.getChildCount() - 1 && c instanceof ViewGroup && !(c instanceof TextView)) break;   // the trailing bar
             c.setVisibility(c.getLayoutParams() instanceof LinearLayout.LayoutParams && ((LinearLayout.LayoutParams) c.getLayoutParams()).weight > 0 ? View.INVISIBLE : View.GONE);
         }
-        header.post(() -> pinBar(header));   // GANUPI: the bar in the screen's top right corner
+        beforeDraw(header, () -> pinBar(header));   // GANUPI: the bar in the screen's top right corner
         return header;
+    }
+
+    /**
+     * GANUPI: r once v is laid out in the window and before anything of it is drawn, then the layout again: what r moves (the bar at the top, the footer, the clock) is in its place
+     * in the first frame. View.post runs after that frame: Home came back from Settings or a game's page with its buttons in the column and no footer, and the next frames moved them
+     */
+    static void beforeDraw(View v, Runnable r) {
+        v.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
+            boolean done;
+            @Override public boolean onPreDraw() {
+                if (v.getViewTreeObserver().isAlive()) v.getViewTreeObserver().removeOnPreDrawListener(this);
+                if (done) return true;
+                done = true;
+                r.run();
+                return !v.isAttachedToWindow() || !v.getRootView().isLayoutRequested();   // false: laid out again first
+            }
+        });
+        v.invalidate();
     }
 
     /** The app's name on one line, smaller when the header's buttons leave it less room (a phone held upright with the update's button) */
@@ -1943,7 +1961,7 @@ public final class Library {
             int gap = named ? PUi.GAP : 10;
             int cell = (gridDp() - 40 - gap * (cols - 1)) / cols;   // Banana's 20 dp gutters
             splitStart();
-            lazyGrid(show.size(), cols, named ? 16 : gap, gap, cell, i -> coverCell(showing.get(i), cell, named));
+            lazyGrid(show.size(), cols, named ? 20 : gap, gap, cell, i -> coverCell(showing.get(i), cell, named));
             splitEnd(show);
             if (allGames && !docked()) allKeys();
         }
@@ -2497,6 +2515,7 @@ public final class Library {
         lazy = new LazyGrid(page(), into, count, cols, colGap, PUi.dp(a, rowDp + rowGap), cell);
         List<? extends View> rs = lazy.rows();
         for (int i = 0; i < rs.size(); i++) PUi.add(into, rs.get(i), i == 0 ? 10 : rowGap);
+        if (!rs.isEmpty()) unclip(rs.get(0));   // GANUPI: the chosen cover's light reaches past the first row's top; the page cut it off there when All games opened again from a game's page
     }
 
     /** Game id's cover in the grid is built now (its row may not have come near the screen yet): a jump to it, the focus or the pane put back on it */
@@ -2712,12 +2731,15 @@ public final class Library {
         String unsignedMark = k.building ? null : dev.peanuts.build.Kits.mark(a, r.id(), markPack(r));
         if (unsignedMark != null) k.state = PUi.joined(k.state, unsignedMark);
 
-        FrameLayout cover = new FrameLayout(a);
+        boolean grid = padDp > 0;   // GANUPI: a grid's cells are as wide as the row lets them, and their covers as tall as wide: a cover of a fixed height was drawn wider than it is
+        FrameLayout cover = !grid ? new FrameLayout(a) : new FrameLayout(a) {
+            @Override protected void onMeasure(int w, int h) { super.onMeasure(w, View.MeasureSpec.makeMeasureSpec(View.MeasureSpec.getSize(w), View.MeasureSpec.EXACTLY)); }
+        };
         int pad = PUi.dp(a, padDp);
         cover.setPadding(pad, pad, pad, pad);
         cover.setClipToPadding(false);   // the focused tile grows into the room around it (Motion.focus)
         TextView tile = PUi.tile(a, k.name, coverDp);
-        tile.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, PUi.dp(a, coverDp)));
+        tile.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, grid ? ViewGroup.LayoutParams.MATCH_PARENT : PUi.dp(a, coverDp)));
         Bitmap bm = icons.get(r.id());
         if (bm != null) PUi.tileIcon(tile, bm);
         k.letter = bm == null;
@@ -2732,7 +2754,7 @@ public final class Library {
         }
         if (!k.building && st == NO_PROFILE) {   // no profile: the cover greyed under the NO SUPPORT tape (peanuts only on a small one)
             CoverMarks.greyed(tile);
-            cover.addView(new CoverMarks.Tape(a, PUi.dp(a, 16)), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, PUi.dp(a, coverDp)));
+            cover.addView(new CoverMarks.Tape(a, PUi.dp(a, 16)), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, grid ? ViewGroup.LayoutParams.MATCH_PARENT : PUi.dp(a, coverDp)));
         } else if (marks) {
             View m = mark(k, CoverMarks.size(coverDp));
             if (m != null) cover.addView(m);
@@ -2836,9 +2858,9 @@ public final class Library {
         android.graphics.Rect from = FlipCovers.inWindow(tiles.get(r.id()));
         if (area != null) GamePage.openAt(area);
         manage.accept(r.game);
-        if (from != null && bm != null) {
+        if (from != null && bm != null) {   // GANUPI: at once: the page is built by now and not drawn yet. Posted, it ran after the page's first frame: the cover showed in its place, went, and flew in
             ViewGroup decor = (ViewGroup) a.getWindow().getDecorView();
-            decor.post(() -> FlipCovers.toPage(decor, from, bm, PUi.dp(a, 16)));
+            FlipCovers.toPage(decor, from, bm, PUi.dp(a, 16));
         }
     }
 
@@ -2905,7 +2927,7 @@ public final class Library {
     private View coverCell(Row r, int cellDp, boolean named) {
         Cover k = cover(r, cellDp - 8, 4, true);   // the cell less the 4 dp the focus ring needs on each side: the cover stays square
         FrameLayout cover = k.frame;
-        TextView tile = k.tile;
+        View tile = ThemeParts.glides(a) ? k.tile : cover;   // GANUPI: what grows with the focus: the cover with its neon frame as one, or the frame stood still inside the grown picture
         int p4 = PUi.dp(a, 4);
         cover.setHapticFeedbackEnabled(Haptics.enabled());   // the system's own long-press haptic follows the app's setting too
         cover.setClickable(true);
@@ -2915,11 +2937,14 @@ public final class Library {
         StateListDrawable ring = new StateListDrawable();
         float ringR = ThemeParts.radius(a, ThemeParts.Part.COVER, PUi.dp(a, 20));
         if (!ThemeParts.glides(a))   // a gliding ring (a theme's parts) shows the controller's place itself
-            ring.addState(new int[] {android.R.attr.state_focused}, PUi.round(Color.TRANSPARENT, ringR, PUi.col(a, R.color.bn_banana), PUi.dp(a, 3)));
+            ring.addState(new int[] {android.R.attr.state_focused}, new NeonFrame.Ring(a, p4, ThemeParts.radius(a, ThemeParts.Part.COVER, PUi.dp(a, 16))));   // GANUPI: the neon frame, as on Home's strip
         ring.addState(new int[] {android.R.attr.state_activated}, PUi.round(Color.TRANSPARENT, ringR, PUi.col(a, R.color.bn_banana), PUi.dp(a, 3)));   // split: the pane's game
         ring.addState(new int[0], new ColorDrawable(Color.TRANSPARENT));
-        RippleDrawable ripple = new RippleDrawable(ColorStateList.valueOf(ThemeParts.press(a)), null, new InsetDrawable(PUi.round(Color.BLACK, ThemeParts.radius(a, ThemeParts.Part.COVER, PUi.dp(a, 16)), 0, 0), p4));
-        cover.setForeground(new LayerDrawable(new Drawable[] {ripple, ring}));
+        ring.setEnterFadeDuration(Motion.FOCUS);
+        ring.setExitFadeDuration(Motion.FOCUS);
+        RippleDrawable ripple = new RippleDrawable(new ColorStateList(new int[][] {{android.R.attr.state_pressed}, {android.R.attr.state_focused}, {}},
+                new int[] {ThemeParts.press(a), Color.TRANSPARENT, ThemeParts.press(a)}), null, new InsetDrawable(PUi.round(Color.BLACK, ThemeParts.radius(a, ThemeParts.Part.COVER, PUi.dp(a, 16)), 0, 0), p4));
+        cover.setForeground(ThemeParts.glides(a) ? new LayerDrawable(new Drawable[] {ripple, ring}) : new NeonFrame.Cover(new Drawable[] {ripple, ring}));
 
         int nameColor = !k.building && r.status() == NO_PROFILE ? R.color.bn_text_2 : R.color.bn_text;
         TextView n = null;
@@ -2933,10 +2958,16 @@ public final class Library {
         }
         TextView nameView = n;
         String key = "cover:" + r.id();
+        LinearLayout cell = new LinearLayout(a);
+        Runnable nameFollows = nameView == null || tile != cover ? () -> {} : () -> nameView.setTranslationY((cover.getScaleY() - 1f) * cover.getHeight() / 2f);   // GANUPI: the name keeps its distance from the cover as it zooms
+        cover.animate().setUpdateListener(x -> nameFollows.run());
+        cover.addOnLayoutChangeListener((v, l, t, rt, b, ol, ot, or, ob) -> { if (b - t != ob - ot) nameFollows.run(); });   // zoomed before it had a size: the page built again with the focus on it
         cover.setOnFocusChangeListener((v, f) -> {
+            cell.setTranslationZ(f ? 1f : 0f);   // GANUPI: the zoomed cover and its light lie over the covers beside it, those after it too
             if (nameView != null) nameView.setTextColor(PUi.col(a, f ? R.color.bn_banana : nameColor));   // at once: a colour animation would redraw the text every frame
             noteFocus(key, f);
             Motion.focus(tile, f, restoring);
+            nameFollows.run();   // a zoom set at once (a held direction)
             if (f) { chosenId = r.id(); bottom(r, k.tap, k.hold); if (split) fillPane(k, true); }
             nameBar(k, f);
         });
@@ -2945,12 +2976,12 @@ public final class Library {
         bind(cover, k, tile);
         if (split && r.id().equals(chosenId)) { cover.setActivated(true); chosenCell = cover; }
 
-        LinearLayout cell = new LinearLayout(a);
         cell.setOrientation(LinearLayout.VERTICAL);
+        cell.setClipChildren(false);   // GANUPI: the frame's light reaches past the cover
         cell.addView(cover, PUi.fill());
         if (n != null) {
             LinearLayout.LayoutParams nlp = PUi.fill();
-            nlp.setMargins(p4, p4, p4, 0);
+            nlp.setMargins(p4, PUi.dp(a, 9), p4, 0);   // GANUPI: clear of the frame under the cover
             cell.addView(n, nlp);
         }
         if (firstCover == null) { firstCover = cover; cover.setFocusedByDefault(true); }   // a controller's first focus on Home: the first game (homeHeader)
@@ -3254,7 +3285,7 @@ public final class Library {
      * keeps its place at the bottom of the column; it leaves the frame with the holder
      */
     private static void floatBar(View bar, View holder) {
-        holder.post(() -> {
+        beforeDraw(holder, () -> {
             FrameLayout frame = null;
             for (android.view.ViewParent p = holder.getParent(); p != null; p = p.getParent())
                 if (p instanceof android.widget.ScrollView && p.getParent() instanceof FrameLayout) { frame = (FrameLayout) p.getParent(); break; }
@@ -3468,7 +3499,10 @@ public final class Library {
         UI.postDelayed(() -> {   // not the animation's end: a cancelled one would leave the page out
             turning = false;
             turnAll();
-            for (View v : new View[] {box, keyBar}) if (v != null) { v.setAlpha(0f); fade(v, 1f, 50, 280); }   // a moment for the strip to find its size
+            for (View v : new View[] {box, keyBar}) if (v != null) {
+                v.setAlpha(0f);
+                v.postOnAnimation(() -> v.postOnAnimation(() -> fade(v, 1f, 0, 280)));   // GANUPI: from the frame after the new page's first one: its layout is the long one, and took a third of the fade
+            }
         }, 160);
     }
 
@@ -3534,9 +3568,10 @@ public final class Library {
         facts.addView(c, cl);
     }
 
-    /** The strip's footer emptied, with the battery and the gamepad at its left; the keys follow */
+    /** The strip's footer without its keys, which follow. GANUPI: the battery and the gamepad at its left are made once and stay: made again at every step they asked for the battery and
+     *  the input devices again and laid the footer out twice while the strip moved */
     private void footer() {
-        keyBar.removeAllViews();
+        if (keyBar.getChildCount() > 0) { keyBar.removeViews(1, keyBar.getChildCount() - 1); return; }
         LinearLayout left = PUi.row(a);
         left.setGravity(Gravity.CENTER_VERTICAL);
         keyBar.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -3570,13 +3605,7 @@ public final class Library {
         String p = k.primaryLabel(), q = k.secondLabel();
         Runnable primary = k.tap, second = k.secondAction();
         if (keyBar != null) {   // the console's footer: what A and Y do for this game
-            keyBar.removeAllViews();
-            // GANUPI: the keys at the footer's right
-            LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            LinearLayout sortBox = PUi.row(a);
-            sortBox.setGravity(Gravity.CENTER_VERTICAL);
-            keyBar.addView(sortBox, sl);
-            footFacts(a, sortBox);   // GANUPI: at the footer's left the battery, then the gamepad in use (or that none is connected)
+            footer();   // GANUPI: at the footer's left the battery, then the gamepad in use (or that none is connected)
             // GANUPI: at its right what the keys do for this game: A and Y
             keyHint("A", k.primaryLabel(), k.tap, true);
             keyHint("Y", k.secondLabel(), k.secondAction(), false);

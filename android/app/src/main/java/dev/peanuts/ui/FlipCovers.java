@@ -74,6 +74,8 @@ final class FlipCovers {
         x.setInterpolator(Motion.OUT);
         x.addUpdateListener(v -> {
             float f = (float) v.getAnimatedValue();
+            Rect at = in(frame, tile);   // GANUPI: where its place is by now: a line that comes in beside it (the game's version, once read) moves and shrinks it while the copy flies
+            if (at != null) now.set(at);
             d.setBounds(Math.round(old.left + (now.left - old.left) * f), Math.round(old.top + (now.top - old.top) * f),
                     Math.round(old.right + (now.right - old.right) * f), Math.round(old.bottom + (now.bottom - old.bottom) * f));
         });

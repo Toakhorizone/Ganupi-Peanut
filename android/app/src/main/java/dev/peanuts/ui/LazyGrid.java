@@ -34,7 +34,7 @@ final class LazyGrid implements ViewTreeObserver.OnPreDrawListener {
         boolean built;
         int before = -1;       // built above the visible part: its height before, so the page can make up the difference
 
-        Line(Context c, int first) { super(c); this.first = first; setOrientation(HORIZONTAL); }
+        Line(Context c, int first) { super(c); this.first = first; setOrientation(HORIZONTAL); setClipChildren(false); }   // GANUPI: a cover's neon frame shines past its row
 
         @Override protected void onMeasure(int w, int h) {
             if (built || ref == null) super.onMeasure(w, h);

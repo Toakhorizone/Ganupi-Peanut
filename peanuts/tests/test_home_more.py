@@ -75,7 +75,7 @@ class Wiring(unittest.TestCase):
     def test_motion(self):
         self.assertIn('FlipCovers.run(frame(), was, tiles, icons, PUi.dp(a, 16));', method(self.lib, 'private void glide() {'))
         self.assertIn('glide();', method(self.lib, 'private void nextView(View anchor) {'))
-        self.assertIn('decor.post(() -> FlipCovers.toPage(decor, from, bm, PUi.dp(a, 16)));', method(self.lib, 'private void toPage(Row r, String area) {'))
+        self.assertRegex(method(self.lib, 'private void toPage(Row r, String area) {'), r'\n\s*FlipCovers\.toPage\(decor, from, bm, PUi\.dp\(a, 16\)\);', 'at once, not posted: the page would show its cover for a frame first')
         self.assertIn('cover.setTag(COVER_TAG);', (UI / 'GamePage.java').read_text(encoding='utf-8'))
         shelf = (UI / 'HomeShelf.java').read_text(encoding='utf-8')
         self.assertIn('if (detent >= 0 && d != detent) Haptics.play(this, Haptics.Word.TICK);', shelf)

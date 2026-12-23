@@ -49,6 +49,7 @@ final class Motion {
             OVERSHOOT = new OvershootInterpolator(1.6f), LINEAR = new LinearInterpolator();
 
     /** A focused tile's scale: 3.5 % of a cover is under the 4 dp its cell keeps free on each side for the focus ring, so nothing is clipped */
+    private static final float ZOOMED = 1.08f;   // GANUPI: a cover with a neon frame of its own (owner 2026-12-23: "tambahkan efek zoom untuk game yang dipilih")
     private static final float FOCUSED = 1.035f, PRESSED = 0.97f, POP_LOW = 0.95f, POP_HIGH = 1.04f;
     /** On the spring: a press dips deeper (it bounces back past its size), and what enters grows from a little smaller */
     private static final float PRESSED_SPRING = 0.94f, ENTER_FROM = 0.97f;
@@ -102,17 +103,23 @@ final class Motion {
     private static final Runnable LAND = () -> {
         View t = landing;
         landing = null;
-        if (t != null && on() && coverFocused(t)) scale(t, FOCUSED, FOCUS);
+        if (t != null && on() && coverFocused(t)) scale(t, large(t), FOCUS);
     };
 
-    private static boolean coverFocused(View tile) { ViewParent p = tile.getParent(); return p instanceof View && ((View) p).isFocused() && tile.isAttachedToWindow(); }
+    private static boolean coverFocused(View tile) { ViewParent p = tile.getParent(); return (tile.isFocused() || p instanceof View && ((View) p).isFocused()) && tile.isAttachedToWindow(); }   // GANUPI: a cover with its neon frame grows itself
+
+    /** How large a tile is while its cover has the focus: a cover with its own neon frame zooms as one with it, and the picture alone inside such a frame stays */
+    private static float large(View tile) {
+        if (NeonFrame.own(tile)) return ZOOMED;
+        return tile.getParent() instanceof View && NeonFrame.own((View) tile.getParent()) ? 1f : FOCUSED;
+    }
 
     private static void set(View v, float s) { v.setScaleX(s); v.setScaleY(s); }
 
     private static void scale(View v, float s, int ms) { v.animate().scaleX(s).scaleY(s).setStartDelay(0).setDuration(time(ms)).setInterpolator(ease()); }
 
     /**
-     * A cover gained or lost the focus: its tile grows to 103.5 % (FOCUS) or goes back (SNAP). While a direction is held, and for any two changes closer
+     * A cover gained or lost the focus: its tile grows to 103.5 %, one with a neon frame to 108 % (FOCUS) or goes back (SNAP). While a direction is held, and for any two changes closer
      * than 120 ms, nothing is animated: the scale is set, and the tile the focus rests on when the moves stop grows once, as the landing cue. snap: the focus
      * was put there by code (after a rebuild): the end state at once. At most two tiles are ever in flight, the one gaining and the one losing.
      */
@@ -127,8 +134,8 @@ final class Motion {
         }
         lastFocusAt = now;
         if (!on()) { set(tile, 1f); return; }
-        if (snap) { set(tile, FOCUSED); return; }
-        if (!rapid) { scale(tile, FOCUSED, FOCUS); return; }
+        if (snap) { set(tile, large(tile)); return; }
+        if (!rapid) { scale(tile, large(tile), FOCUS); return; }
         set(tile, 1f);
         landing = tile;
         UI.removeCallbacks(LAND);
@@ -140,7 +147,7 @@ final class Motion {
         if (!on()) return;
         tile.animate().cancel();
         set(tile, 1f);
-        scale(tile, FOCUSED, FOCUS);
+        scale(tile, large(tile), FOCUS);
     }
 
     /** A press on a cover: its tile dips to 97 % and comes back to where it belongs, while whatever the press started goes on (nothing waits for this) */
@@ -148,7 +155,7 @@ final class Motion {
         if (!on()) return;
         tile.animate().cancel();
         tile.animate().scaleX(PRESSED).scaleY(PRESSED).setStartDelay(0).setDuration(SNAP).setInterpolator(OUT)
-                .withEndAction(() -> scale(tile, coverFocused(tile) ? FOCUSED : 1f, SNAP));
+                .withEndAction(() -> scale(tile, coverFocused(tile) ? large(tile) : 1f, SNAP));
     }
 
     // ---- Things that appear ----
@@ -303,7 +310,7 @@ final class Motion {
     static void pop(View tile) {
         if (!on()) return;
         tile.animate().cancel();
-        float rest = coverFocused(tile) ? FOCUSED : 1f;
+        float rest = coverFocused(tile) ? large(tile) : 1f;
         once(ObjectAnimator.ofPropertyValuesHolder(tile, PropertyValuesHolder.ofFloat(View.SCALE_X, rest, POP_LOW, POP_HIGH, rest),
                 PropertyValuesHolder.ofFloat(View.SCALE_Y, rest, POP_LOW, POP_HIGH, rest)), OUT);
     }

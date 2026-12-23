@@ -526,10 +526,15 @@ public final class GamePage {
         // back at once, so the panel does not blink empty while the file is read again
         boolean same = f.titleId.equalsIgnoreCase(shownFor);
         if (same && shownCover != null && !shownCover.isRecycled()) cover.setImageBitmap(shownCover);
+        else { Bitmap home = Library.iconNow(f.titleId); if (home != null) cover.setImageBitmap(home); }   // Home's own copy of it, until the file is read
         if (same && (shownVersion != null || shownPublisher != null)) {
             if (shownVersion != null) { version.setText(shownVersion); version.setVisibility(View.VISIBLE); }
             if (shownPublisher != null) { publisher.setText(shownPublisher); publisher.setVisibility(View.VISIBLE); }
             facts.setVisibility(View.VISIBLE);
+        } else if (f.meta != null) {   // their line keeps its place until they are read: the cover above takes the height that is left, and shrank when the line came
+            version.setText(" ");
+            version.setVisibility(View.VISIBLE);
+            facts.setVisibility(View.INVISIBLE);
         }
         if (!same) { shownFor = f.titleId; shownCover = null; shownVersion = null; shownPublisher = null; }
         File kept = new File(dev.peanuts.PeanutsPrefs.iconsDir(a), f.titleId.toUpperCase(java.util.Locale.ROOT) + ".png");
@@ -551,6 +556,12 @@ public final class GamePage {
             facts.setVisibility(any ? View.VISIBLE : View.GONE);
             if (f.titleId.equalsIgnoreCase(shownFor)) { if (v != null && !v.isEmpty()) shownVersion = v; if (p != null && !p.isEmpty()) shownPublisher = p; }
         }));
+    }
+
+    /** GANUPI: the player chose another cover for the game (or took the choice back): the page and the backdrop read it again */
+    static void pictureChanged(String titleId) {
+        if (titleId.equalsIgnoreCase(shownFor)) shownFor = null;
+        CoverBackdrop.changed(titleId);
     }
 
     private static String shownFor;                       // GANUPI: the game whose cover and facts the page showed last (cover(): drawn again at once)
