@@ -175,6 +175,7 @@ final class LibraryScanner {
             if (t.name == null) t.name = catalogNames.get(t.titleId);
             if (t.name == null) t.name = profiles.get(t.titleId);
             if (t.name == null) for (Upstream.Entry e : list) if (e.titleId.equals(t.titleId) && !e.name.isEmpty()) { t.name = e.name; break; }
+            if ((t.name == null || t.name.isEmpty()) && t.base != null) t.name = NupIcon.nameOf(t.base.file, t.base.isNup() && !t.base.plainNsp);   // GANUPI: a game without a profile showed as its title ID
             if (t.name == null || t.name.isEmpty()) t.name = t.titleId;
             // the status
             if (!profiles.containsKey(t.titleId)) t.status = Status.NO_PROFILE;

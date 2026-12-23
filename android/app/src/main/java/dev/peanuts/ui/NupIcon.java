@@ -44,15 +44,32 @@ final class NupIcon {
      * one this was written against (NupIconJvmTest calls the same methods)
      */
     static byte[] inside(File nup) throws IOException {
+        byte[] b = (byte[]) meta(nup, "icon", byte[].class);
+        return b == null || b.length == 0 || b.length > MAX ? null : b;
+    }
+
+    /** GANUPI: the game's title inside the .nup (the meta block's type 5), null when it carries none; an IOException as {@link #inside} */
+    static String title(File nup) throws IOException { return (String) meta(nup, "title", String.class); }
+
+    /** GANUPI: a name for a game no profile and no control data names: the title inside a .nup, else the file's name without its ending, "[...]" parts and title
+     *  ID; "" when nothing is left */
+    static String nameOf(File f, boolean nup) {
+        String t = null;
+        if (nup) try { t = title(f); } catch (IOException | RuntimeException e) { t = null; }   // unreadable: its file's name
+        if (t != null && !t.trim().isEmpty()) return t.trim();
+        return f.getName().replaceAll("(?i)\\.(nup|nsp|xci|nsz|xcz)$", "").replaceAll("\\[[^\\]]*\\]", " ").replaceAll("(?<![0-9A-Fa-f])[0-9A-Fa-f]{16}(?![0-9A-Fa-f])", " ")
+                .replaceAll("\\s+", " ").trim();
+    }
+
+    private static Object meta(File nup, String what, Class<?> type) throws IOException {
         try {
             Class<?> k = Class.forName("dev.nxnative.android.Nup");
             Method peek = k.getDeclaredMethod("peek", File.class), meta = k.getDeclaredMethod("gameMeta");
             peek.setAccessible(true); meta.setAccessible(true);
             Object m = meta.invoke(peek.invoke(null, nup));
-            Field icon = m.getClass().getDeclaredField("icon");
-            icon.setAccessible(true);
-            byte[] b = (byte[]) icon.get(m);
-            return b == null || b.length == 0 || b.length > MAX ? null : b;
+            Field f = m.getClass().getDeclaredField(what);
+            f.setAccessible(true);
+            return type.cast(f.get(m));
         } catch (InvocationTargetException e) {
             Throwable c = e.getCause();
             throw c instanceof IOException ? (IOException) c : new IOException(String.valueOf(c), c);

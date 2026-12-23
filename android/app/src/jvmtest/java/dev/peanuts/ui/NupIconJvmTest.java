@@ -51,6 +51,12 @@ public final class NupIconJvmTest {
         check(Arrays.equals(read(new File(d, "icon.jpg")), NupIcon.inside(new File(d, "meta.nup"))), "inside: the base package's icon, as it is");
         check(NupIcon.inside(new File(d, "plain.nup")) == null, "inside: none in a .nup without a meta block");
         check(throwsIo(new File(d, "damaged.nup")) && throwsIo(new File(d, "missing.nup")), "inside: a file that is no .nup, or none, is an IOException");
+        // GANUPI: the name of a game no profile names (it showed as its title ID)
+        check("Fixture".equals(NupIcon.nameOf(new File(d, "meta.nup"), true)), "nameOf: the title inside the .nup");
+        check("plain".equals(NupIcon.nameOf(new File(d, "plain.nup"), true)), "nameOf: the file's name for a .nup that carries no title");
+        check("Some Game".equals(NupIcon.nameOf(new File(d, "Some Game [0100000000000A01][v0].NUP"), true)), "nameOf: without the ending, the brackets and the title ID");
+        check("Some Game".equals(NupIcon.nameOf(new File(d, "0100000000000A01 Some  Game.nsp"), false)), "nameOf: a title ID outside brackets");
+        check(NupIcon.nameOf(new File(d, "0100000000000A01.nup"), true).isEmpty(), "nameOf: nothing left, the title ID stands");
         File quest = new File(d, "quest.nup");
         if (quest.isFile()) {
             check(Arrays.equals(read(new File(d, "quest-icon.jpg")), NupIcon.inside(quest)), "inside: the importer's .nup carries its base's icon (issue #158)");
