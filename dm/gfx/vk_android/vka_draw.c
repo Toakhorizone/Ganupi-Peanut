@@ -111,7 +111,7 @@ int vka_state_op(vka_dstate *d, uint32_t op, const void *a) {
     if (op != OP_BIND_UBO && op != OP_BIND_UBO_SMALL) { d->bind_gen++; }
     // GANUPI: same: the record changes nothing (the game binds what is bound), or only what has a stamp or bits of its own (vertex formats, streams and buffers, uniform buffers).
     // Any other record gives d->s_full a new stamp: a draw that finds it unchanged has the last draw's state (draw_next)
-    int same = 0;
+    int same = 0, cmp = VKA_ENV("DM_VK_STATE_SAME", 1);   // GANUPI: cmp: a record that sets what is set already keeps the stamps too (storage buffers, pushed constants, stencil values, viewports, depth range and the single values below; 0: they always took new ones)
     #define ST_PUT(dst, src, n) (memcmp(dst, src, n) ? (memcpy(dst, src, n), 0) : 1)
     switch (op) {
     case OP_SET_TEX_POOL: case OP_SET_SAMP_POOL: { int tex = op == OP_SET_TEX_POOL, lo = 0, b = nvn_dpool_base_first(((const p_set_pool *)a)->pool, tex, &lo);   // PEANUTS(upstream-candidate): with its first ID
@@ -150,7 +150,7 @@ int vka_state_op(vka_dstate *d, uint32_t op, const void *a) {
     case OP_BIND_VSTREAM: { const p_bind_vstream *b = a; same = 1; if (b->first >= 0 && b->n > 0 && b->n <= 16 && b->first <= 16 - b->n && b->first + b->n <= d->nstream && !memcmp(&d->stream[b->first], b->st, 8 * (size_t)b->n)) break; /* GANUPI */ d->s_vfmt = vka_stamp(); if ((unsigned)b->first <= 16 && (unsigned)b->n <= 16u - (unsigned)b->first) { memcpy(&d->stream[b->first], b->st, 8 * (size_t)b->n); if (b->first + b->n > d->nstream) d->nstream = b->first + b->n; } break; }   // PEANUTS: bounded draw ranges
     case OP_BIND_VBUF: case OP_BIND_VBUF1: { p_bind_vbuf tmp; const p_bind_vbuf *b = vbuf_rec(op, a, &tmp); same = 1; if (b->first >= 0 && b->n > 0 && b->n <= 16 && b->first <= 16 - b->n && !memcmp(&d->vbuf[b->first], b->r, sizeof *b->r * (size_t)b->n)) break; /* GANUPI */ d->s_vbuf = vka_stamp(); if ((unsigned)b->first <= 16 && (unsigned)b->n <= 16u - (unsigned)b->first) memcpy(&d->vbuf[b->first], b->r, sizeof *b->r * (size_t)b->n); break; }
     case OP_BIND_UBO: case OP_BIND_UBO_SMALL: { p_bind_buf tmp; const p_bind_buf *b = bind_buf_rec(op, a, &tmp); same = 1; if (b->stage >= 0 && b->stage < VKA_NSTAGE && b->index >= 0 && b->index < 16) { d->ubo_dirty[b->stage] |= 1u << b->index; d->b.ubo[b->stage][b->index] = (vka_range){b->addr, b->size}; } break; }
-    case OP_BIND_SSBO: { const p_bind_buf *b = a; if (b->stage >= 0 && b->stage < VKA_NSTAGE && b->index >= 0 && b->index < 16) { d->b.ssbo[b->stage][b->index] = (vka_range){b->addr, b->size}; d->s_ssbo[b->stage] = vka_stamp(); } break; }
+    case OP_BIND_SSBO: { const p_bind_buf *b = a; if (b->stage >= 0 && b->stage < VKA_NSTAGE && b->index >= 0 && b->index < 16) { vka_range *o = &d->b.ssbo[b->stage][b->index]; if (cmp && o->addr == b->addr && o->size == b->size) same = 1; else { *o = (vka_range){b->addr, b->size}; d->s_ssbo[b->stage] = vka_stamp(); } } break; }
     case OP_BIND_TEX: case OP_BIND_TEX1: { p_bind_handles t1; const p_bind_handles *b = bind_rec(op, a, &t1);
         if (b->n < 0 || b->n > 32) { VRED_ONCE("texture bind record with count %d: overwritten after recording", b->n); break; }
         uint64_t h[32]; memcpy(h, b->h, 8 * (size_t)b->n);
@@ -165,21 +165,21 @@ int vka_state_op(vka_dstate *d, uint32_t op, const void *a) {
     case OP_BIND_SAMP: { const p_bind_handles *b = a; if (b->stage >= 0 && b->stage < VKA_NSTAGE && b->first >= 0 && b->n >= 0 && b->first + b->n <= 128) { same = ST_PUT(&d->b.samp[b->stage][b->first], b->h, 8 * (size_t)b->n); if (!same) d->s_tex[b->stage] = vka_stamp(); } break; }
     case OP_BIND_IMG: { const p_bind_handles *b = a; if (b->stage >= 0 && b->stage < VKA_NSTAGE && b->first >= 0 && b->n >= 0 && b->first + b->n <= 32) { same = ST_PUT(&d->b.img[b->stage][b->first], b->h, 8 * (size_t)b->n); if (!same) d->s_tex[b->stage] = vka_stamp(); } break; }
     case OP_STENCIL: { const p_stencil *b = a;
-        for (int f = 0; f < 2; f++) if (b->face & (1 << f)) { if (b->which == 0) d->st_vmask[f] = (uint32_t)b->value_mask; else if (b->which == 1) d->st_wmask[f] = (uint32_t)b->mask; else d->st_ref[f] = (uint32_t)b->ref; }
-        break; }
+        int ch = 0; for (int f = 0; f < 2; f++) if (b->face & (1 << f)) { uint32_t *o = b->which == 0 ? &d->st_vmask[f] : b->which == 1 ? &d->st_wmask[f] : &d->st_ref[f], v = (uint32_t)(b->which == 0 ? b->value_mask : b->which == 1 ? b->mask : b->ref); ch |= *o != v; *o = v; }
+        same = cmp && !ch; break; }
     case OP_POLY_OFFSET: same = ST_PUT(&d->po, a, sizeof d->po); break;
-    case OP_VIEWPORTS: { const p_viewports *b = a; for (int i = 0; i < b->n && b->first + i < 16; i++) memcpy(d->vp[b->first + i], b->v[i], 16); d->has_vp = 1; break; }
-    case OP_DEPTH_RANGE: { const p_depth_range *b = a; d->dr[0] = b->n; d->dr[1] = b->f; break; }
-    case OP_DEPTH_CLAMP: d->depth_clamp = ((const p_depth_clamp *)a)->on; break;
-    case OP_VP_SWIZZLE: { const p_vp_swizzle *b = a; if (b->first >= 0 && b->first + b->n <= 16) memcpy(d->vp_sw[b->first], b->sw, 4 * (size_t)b->n); break; }
+    case OP_VIEWPORTS: { const p_viewports *b = a; int ch = !d->has_vp; for (int i = 0; i < b->n && b->first + i < 16; i++) { ch |= memcmp(d->vp[b->first + i], b->v[i], 16) != 0; memcpy(d->vp[b->first + i], b->v[i], 16); } d->has_vp = 1; same = cmp && !ch; break; }
+    case OP_DEPTH_RANGE: { const p_depth_range *b = a; same = cmp && !memcmp(d->dr, b, sizeof d->dr); d->dr[0] = b->n; d->dr[1] = b->f; break; }
+    case OP_DEPTH_CLAMP: same = cmp && d->depth_clamp == ((const p_depth_clamp *)a)->on; d->depth_clamp = ((const p_depth_clamp *)a)->on; break;
+    case OP_VP_SWIZZLE: { const p_vp_swizzle *b = a; if (b->first >= 0 && b->n >= 0 && b->first + b->n <= 16) { same = cmp && !memcmp(d->vp_sw[b->first], b->sw, 4 * (size_t)b->n); memcpy(d->vp_sw[b->first], b->sw, 4 * (size_t)b->n); } break; }
     case OP_BLEND_COLOR: same = ST_PUT(d->blend_color, ((const p_blend_color *)a)->rgba, 16); break;
-    case OP_ALPHA_REF: d->alpha_ref = ((const p_alpha_ref *)a)->ref; break;
-    case OP_PUSH_CONST: { const p_push_const *b = a; if ((uint32_t)b->offset + b->size <= DMSH_PUSH_SIZE) { memcpy(d->b.push[b->compute ? 1 : 0] + b->offset, b->data, b->size); d->s_push = vka_stamp(); } break; }
+    case OP_ALPHA_REF: same = cmp && !memcmp(&d->alpha_ref, a, sizeof d->alpha_ref); d->alpha_ref = ((const p_alpha_ref *)a)->ref; break;
+    case OP_PUSH_CONST: { const p_push_const *b = a; if ((uint32_t)b->offset + b->size <= DMSH_PUSH_SIZE) { uint8_t *o = (uint8_t *)d->b.push[b->compute ? 1 : 0] + b->offset; if (cmp && !memcmp(o, b->data, b->size)) same = 1; else { memcpy(o, b->data, b->size); d->s_push = vka_stamp(); } } break; }
     case OP_TF_BIND: { const p_tf_bind *b = a; if (b->index >= 0 && b->index < 4) d->tf[b->index] = *b; break; }   // PEANUTS: kept for the captures (vka_tf.c)
     case OP_TF_STATE: { const p_tf_state *b = a; d->tf_on = b->what == 0 || b->what == 3; break; }
-    case OP_PRIM_RESTART: d->restart = *(const p_prim_restart *)a; break;
-    case OP_PATCH_SIZE: d->patch = ((const p_patch_size *)a)->size; break;   // PEANUTS(upstream-candidate)
-    case OP_RAST_DISCARD: d->rast_discard = ((const p_rast_discard *)a)->on; break;
+    case OP_PRIM_RESTART: same = cmp && d->restart.on == ((const p_prim_restart *)a)->on && d->restart.index == ((const p_prim_restart *)a)->index; d->restart = *(const p_prim_restart *)a; break;
+    case OP_PATCH_SIZE: same = cmp && d->patch == ((const p_patch_size *)a)->size; d->patch = ((const p_patch_size *)a)->size; break;   // PEANUTS(upstream-candidate)
+    case OP_RAST_DISCARD: same = cmp && d->rast_discard == ((const p_rast_discard *)a)->on; d->rast_discard = ((const p_rast_discard *)a)->on; break;
     default: return 0;
     }
     #undef ST_PUT
@@ -3337,7 +3337,7 @@ static void draw_body(vka_dstate *d, const p_set_rt *rt, int has_rt, const p_sci
             if (k == ns && ns < 256) { seen[ns][0] = a; seen[ns++][1] = b;
                 VLOG("mesh draw: task %016llx mesh %016llx pixel %016llx, %s %d workgroups%s", sh[6] ? (unsigned long long)sh[6]->key : 0ull, (unsigned long long)a, (unsigned long long)b,
                      dw->ind ? "indirect" : "direct", dw->count, (sh[7]->e->flags & DMSH_VK_F_MESH_PRIM) ? ", per-primitive outputs" : ""); } }
-        { const char *sk = getenv("DM_VK_DRAW_SKIP_KEY");
+        { const char *sk = VKA_ENV_STR("DM_VK_DRAW_SKIP_KEY");
           if (sk && *sk) { char hex[17]; snprintf(hex, sizeof hex, "%016llx", (unsigned long long)sh[7]->key);
               if (strstr(sk, hex)) { g_skipped++; return; } } }
         { int c = mesh_cut(d, rt, has_rt, sh[7]->key, dw->ind, sh[1]);   // profile mesh_prepass_cut (a workaround)
@@ -3377,8 +3377,8 @@ static void draw_body(vka_dstate *d, const p_set_rt *rt, int has_rt, const p_sci
         if (d->tf_on && !tfc) VRED_ONCE("transform feedback not captured (the reason is logged once, above): the draw is drawn without capture");
     }
     // DM_VK_DRAW_SKIP_KEY=<pixel or mesh shader key>,... (diagnostic): the draws of those pixel shaders (mesh draws: of those mesh shaders, above) are not drawn (their pass still opens and clears), to see a pass's share of the picture
-    { static char sk[1024]; static int got; if (!got) { const char *e = getenv("DM_VK_DRAW_SKIP_KEY"); snprintf(sk, sizeof sk, "%s", e ? e : ""); got = 1; }
-      if (sk[0] && sh[1]) { char hex[17]; snprintf(hex, sizeof hex, "%016llx", (unsigned long long)sh[1]->key); if (strstr(sk, hex)) { g_skipped++; return; } } }
+    { const char *sk = VKA_ENV_STR("DM_VK_DRAW_SKIP_KEY");   // GANUPI: live
+      if (sk && sk[0] && sh[1]) { char hex[17]; snprintf(hex, sizeof hex, "%016llx", (unsigned long long)sh[1]->key); if (strstr(sk, hex)) { g_skipped++; return; } } }
     if (d->poly.cull == NVN_FACE_FRONT_AND_BACK && !d->rast_discard) { vka_rtlog_skip(rt, has_rt, d, "not drawn: both faces culled"); return; }
     int prim = dw ? dw->prim : di->prim, expand = 0;
     VkPrimitiveTopology topo = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;   // (a mesh pipeline's: every translated mesh shader outputs triangles)
@@ -4406,7 +4406,7 @@ void vka_dispatch(vka_dstate *d, const p_dispatch *dp) {
     p = img_retype(sh[5], &lay, p);
     if (!p) { g_skipped++; g_skip_warm++; return; }   // PEANUTS: its retyped variant is being made in the background
     {   // DM_VK_BIND_LOG=<hex key>[,…]: the binding records of those compute shaders' dispatches (the first 12 in all) (what each binding is bound to), to follow a pass's inputs and outputs
-        const char *bl = getenv("DM_VK_BIND_LOG"); static _Atomic int nb; int hit = 0;
+        const char *bl = VKA_ENV_STR("DM_VK_BIND_LOG"); static _Atomic int nb; int hit = 0;
         for (const char *q = bl; q && *q && !hit;) { char *e; unsigned long long k = strtoull(q, &e, 16); if (e == q) break; hit = k == sh[5]->key; q = *e == ',' ? e + 1 : e; }
         if (hit && atomic_fetch_add(&nb, 1) < 12)
             for (int i = 0; i < g_wk.n[5]; i++) { const vka_res *x = &g_wk.r[5][i]; char why[320] = "";
@@ -4500,12 +4500,12 @@ void vka_dispatch(vka_dstate *d, const p_dispatch *dp) {
     // DM_VK_DISPATCH_LOG=1: one line per dispatch (its index in the submission's run of dispatches since the last log reset, key, groups, workgroup, shared memory, flags);
     // DM_VK_DISPATCH_SKIP=<from>[,<to>]: dispatches from..to (default: to the end) are recorded without their vkCmdDispatch, to find the one that writes a wrong picture
     uint64_t vka_frame(void); static unsigned long long nd; static uint64_t fr = ~0ull; static int lg; if (vka_frame() != fr) { fr = vka_frame(); lg = (int)VKA_ENV("DM_VK_DISPATCH_LOG", 0); nd = 0; }
-    unsigned long long di = nd++; const char *sk = getenv("DM_VK_DISPATCH_SKIP"); int skip = 0;
+    unsigned long long di = nd++; const char *sk = VKA_ENV_STR("DM_VK_DISPATCH_SKIP"); int skip = 0;
     if (sk && *sk) { char *e; unsigned long long a = strtoull(sk, &e, 10), b = *e == ',' ? strtoull(e + 1, NULL, 10) : ~0ull; skip = di >= a && di <= b; }
     if (!skip && VKA_ENV("DM_VK_SKIP_NDVE", 1) && vka_is_ndve_key(sh[5]->key)) skip = 1;
     if (!skip && bisect_drop(sh)) skip = 1;
     // DM_VK_DISPATCH_SKIP_KEY=<hex key>[,…]: the dispatches of those compute shaders are recorded without their vkCmdDispatch (by shader instead of by index)
-    const char *sks = getenv("DM_VK_DISPATCH_SKIP_KEY");
+    const char *sks = VKA_ENV_STR("DM_VK_DISPATCH_SKIP_KEY");
     for (const char *p = sks; !skip && p && *p;) { char *e; unsigned long long k = strtoull(p, &e, 16); if (e == p) break; skip = k == sh[5]->key; p = *e == ',' ? e + 1 : e; }
     if (lg) VLOG("dispatch %llu: %016llx groups %d,%d,%d%s local %u,%u,%u shared %u flags %#x%s", di, (unsigned long long)sh[5]->key, dp->x, dp->y, dp->z, dp->ind ? " (indirect)" : "",
                  sh[5]->e->local[0], sh[5]->e->local[1], sh[5]->e->local[2], sh[5]->e->shared, sh[5]->e->flags, skip ? " SKIPPED" : "");

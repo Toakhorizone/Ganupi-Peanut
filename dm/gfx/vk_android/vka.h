@@ -80,6 +80,16 @@ static inline double vka_env_c(vka_envc *c, const char *key, double def) {
 #define VKA_ENVF(key, def) ({ static vka_envc c_; vka_env_c(&c_, key, def); })
 #define VKA_ENV(key, def) ((int)VKA_ENVF(key, def))
 int vka_env_str(const char *key, char *out, size_t n);   // a string switch as live control sees it (1 = set); not cached: for switches read rarely
+// GANUPI: VKA_ENV_STR("DM_VK_<NAME>") is a string switch's value (NULL = unset) for a call site on the draw or dispatch path, read again only after a live control line
+// (which calls setenv and then bumps vka_env_gen). getenv walks the whole environment for an unset name: three such reads a dispatch and one a mesh draw were 2.2 % of
+// the replay thread in Ocarina of Time (2026-12-22). The pointer is the environment's own: bionic's setenv does not free the string it replaces
+typedef struct { _Atomic uint32_t gen; _Atomic(const char *) v; } vka_envs;
+static inline const char *vka_env_s(vka_envs *c, const char *key) {
+    uint32_t g = atomic_load_explicit(&vka_env_gen, memory_order_relaxed);
+    if (atomic_load_explicit(&c->gen, memory_order_acquire) != g) { atomic_store_explicit(&c->v, getenv(key), memory_order_relaxed); atomic_store_explicit(&c->gen, g, memory_order_release); }
+    return atomic_load_explicit(&c->v, memory_order_relaxed);
+}
+#define VKA_ENV_STR(key) ({ static vka_envs c_; vka_env_s(&c_, key); })
 // The window the log diagnostics share (DM_VK_SB_PEEK, DM_VK_UB_PEEK, DM_VK_TEX_PEEK, DM_VK_RANGE_WATCH, DM_VK_ZLOG, the report counter log): lines are logged from frame
 // DM_VK_LOG_FROM (default 0) and at most DM_VK_LOG_LINES of them (each diagnostic's own default, def, when unset)
 #define VKA_LOG_FROM() ((uint64_t)VKA_ENV("DM_VK_LOG_FROM", 0))
