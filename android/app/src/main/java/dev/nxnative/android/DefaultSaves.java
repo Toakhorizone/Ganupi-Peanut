@@ -239,6 +239,25 @@ public final class DefaultSaves {
         }, "nx-save-folder").start();
     }
 
+    /**
+     * GANUPI: the saves folder follows the Ganupi folder to another place (GanupiMove): the same copies and questions as {@link #changed}, without its summary (the
+     * move has its own). after, on the UI thread: null once the saves play from {@code to}, else why they play from {@code from} as before
+     */
+    static void follow(Activity a, String from, String to, java.util.function.Consumer<String> after) {
+        new Thread(() -> {
+            Result r = new File(to).isDirectory() || new File(to).mkdirs() ? copyAll(a, from, to) : null;
+            a.runOnUiThread(() -> {
+                String why = r == null ? to + " could not be made. " + NOT_CHANGED : r.stop != null ? r.stop : gone(a) ? NOT_CHANGED : null;
+                if (why != null) { after.accept(why); return; }
+                java.util.function.Consumer<Boolean> fin = ok -> {
+                    if (ok) { commit(a, from, to, r.ids); dev.peanuts.PeanutsPrefs.saveDir(a, to); }
+                    after.accept(ok ? null : NOT_CHANGED);
+                };
+                if (r.differ.isEmpty()) fin.accept(true); else ask(a, from, to, new ArrayList<>(r.differ), new ArrayList<>(), fin);
+            });
+        }, "nx-save-folder-follow").start();
+    }
+
     /** The launcher's screen went away (finishing, or destroyed: recreated for a theme, a controller, another display): no question can be shown on it */
     private static boolean gone(Activity a) { return a.isFinishing() || a.isDestroyed(); }
 

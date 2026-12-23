@@ -50,6 +50,13 @@ Every folder is a row of its own in Settings › Library. Tap a row to see what 
 - **Remove** takes the folder off the list. The files in it stay where they are, and its games leave Home until you add it
   again.
 - **Make default**, on a build folder that is not the first one: new builds go there.
+- **Move**, on the default build folder: pick another folder, on the device or its SD card, and everything in the **Ganupi**
+  folder goes there: the builds with their shaders, each game's `graphics.ini` and mods, `settings.ini`, the GPU drivers and
+  the saves. Your game files stay where they are. An old save is deleted only once its copy is the same, byte for byte. Adding a second build folder, or making it
+  the default, asks the same: **Move everything**, or **Only new builds**.
+
+A move to another storage copies and checks one game at a time and deletes the old copy only then. Keep the app open while it
+runs. If it is cut off, nothing is lost: the app asks to go on when you open it again.
 
 The same sheet adds a **Frontend pictures** folder (covers and banners from ES-DE or Cocoon, see
 [Can I choose my own cover?](#can-i-choose-my-own-cover)) and a **Frontend** folder for launchers

@@ -508,6 +508,9 @@ public final class LibrarySettings {
     }
 
     /** As upstream's MainActivity.openAccessSettings: the app's own All files access page, else the list */
+    /** GANUPI: the folders changed outside the folders page (GanupiMove): the rows and the library are drawn anew */
+    public static void foldersChanged(Activity a) { LibraryFolders.changed(a); }
+
     static void openAccessSettings(Activity a) {
         try {
             a.startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + a.getPackageName())));

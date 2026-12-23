@@ -14,6 +14,8 @@ import android.util.Log;
 import android.util.Xml;
 import android.widget.Toast;
 
+import dev.peanuts.ui.Toasts;
+
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -47,6 +49,8 @@ import java.util.Set;
  *     built/&lt;game's name&gt;/ (BuildFolders.gather); a game's pack in the app's storage moves into it while no game
  *     runs (copied, checked file by file, then the app's copy removed), so a new install finds it ready.</li>
  * </ul>
+ * Settings › Library › Build folder › Move takes all of it to {@code <another folder>/Ganupi} (GanupiMove), which is the Ganupi folder from then on (PeanutsPrefs.ganupiDir).
+ * <p>
  * A new install (no game folder yet) looks for the newest {@code Ganupi/settings.ini} on every storage volume (its root and two folders down) once it has
  * All files access and asks: Load settings (every setting put back, then the app starts again) or Start fresh. An install with a game folder that finds
  * one there never written by it asks the same.
@@ -65,10 +69,12 @@ public final class GanupiHome {
     /** Settings files that are a run's or a job's state, not the player's: left out of settings.ini */
     private static final Set<String> SKIP = new HashSet<>(Arrays.asList(STATE, "ondevice", "packcheck", "peanuts_buildlog", "peanuts_game_return", "peanuts_update"));
 
-    private static SharedPreferences state(Context c) { return c.getSharedPreferences(STATE, Context.MODE_PRIVATE); }
+    static SharedPreferences state(Context c) { return c.getSharedPreferences(STATE, Context.MODE_PRIVATE); }
 
-    /** {@code <first game folder>/Ganupi}, null when no game folder is set */
+    /** {@code <first game folder>/Ganupi}, or the folder it was moved to (GanupiMove); null when no game folder is set */
     public static File home(Context c) {
+        String to = dev.peanuts.PeanutsPrefs.ganupiDir(c);
+        if (to != null && !to.isEmpty()) return new File(to);
         String g = dev.peanuts.PeanutsPrefs.gameDir(c);
         return g == null || g.isEmpty() ? null : new File(g, DIR);
     }
@@ -126,7 +132,7 @@ public final class GanupiHome {
         return out;
     }
 
-    private static String lastWritten;
+    static String lastWritten;
 
     private static String esc(String v) { return v.replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r"); }
     private static String escKey(String k) { return esc(k).replace("=", "\\="); }
@@ -491,7 +497,7 @@ public final class GanupiHome {
         }
         if (!Environment.isExternalStorageManager() || looking) return;
         boolean fresh = dev.peanuts.PeanutsPrefs.gameDir(a) == null;
-        if (st.getBoolean("checked", false)) { if (!fresh) { folders(a); writeLater(a); } return; }   // back from a game: its panel's changes into graphics.ini
+        if (st.getBoolean("checked", false)) { if (!fresh && !GanupiMove.resume(a)) { folders(a); writeLater(a); } return; }   // back from a game: its panel's changes into graphics.ini
         looking = true;
         new Thread(() -> {
             File f = null; JSONObject prefs = null; long[] when = {0};
@@ -609,8 +615,9 @@ public final class GanupiHome {
             new Thread(() -> {
                 movePacks(app);
                 if (dev.peanuts.PeanutsPrefs.buildDirs(app).contains(built.getAbsolutePath())) {   // every game's builds into built/<game's name>
-                    int n = BuildFolders.gather(app, built, oldBuilds);
-                    if (n > 0) a.runOnUiThread(() -> Toast.makeText(app, n + (n == 1 ? " built game moved" : " built games moved") + " to " + DIR + "/" + BUILT, Toast.LENGTH_LONG).show());
+                    int n;
+                    synchronized (GanupiHome.class) { n = BuildFolders.gather(app, built, oldBuilds); }   // not while the folder moves (GanupiMove)
+                    if (n > 0) a.runOnUiThread(() -> Toasts.makeText(a, n + (n == 1 ? " built game moved" : " built games moved") + " to " + DIR + "/" + BUILT, Toast.LENGTH_LONG).show());
                 }
             }, "ganupi-home-packs").start();
         }
@@ -642,12 +649,13 @@ public final class GanupiHome {
                 if (!dev.peanuts.PeanutsPrefs.validTitleId(id) || !new File(p, "pack.tsv").isFile()) continue;
                 File to = dev.peanuts.PeanutsPrefs.buildPackDir(c, id);
                 if (to == null || new File(to, "pack.tsv").isFile()) continue;
-                if (gameRuns(c)) return;
+                if (gameRuns(c) || BuildFolders.busy(c)) return;   // a build writes the pack this would copy or replace
                 File part = new File(to.getParentFile(), to.getName() + ".partial");
                 try {
                     SaveStore.deleteTree(part);
                     SaveStore.copyTree(p, part);
                     if (!sameFiles(p, part)) throw new IOException("the copy differs");
+                    if (BuildFolders.busy(c)) throw new IOException("a build started meanwhile");
                     if (to.exists()) SaveStore.deleteTree(to);
                     if (!part.renameTo(to)) throw new IOException("cannot rename " + part);
                     if (gameRuns(c)) return;   // the app's copy stays until the next time no game runs

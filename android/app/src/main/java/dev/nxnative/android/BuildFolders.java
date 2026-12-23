@@ -91,11 +91,15 @@ public final class BuildFolders {
         return new File(root, name).exists() ? name + " (" + id + ")" : name;
     }
 
+    private static final Map<String, File> FOUND = new java.util.concurrent.ConcurrentHashMap<>();   // root|title ID → the folder found for it last
+
     /** {@code <root>/<game's name>}: the game's folder there, or the one a new build makes */
     public static File dir(File root, String titleId) {
-        String id = titleId.toUpperCase(Locale.ROOT);
+        String id = titleId.toUpperCase(Locale.ROOT), key = root.getPath() + "|" + id;
+        File was = FOUND.get(key);
+        if (was != null && id.equals(markOf(was))) return was;   // still there and still its own: one small file read, not the mark of every folder at every question
         File f = find(root, id);
-        if (f != null) { mark(f, id); return f; }   // a folder found by its name (a build made it since): marked now, so a rename keeps it
+        if (f != null) { mark(f, id); FOUND.put(key, f); return f; }   // a folder found by its name (a build made it since): marked now, so a rename keeps it
         return new File(root, freshName(root, id));
     }
 
@@ -139,7 +143,7 @@ public final class BuildFolders {
                 try {
                     if (job.isFile()) {
                         String s = new String(Files.readAllBytes(job.toPath()), StandardCharsets.UTF_8);
-                        Files.write(job.toPath(), s.replace(was.replace("/", "\\/"), now.replace("/", "\\/")).replace(was, now).getBytes(StandardCharsets.UTF_8));
+                        dev.peanuts.SafeFile.write(job, s.replace(was.replace("/", "\\/"), now.replace("/", "\\/")).replace(was, now).getBytes(StandardCharsets.UTF_8));
                     }
                 } catch (IOException | RuntimeException e) { Log.w(TAG, job + ": " + e); }
                 android.content.SharedPreferences p = Prefs.open(c, "ondevice");   // the job Home's card follows, and the one whose game is in the list already
@@ -150,7 +154,26 @@ public final class BuildFolders {
     }
 
 
-    private static boolean busy(Context c) {
+    static boolean busy(Context c) { return GanupiMove.running || active(c); }
+
+    /** The game a folder of a build folder is for: its mark's, its name's (a title ID), else its pack's; null: no game's */
+    static String idOf(File d) {
+        String id = markOf(d);
+        if (id == null && dev.peanuts.PeanutsPrefs.validTitleId(d.getName())) id = d.getName().toUpperCase(Locale.ROOT);
+        return id != null ? id : packOwner(d);
+    }
+
+    /** The games' folders in a build folder, by name */
+    static List<File> gameFolders(File root) {
+        List<File> out = new java.util.ArrayList<>();
+        File[] l = root.listFiles(File::isDirectory);
+        if (l != null) for (File d : l) if (!d.getName().startsWith(".") && idOf(d) != null) out.add(d);
+        java.util.Collections.sort(out);
+        return out;
+    }
+
+    /** Whether a game or a build runs */
+    static boolean active(Context c) {
         ActivityManager am = c.getSystemService(ActivityManager.class);
         if (am == null) return true;
         List<ActivityManager.RunningAppProcessInfo> ps = am.getRunningAppProcesses();
@@ -162,7 +185,7 @@ public final class BuildFolders {
     }
 
     /** Whether a folder holds a game's builds: a pack, or a build with mods (mod-&lt;hash&gt;/pack) */
-    private static boolean holdsBuilds(File d) {
+    static boolean holdsBuilds(File d) {
         if (new File(d, "pack/pack.tsv").isFile()) return true;
         File[] mods = d.listFiles(f -> f.isDirectory() && f.getName().startsWith("mod-"));
         if (mods != null) for (File m : mods) if (new File(m, "pack/pack.tsv").isFile()) return true;

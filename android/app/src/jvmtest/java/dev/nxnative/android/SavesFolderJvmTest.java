@@ -30,6 +30,7 @@ public final class SavesFolderJvmTest {
             migration(t, saves, root);
             outOfReach(t, appRoot, root);
             copies(saves, root);
+            moved(new File(t, "Ganupi/saves"), new File(t, "card/Ganupi/saves"));
         } finally {
             SaveStore.deleteTree(t);
         }
@@ -133,6 +134,38 @@ public final class SavesFolderJvmTest {
         write(new File(src2, "a.bin"), "a", when);
         SavesFolder.copyPart(src2, empty);
         check(read(new File(empty, "a.bin")).equals("a") && !new File(empty, "sub").exists(), "empty folders in the way are taken, a save is not");
+    }
+
+    /** The old saves folder emptied after its move: only what the new one holds byte for byte goes */
+    private static void moved(File from, File to) throws IOException {
+        long when = 1_700_000_000_000L;
+        String same = "0100000000000A01", differs = "0100000000000A02", alone = "0100000000000A03", half = "0100000000000A04", swap = "0100000000000A05", part = "0100000000000A06";
+        for (File r : new File[] {from, to}) {
+            write(new File(r, same + "/save.dat"), "one", when);
+            write(new File(r, same + "_device/d.dat"), "device", when);
+            write(new File(r, differs + "/save.dat"), r == from ? "old" : "new", when);   // the same size
+            write(new File(r, half + "/save.dat"), "four", when);
+            write(new File(r, swap + "/save.dat"), "five", when);
+            write(new File(r, part + "/save.dat"), "six", when);
+        }
+        write(new File(from, same + ".lock"), "", when);
+        write(new File(from, same + ".work/save.dat"), "one, played on", when);
+        write(new File(from, alone + "/deep/save.dat"), "three", when);
+        write(new File(from, alone + "_user_" + UID + "/u.dat"), "user", when);
+        write(new File(from, half + "_device/d.dat"), "only here", when);
+        write(new File(from, swap + ".new/save.dat"), "five, newer", when);
+        write(new File(from, part + "/more.dat"), "only here", when);
+        write(new File(from, "notes.txt"), "mine", when);
+        java.util.List<String> left = SavesFolder.moveOut(from, to);
+        check(left.equals(java.util.Arrays.asList(differs, half, swap, part)), "what stays: " + left);
+        String[] names = from.list((d, n) -> !n.endsWith(".lock"));   // Windows keeps a file this process has open; Android does not
+        java.util.Arrays.sort(names);
+        check(java.util.Arrays.asList(names).equals(java.util.Arrays.asList(differs, half, half + "_device", swap, swap + ".new", part, "notes.txt")), String.join(" ", names));
+        check(read(new File(to, same + "/save.dat")).equals("one") && read(new File(to, same + "_device/d.dat")).equals("device") && !new File(to, same + ".work").exists(), "the same save is in the new place alone");
+        check(read(new File(to, differs + "/save.dat")).equals("new") && read(new File(from, differs + "/save.dat")).equals("old"), "two that differ both stay");
+        check(read(new File(to, alone + "/deep/save.dat")).equals("three") && read(new File(to, alone + "_user_" + UID + "/u.dat")).equals("user"), "one the new place lacked is moved, every part");
+        check(!new File(to, half + "_device").exists() && read(new File(from, half + "_device/d.dat")).equals("only here"), "no part goes into another save");
+        check(SavesFolder.moveOut(from, to).equals(left), "a second run changes nothing");
     }
 
     private static void write(File f, String s, long time) throws IOException {

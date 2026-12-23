@@ -11,7 +11,8 @@ import java.util.regex.Pattern;
 
 /**
  * One folder that holds every game's save (issue #1270): {@code <saves folder>/<TITLE ID>}, its device save ({@code _device}) and other users' saves
- * ({@code _user_<uid>}) beside it. A copy into it never goes over a save and never deletes the one it came from; a folder that is out of reach is said, never
+ * ({@code _user_<uid>}) beside it. A copy into it never goes over a save and never deletes the one it came from ({@link #moveOut} does, once the other place holds the
+ * same save byte for byte); a folder that is out of reach is said, never
  * replaced by the app's older copy or a new empty save.
  */
 final class SavesFolder {
@@ -105,6 +106,45 @@ final class SavesFolder {
         File[] l = d.listFiles();
         if (l == null) return;
         for (File f : l) { if (f.isDirectory()) count(f, n); else { n[0]++; n[1] += f.length(); } }
+    }
+
+    /** The title ID at the start of a name in the saves folder (a save, its device save, another user's, its lock or working folder), as it is written; else null */
+    static String gameOf(String n) {
+        return n.length() >= 16 && TITLE_ID.matcher(n.substring(0, 16)).matches() && (n.length() == 16 || "._".indexOf(n.charAt(16)) >= 0) ? n.substring(0, 16) : null;
+    }
+
+    /**
+     * GANUPI: the saves folder went to another place with the Ganupi folder (GanupiMove), and its games play from there: what is left in the old one goes too. A
+     * game's save (main, device, other users') is deleted only when every part of it is in the new place with the same SHA-256 in every file; a save the new place
+     * lacks altogether is moved there first. Any other one stays whole: one that differs (the player kept the other), one in use, one with an unfinished swap.
+     * Returns the title IDs of those; what is no game's is not touched
+     */
+    static java.util.List<String> moveOut(File from, File to) throws IOException {
+        java.util.TreeMap<String, java.util.List<String>> games = new java.util.TreeMap<>();
+        String[] l = from.list();
+        if (l != null) for (String n : l) { String id = gameOf(n); if (id != null) games.computeIfAbsent(id, k -> new java.util.ArrayList<>()).add(n); }
+        java.util.List<String> left = new java.util.ArrayList<>();
+        for (java.util.Map.Entry<String, java.util.List<String>> g : games.entrySet()) {
+            java.util.List<String> parts = new java.util.ArrayList<>();
+            boolean odd = false;
+            for (String n : g.getValue()) {
+                if (n.endsWith(SaveStore.LOCK_SUFFIX) || n.endsWith(".work")) continue;   // made anew by the game's next start
+                odd |= n.indexOf('.') >= 0;   // a swap's own folder or marker: the game's next start finishes it, where it is
+                if (SaveStore.hasFiles(new File(from, n))) parts.add(n);
+            }
+            boolean used = new File(from, g.getKey() + SaveStore.LOCK_SUFFIX).isFile() && SaveStore.inUse(new File(from, g.getKey()));   // no lock file: nobody holds it, and asking would make one
+            if (odd || used) { left.add(g.getKey()); continue; }
+            boolean there = false, same = true;
+            for (String n : parts) there |= SaveStore.hasFiles(new File(to, n));
+            if (!there) for (String n : parts) copyPart(new File(from, n), new File(to, n));
+            for (String n : parts) {
+                File b = new File(to, n);
+                same = same && SaveStore.hasFiles(b) && SaveStore.scan(new File(from, n)).diff(SaveStore.scan(b)) == null;
+            }
+            if (!same) { left.add(g.getKey()); continue; }
+            for (String n : g.getValue()) SaveStore.deleteTree(new File(from, n));
+        }
+        return left;
     }
 
     /** Removes a tree of empty folders; false when a file is anywhere in it (then nothing more is removed) */

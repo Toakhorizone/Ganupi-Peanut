@@ -41,6 +41,7 @@ final class LibraryFolders {
     private static final List<Added> added = new ArrayList<>();   // this round of the Add sheet
     private static boolean sheetOpen;                              // the Add sheet waits for the picker's answer: it opens again with it
     private static FolderKind lastKind;                            // the kind picked last in the sheet: its button has the focus when it opens again
+    private static boolean moving;                                 // GANUPI: a build folder's Move: the picked folder gets everything (GanupiMove)
     private static String replacing;                               // a kind of one folder (max 1): the folder its sheet's Pick another replaces
     private static Activity rowsOf;
     private static View addRow;                                    // Settings' Add folder row: the folder rows stand before it, in its card
@@ -68,7 +69,8 @@ final class LibraryFolders {
             for (int i = 0; i < dirs.size(); i++) {
                 String p = dirs.get(i);
                 CharSequence state = k.hooks.state(a, p);
-                CharSequence line = k.firstIsDefault && i == 0 ? PUi.joined("Default", p) : p;
+                String at = k == FolderKinds.BUILDS ? dev.nxnative.android.GanupiMove.shown(a, p) : p;   // GANUPI: the Ganupi folder, not its built/
+                CharSequence line = k.firstIsDefault && i == 0 ? PUi.joined("Default", at) : at;
                 out.add(new PUi.Setting(a, "", k.title, Haptics.on(Haptics.Word.TICK, v -> folderSheet(a, k, p))).value(state == null ? line : PUi.joined(line, state)).view);
             }
         }
@@ -211,12 +213,15 @@ final class LibraryFolders {
     static void picked(Activity a, FolderKind k, String path, Uri tree) {
         boolean sheet = sheetOpen;
         sheetOpen = false;
+        boolean move = moving;
+        moving = false;
         if (path == null && tree == null) { if (sheet) reopen(a); return; }
         if (path == null) {
             LibrarySettings.error(a, Upstream.refused(tree));
             sheetOpen = sheet;
             return;
         }
+        if (move && k == FolderKinds.BUILDS) { dev.nxnative.android.GanupiMove.ask(a, path, null); return; }
         List<String> now = k.list(a), next = new ArrayList<>();
         String old = replacing;
         replacing = null;
@@ -229,6 +234,12 @@ final class LibraryFolders {
             return;
         }
         if (r != FolderList.Added.ADDED) { if (sheet) reopen(a); return; }
+        // GANUPI: another build folder: everything there is moves into it with its shaders and settings, or it only takes new builds
+        if (k == FolderKinds.BUILDS && !now.isEmpty() && Environment.isExternalStorageManager()) dev.nxnative.android.GanupiMove.ask(a, FolderList.clean(path), () -> add(a, k, path, next, sheet));
+        else add(a, k, path, next, sheet);
+    }
+
+    private static void add(Activity a, FolderKind k, String path, List<String> next, boolean sheet) {
         k.save(a, next);
         if (sheet) added.add(new Added(k, FolderList.clean(path)));
         k.hooks.added(a, FolderList.clean(path), () -> {
@@ -244,7 +255,7 @@ final class LibraryFolders {
     }
 
     /** A folder list changed: Settings' rows, Library's state and a new scan */
-    private static void changed(Activity a) {
+    static void changed(Activity a) {
         refresh(a);
         LibrarySettings.refreshRows();
         Library.changed(a);
@@ -258,10 +269,11 @@ final class LibraryFolders {
         Sheet.Body box = new Sheet.Body(a);
         LinearLayout card = box.group(PUi.card(a));
         card.setPadding(PUi.dp(a, 14), PUi.dp(a, 12), PUi.dp(a, 14), PUi.dp(a, 12));
-        TextView p = PUi.text(a, path, 16, R.color.bn_text, 600);
+        boolean whole = k == FolderKinds.BUILDS && dev.nxnative.android.GanupiMove.whole(a, path);   // GANUPI: the Ganupi folder, with all that is in it
+        TextView p = PUi.text(a, whole ? dev.nxnative.android.GanupiMove.shown(a, path) : path, 16, R.color.bn_text, 600);
         p.setTextIsSelectable(true);
         card.addView(p);
-        CharSequence line = k.hooks.sheetLine(a, path);
+        CharSequence line = whole ? "Holds everything: the builds with their shaders, each game's settings, the app's settings, the GPU drivers and the saves. New builds go here." : k.hooks.sheetLine(a, path);
         if (line == null) {
             String held = holds(k, path);
             line = held == null ? k.about : held + ". " + k.about;
@@ -270,8 +282,9 @@ final class LibraryFolders {
         if (!new File(path).isDirectory() && Environment.isExternalStorageManager())
             box.note("This folder is not there now (an SD card that is out, say). Its games come back when it is.");
         CharSequence note = k.hooks.removeNote();
-        if (note != null) box.note(note);
         List<String> dirs = k.list(a);
+        if (k == FolderKinds.BUILDS && !dirs.isEmpty() && FolderList.same(dirs.get(0), path)) box.note("Move takes everything in it to another folder. Your game files stay where they are.");
+        if (note != null) box.note(note);
         AlertDialog.Builder b = PUi.sheet(a, k.title, box).setPositiveButton("Close", null)
                 .setNeutralButton(k.hooks.removeLabel(), (x, w) -> k.hooks.removing(a, path, () -> {
                     k.save(a, FolderList.remove(k.list(a), path));
@@ -279,7 +292,9 @@ final class LibraryFolders {
                     changed(a);
                 }));
         if (k.firstIsDefault && dirs.size() > 1 && !FolderList.same(dirs.get(0), path))
-            b.setNegativeButton("Make default", (x, w) -> { k.save(a, FolderList.first(k.list(a), path)); changed(a); });
+            b.setNegativeButton("Make default", (x, w) -> dev.nxnative.android.GanupiMove.ask(a, path, () -> { k.save(a, FolderList.first(k.list(a), path)); changed(a); }));
+        else if (k == FolderKinds.BUILDS && !dirs.isEmpty() && FolderList.same(dirs.get(0), path))   // GANUPI: the default one, with all that is in the Ganupi folder
+            b.setNegativeButton("Move", (x, w) -> { moving = true; pick(a, k, false); });
         else if (k.max == 1)
             b.setNegativeButton("Pick another", (x, w) -> { replacing = path; pick(a, k, false); });
         b.show();

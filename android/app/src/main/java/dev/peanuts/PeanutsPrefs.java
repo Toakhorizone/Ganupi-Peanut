@@ -132,6 +132,10 @@ public final class PeanutsPrefs {
         e.putString("build_dirs_extra", extra.toString()).apply();
     }
 
+    /** GANUPI: the Ganupi folder (settings.ini, built/, Driver/, saves/) after it was moved (GanupiMove); null: in the first game folder */
+    public static String ganupiDir(Context c) { return of(c).getString("ganupi_dir", null); }
+    public static void ganupiDir(Context c, String dir) { of(c).edit().putString("ganupi_dir", dir).commit(); }
+
     /** Settings › Library's Frontend folder (FolderKinds.FRONTEND): null (default) = off. A folder the user picked, where every game ready to play gets its
      *  entry for frontends (dev.peanuts.launch.FrontendFolder) */
     public static String frontendDir(Context c) { return null; }   // GANUPI: Frontend folder is gone (owner 2026-12-21)

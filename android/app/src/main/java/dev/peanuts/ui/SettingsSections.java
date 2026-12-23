@@ -74,7 +74,7 @@ public final class SettingsSections {
             // tidak terpakai dihapus saja")
             new Section("library", "Library", "library", "Your games and their builds, where the app finds them, when builds run, the space they take and the time you played.",
                     new Group("Games", r("Your games", "library"), r("Add game", "add"), r("Rescan", "search")),   // the game list (SettingsGames), GANUPI: or the build queue (its Queue)
-                    new Group("Folders", r("Game folder", "folder-games"), r("Update and DLC folder", "addons"), r("Saves folder", "folder-saves"), r("Build folder", "folder-build"), r("Add folder", "add"),
+                    new Group("Folders", r("Game folder", "folder-games"), r("Update and DLC folder", "addons"), r("Build folder", "folder-build"), r("Saves folder", "folder-saves"), r("Add folder", "add"),
                             r("Folders", "folder")),
                     new Group("Builds", r("Load NSP / XCI directly", "storage"), r("Only while charging", "battery"), r("Keep the screen on while preparing", "awake")),
                     new Group("Space", r("Storage", "storage"), r("Free up space", "trash")),
