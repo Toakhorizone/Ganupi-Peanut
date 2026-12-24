@@ -205,6 +205,7 @@ EXPECTED = {
     '0100B1A00D8CE000': ('name', 'limit', '-', 'own,60,45,40,30', 'own,60,45,40,30', 'own,60,45,40,30', '-', '-'),
     '010029B0118E8000': ('Need for Speed Hot Pursuit Remastered', 'target', '-', 'own,60,45,40,30,20,15', 'own,60,45,40,30,20,15', 'own,60,45,40,30,20,15', 'profile 60', '-'),   # PEANUTS
     '0100FDE0228C6000': ('Taxi Chaos 2', 'target', '-', 'own', 'own', 'own', '60', '-'),   # PEANUTS: a new profile, no frame rate row until it was measured
+    '0100BE7013E06000': ('Ni no Kuni II', 'target', '-', 'own', 'own', 'own', '60', '-'),   # PEANUTS: a new profile, no frame rate row until it was measured
     '0400486024DEC000': ('name', 'limit', 'steps', 'own,60,30,20', 'own,60,30,20', 'own,60,30,20', '-', '-'),
 
     '0100000000010000': ('Super Mario Odyssey', 'target', '-', 'own', 'own', 'own', '60', '-'),

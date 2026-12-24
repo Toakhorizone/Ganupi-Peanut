@@ -1,0 +1,43 @@
+# Game profile of Ni no Kuni II: Revenant Kingdom - PRINCE'S EDITION (Switch, update 1.10 = v65536 over the base game v0)
+# Format: see dm/games/README.md
+# PEANUTS: a Ganupi profile (neither Banana Native nor Peanuts Native has one for this title); whole file its own
+# LEVEL5's own engine, SDK 11.4.3, NVN, CRIWARE audio and movies; its files are in three Level-5 VFS3 archives (zstd), the shaders all in one of them
+# Status: README.md says what was seen on a device and what is a guess
+
+# ---- Identity ----
+title_id	0100BE7013E06000
+program_id	0100BE7013E06000
+
+# ---- App ----
+name	Ni no Kuni II: Revenant Kingdom
+ipa	NiNoKuniIIRevenantKingdom.ipa
+app_category	public.app-category.role-playing-games
+
+# ---- Versions ----
+build	v65536	1.10	main=14c7986beb94a1a19f3c34fa2b490aa1	sdk=2d369d9999e3e10e665106f840ffff9b
+package	v65536
+shader_versions	v65536
+
+# ---- Files ----
+# not loaded, main takes nothing from them the host does not supply: subsdk0 (NintendoSDK_movie), subsdk1 (GLSLC)
+modules	main sdk
+romfs_marker	data/nx64_zstd.vfs
+zip_store	.awb:.usm:.vfs:.metallib
+
+# ---- Memory ----
+# main sets a heap of the pool less the used memory: a 3328 MB heap region (seen on a device)
+mem_reserve	0x100000000
+mem_alias	0x10000000
+mem_stack	0x10000000
+app_pool	0xCD500000
+# main and sdk take 106 MB once loaded (seen on a device: 0x6a00000), past the default 64 MB of used memory; with less, SetHeapSize fails and the game stops at its start
+mem_used	0x6c00000
+# the NPDM declares no system resource and a 39-bit address space
+sys_resource	0x0
+address_space	39
+baseline	2
+
+# ---- Shader split ----
+# data/preload_zstd.vfs (VFS3): one GLSLC object per .vfxo / .pfxo / .gfxo / .cfxo member
+shader_groups	/data/=data
+shader_note	Ni no Kuni II shaders
