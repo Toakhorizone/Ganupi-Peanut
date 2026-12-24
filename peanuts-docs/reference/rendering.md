@@ -363,6 +363,14 @@ The replay on Metal (`dm/gfx/nvn/nvn_mtl.m`) and the Vulkan and OpenGL layers. E
 - **Fix:** a min / max reduction chains `VkSamplerReductionModeCreateInfo` (NVN's 1 and 2 are Vulkan's own numbers) when the device has `samplerFilterMinmax` (Vulkan 1.2, enabled with the device's other 1.2 features; `V.minmax`), which Vulkan guarantees for the depth formats and `R32_SFLOAT` among others. Without the feature the `[RED]` line says so.
 - **Found on:** [Super Mario Bros. Wonder - Nintendo Switch 2 Edition](../../dm/games/040015100B514001/README.md) (mode 2, max; on the Adreno 740 with Turnip). On the phone the `[RED]` line is gone (9.5 minutes of play); what the game draws with it is not yet identified, and no picture was compared before and after.
 
+### Sharper textures at a slant (DM_VK_ANISO)
+
+<!-- GANUPI -->
+- **What:** most games ask for no anisotropic filtering, to save the console's memory bandwidth, so a road, a floor or a field is blurred a short way from the camera. `DM_VK_ANISO=<n>` makes the samplers of a game's surfaces take at least n texels along the slant (`dm/gfx/vk_android/vka_aniso.h` has the rule, `vka_tex.c` `sampler_of` applies it, `aniso_follow` makes the samplers again when the switch changes). The size the game draws at stays as it is.
+- **Left alone:** shadow comparisons, min / max reductions, samplers of one mip level (blur and bloom chains), and samplers that clamp both ways with no anisotropy of their own (full-screen passes, atlases).
+- **Setting:** Settings > Graphics > Texture filtering (`TextureFilter`), 8x for every game. 16x smoothed the grain of a road close to the camera in Mario Kart 8 Deluxe; 4x and 8x keep it.
+- **Measured** on an Adreno 840 (Lenovo TB323FU, Turnip 27.0.0-R4), the switch changed in turns in one scene, GPU ms a frame at 0 / 8x / 16x: Mario Kart 8 Deluxe 4.7 / 4.7 / 4.8 (60 fps), Crash Bandicoot 4 15.4 / 15.3 / 15.4 (30), Breath of the Wild 13.5 / 13.6 / 13.6 (30), a fight of Demon Slayer 2 13.0 / 12.8 / not taken (30). Not measured on Qualcomm's driver or an older GPU.
+
 ### Sampler LOD bias
 
 - **Symptom:** textures a mip level sharper or blurrier than on the Switch where the game biases its sampler; in the Vulkan layer, a red line `sampler LOD bias … not implemented`.

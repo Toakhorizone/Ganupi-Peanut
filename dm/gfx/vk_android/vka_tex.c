@@ -1755,6 +1755,7 @@ static void sparse_bind(vka_img *im, VkCommandBuffer cb, int all) {
 static void dirty(int **list, int *n, int *cap, uint8_t **flag, int nslots, int id);
 static int *g_tdirty, g_ntd, g_tdcap; static uint8_t *g_tdflag;
 typedef struct { tex_t t; view_t v; uint8_t has_v, img; uint64_t pgen; } treg_ent;   // pgen: the texture's pool's Initialize serial at registration (nvn_pool_live)
+#include "vka_aniso.h"   // GANUPI
 #include "vka_treg.h"   // PEANUTS(upstream-candidate)
 static int g_gpu_end;   // highest representable Vulkan pool slot registered, plus one
 // The image made again from texture level base (caller holds g_tmu): the old image, its memory and views go when the GPU is done with them, and the texture IDs that name it
@@ -4074,7 +4075,9 @@ static VkSamplerAddressMode wrap(int w) {
     default: return VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
     }
 }
-static VkSampler sampler_of(const samp_par *p) {
+static int g_aniso;   // GANUPI: DM_VK_ANISO as the samplers in use were made (aniso_follow)
+static VkSampler sampler_of(const samp_par *q) {
+    samp_par up = *q; up.aniso = vkan_of(q, g_aniso); const samp_par *p = &up;   // GANUPI: DM_VK_ANISO (vka_aniso.h)
     for (int i = 0; i < g_nsamp; i++) if (!memcmp(&g_samp[i].p, p, sizeof *p)) return g_samp[i].s;
     // PEANUTS: direct descriptors use these sampler objects too, even when no bindless sampler table was allocated.
     if ((uint32_t)g_nsamp >= V.props.limits.maxSamplerAllocationCount) { VRED_ONCE("guest sampler cache reached the device sampler limit (%u)", V.props.limits.maxSamplerAllocationCount); return VK_NULL_HANDLE; }
@@ -4102,6 +4105,26 @@ static VkSampler sampler_of(const samp_par *p) {
     if (vk.vkCreateSampler(V.dev, &ci, NULL, &s)) return VK_NULL_HANDLE;
     g_samp = realloc(g_samp, (size_t)(g_nsamp + 1) * sizeof *g_samp); g_samp[g_nsamp++] = (samp_ent){*p, s};
     return s;
+}
+// GANUPI: DM_VK_ANISO changed (or first read): every registered sampler is made again and the bindless table's are written with this submission (caller holds g_tmu). The
+// samplers of the value before stay in the cache: a submission in flight may use them, and switching back finds them
+static void aniso_follow(void) {
+    static int seen = -1; int want = VKA_ENV("DM_VK_ANISO", 0);
+    want = want < 0 ? 0 : want > 16 ? 16 : want;
+    if (want == seen) return;
+    int first = seen < 0, n = 0, m = 0; seen = want;
+    if (first && !want) return;
+    g_aniso = want;
+    static const samp_par zero;
+    for (int id = 0; id < g_nsreg; id++) {
+        if (!memcmp(&g_sreg[id], &zero, sizeof zero)) continue;
+        n++; m += vkan_of(&g_sreg[id], want) != g_sreg[id].aniso;
+        if (id < g_nsres) memset(g_sres[id], 0, sizeof g_sres[id]);
+        dirty(&g_sdirty, &g_nsd, &g_sdcap, &g_sdflag, 4096 * 8, id);
+        if (g_sver) atomic_fetch_add_explicit(&g_sver[id], 1, memory_order_release);
+    }
+    tworld_up();
+    VLOG("texture filtering at a slant: %dx at least (DM_VK_ANISO), %d of the %d samplers so far take more than the game asked for", want, m, n);
 }
 static VkComponentSwizzle swz1(int n) { return n >= 0 && n <= 5 ? (VkComponentSwizzle)(n + 1) : VK_COMPONENT_SWIZZLE_IDENTITY; }   // NVN ZERO ONE R G B A = Vulkan's minus 1
 
@@ -5609,6 +5632,7 @@ void vka_tex_prepare(VkCommandBuffer cb, uint64_t fence) {   // PEANUTS: image r
     }
     reup_print();   // PEANUTS: DM_VK_REUP_LOG
     { void nvn_dirty_fault_sites_tick(void); nvn_dirty_fault_sites_tick(); }   // PEANUTS: DM_DIRTY_FAULT_SITES (nvn_dirty.c)
+    aniso_follow();   // GANUPI: DM_VK_ANISO
     nvn_pool_use(0);   // (write_tex takes it again for each ID, after letting g_tmu go: never twice on one thread)
     if (!g_set) { g_ntd = g_nsd = 0; if (g_tdflag) memset(g_tdflag, 0, 1 << 20); if (g_sdflag) memset(g_sdflag, 0, 4096 * 8); pthread_mutex_unlock(&g_tmu); return; }   // PEANUTS(upstream-candidate): the 32,768 sampler dirty flags
     enum { BATCH = 64 }; VkWriteDescriptorSet w[BATCH]; VkDescriptorImageInfo ii[BATCH]; int nw = 0;
