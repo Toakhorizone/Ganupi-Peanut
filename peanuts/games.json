@@ -211,7 +211,8 @@
     "010029B0118E8000",
     "0100FDE0228C6000",
     "0400486024DEC000",
-    "010093C01F256000"
+    "010093C01F256000",
+    "040074A01BF12000"
   ],
   "games": [
     {
@@ -1000,6 +1001,26 @@
       "aka": [],
       "profile": "dm/games/01008BA02525A000/game.tsv",
       "note": "dm/games/01008BA02525A000/README.md"
+    },
+    {
+      "title_id": "040074A01BF12000",
+      "name": "Donkey Kong Bananza",
+      "profile_name": "Donkey Kong Bananza",
+      "builds": [
+        {
+          "version": "v458752",
+          "number": 458752,
+          "display": "v458752"
+        }
+      ],
+      "readme_update": "458752",
+      "package": "v458752",
+      "companion": false,
+      "since": null,
+      "contributors": [],
+      "aka": [],
+      "profile": "dm/games/040074A01BF12000/game.tsv",
+      "note": "dm/games/040074A01BF12000/README.md"
     },
     {
       "title_id": "01009D901BC56000",

@@ -208,6 +208,7 @@ EXPECTED = {
     '010093C01F256000': ('MOBILE SUIT GUNDAM SEED BATTLE DESTINY REMASTERED', 'target', '-', 'own', 'own', 'own', '60', '-'),   # PEANUTS: a new profile, no frame rate row until it was measured
     '0100F2200C984000': ('Mortal Kombat 11', 'target', '-', 'own', 'own', 'own', '60', '-'),   # PEANUTS: a new profile, no frame rate row until it was measured
     '0100BE7013E06000': ('Ni no Kuni II', 'target', '-', 'own', 'own', 'own', '60', '-'),   # PEANUTS: a new profile, no frame rate row until it was measured
+    '040074A01BF12000': ('name', 'limit', '-', 'own,60,45,40,30,20', 'own,60,45,40,30,20', 'own,60,45,40,30,20', '-', '-'),   # GANUPI: Donkey Kong Bananza (Switch 2), carried again
     '0400486024DEC000': ('name', 'limit', 'steps', 'own,60,30,20', 'own,60,30,20', 'own,60,30,20', '-', '-'),
 
     '0100000000010000': ('Super Mario Odyssey', 'target', '-', 'own', 'own', 'own', '60', '-'),
