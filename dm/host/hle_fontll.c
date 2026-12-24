@@ -57,9 +57,11 @@ static void font_release_self(void) {
     pthread_mutex_lock(&font_eng_mu); font_release_locked(me); pthread_mutex_unlock(&font_eng_mu);
 }
 static font_eng_t *font_slot(void *self) {   // holding font_eng_mu; NULL when the table is full
+    static int last;   // GANUPI: the slot of the call before, most often this one's too (a game lays out a text with one engine, thousands of calls a frame); under font_eng_mu
+    if (last < font_eng_n && font_eng[last].self == self) return &font_eng[last];
     font_eng_t *free_slot = NULL;
     for (int i = 0; i < font_eng_n; i++) {
-        if (font_eng[i].self == self) return &font_eng[i];
+        if (font_eng[i].self == self) { last = i; return &font_eng[i]; }
         if (!font_eng[i].self && !free_slot) free_slot = &font_eng[i];
     }
     if (!free_slot && font_eng_n < FONT_ENG_SLOTS) free_slot = &font_eng[font_eng_n++];
