@@ -28,6 +28,7 @@ The base game's `main` (`2c931e8a…`, 1.0.0) is not registered: only the update
 
 ## Memory
 
+- The game gives memory pools back at each change of scene. On the render thread that held 10 frames up for 17-87 ms each through the opening; `pool_giveback async` does it on a worker: 64 give-backs of 276 MiB both times, none on the render thread.
 - `main` sets a heap of the application pool less the used memory. `main` and `sdk` take 106 MB once loaded (`0x6a00000`); with 96 MB reported as used, `SetHeapSize` failed and the game stopped at its start (`[mem] SetHeapSize 0xc6c00000 + modules 0x6a00000 > app pool 0xcd500000`), so `mem_used` is 108 MB.
 - The NPDM declares no system resource and a 39-bit address space.
 
