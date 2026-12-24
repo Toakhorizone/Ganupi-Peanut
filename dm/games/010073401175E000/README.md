@@ -25,6 +25,14 @@ Qualcomm's own driver (Adreno build `69e13475cb`) crashes in the first two minut
 - Turnip 27.0.0-R2 (27.0.0-devel, `git-2648b2059f`, driver `0x6863063`): boot, the intro movies, the menus, 33 minutes of levels.
 - Qualcomm's own driver (Adreno build `69e13475cb`): crashed 44 s to 98 s after boot in four runs (#2262).
 
+<!-- GANUPI begin: picture shapes -->
+## Picture shapes (Android)
+
+Game settings > Display offers **Fill the screen** on 1.2 through 26 `aspect_plan` rows; `game.tsv` tells what they do. The game sets its own screen size from `r.SetRes`, so that width takes the screen's shape, and the camera keeps the width of the view: a taller screen shows more above and below.
+
+Seen on a Lenovo TB323FU (3040x1904, 1.6:1, Turnip 27.0.0-R4) on 2026-12-24: language and agreement screens, the first story scenes, the start of Rude Awakening, the HUD and the pause menu fill the screen in their right shape. 29.3 to 30.1 fps in play, GPU 9 to 15 ms and the replay 8 to 12 ms a frame at up to 1,676 draws, 1152x720. The menus' blue background has dark edges of its own above and below, also at 16:9. The opening logo film is drawn about 11 % taller. Open: later levels, split screen, and a screen wider than 16:9 (the rows are written for it, none was tried).
+<!-- GANUPI end -->
+
 ## Builds
 
 | Version | Display | `main` build ID |

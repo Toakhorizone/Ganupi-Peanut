@@ -31,3 +31,38 @@ sys_resource	0x5000000
 # the decoded shader code archives: the engine's global shaders and the game's material shaders
 shader_groups	ShaderArchive-Global-=global ShaderArchive-=game
 shader_note	Crash Bandicoot 4: It's About Time shaders (provisional profile)
+
+# ---- Picture shape ----
+# GANUPI begin: picture shapes (aspect_plan, dm/host/aspect_plan.h): Game settings > Display > Fill
+# This main has no 16/9 float to change, so three places of Unreal 4 follow the screen, as in Taxi Chaos 2.
+# 1) SystemResolutionSinkCallback (main+0x2d89500) has just parsed r.SetRes: the width becomes the height times the shape, in steps of 8 (1152x720 at 1.6:1), in the zeros after the text
+aspect_plan	e8db38f170b0149d7040d492e66825b3	code_60684f14	m0x2d89580	f40f40b9
+aspect_plan	e8db38f170b0149d7040d492e66825b3	shape_movz_20	m0x4163700	00000000
+aspect_plan	e8db38f170b0149d7040d492e66825b3	shape_movk_20	m0x4163704	00000000
+aspect_plan	e8db38f170b0149d7040d492e66825b3	code_8002271e	m0x4163708	00000000
+aspect_plan	e8db38f170b0149d7040d492e66825b3	code_ea0b40b9	m0x416370c	00000000
+aspect_plan	e8db38f170b0149d7040d492e66825b3	code_4101231e	m0x4163710	00000000
+aspect_plan	e8db38f170b0149d7040d492e66825b3	code_0008211e	m0x4163714	00000000
+aspect_plan	e8db38f170b0149d7040d492e66825b3	code_1400211e	m0x4163718	00000000
+aspect_plan	e8db38f170b0149d7040d492e66825b3	code_94120011	m0x416371c	00000000
+aspect_plan	e8db38f170b0149d7040d492e66825b3	code_94721d12	m0x4163720	00000000
+# 2) FMinimalViewInfo::CalculateProjectionMatrixGivenView (main+0x27073e0): a camera that asks for 16:9 (bConstrainAspectRatio) no longer letterboxes the view: tbnz w8,#0 -> nop
+aspect_plan	e8db38f170b0149d7040d492e66825b3	code_9897b017	m0x4163724	00000000
+# 3) There, the axis whose field of view is kept: always the width, so a taller screen sees more above and below; a view between 16:9 and 2.625:1 keeps the height of 16:9
+#    and sees more at the sides (a wider view, such as half a split screen, stays as the game has it)
+aspect_plan	e8db38f170b0149d7040d492e66825b3	code_1f2003d5	m0x2707404	c8020037
+aspect_plan	e8db38f170b0149d7040d492e66825b3	code_2c000014	m0x2707438	80050054
+aspect_plan	e8db38f170b0149d7040d492e66825b3	code_65706914	m0x27075ac	0b102e1e
+aspect_plan	e8db38f170b0149d7040d492e66825b3	code_0b102e1e	m0x4163740	00000000
+aspect_plan	e8db38f170b0149d7040d492e66825b3	code_28c79152	m0x4163744	00000000
+aspect_plan	e8db38f170b0149d7040d492e66825b3	code_68fca772	m0x4163748	00000000
+aspect_plan	e8db38f170b0149d7040d492e66825b3	code_0101271e	m0x416374c	00000000
+aspect_plan	e8db38f170b0149d7040d492e66825b3	code_2021211e	m0x4163750	00000000
+aspect_plan	e8db38f170b0149d7040d492e66825b3	code_cd000054	m0x4163754	00000000
+aspect_plan	e8db38f170b0149d7040d492e66825b3	code_02b0201e	m0x4163758	00000000
+aspect_plan	e8db38f170b0149d7040d492e66825b3	code_2021221e	m0x416375c	00000000
+aspect_plan	e8db38f170b0149d7040d492e66825b3	code_6c000054	m0x4163760	00000000
+aspect_plan	e8db38f170b0149d7040d492e66825b3	code_2b18291e	m0x4163764	00000000
+aspect_plan	e8db38f170b0149d7040d492e66825b3	code_2940201e	m0x4163768	00000000
+aspect_plan	e8db38f170b0149d7040d492e66825b3	code_918f9617	m0x416376c	00000000
+# GANUPI end
