@@ -336,6 +336,7 @@ typedef struct vka_img {
     uint64_t last_frame;
     uint64_t wr_last; uint32_t wr_run;   // PEANUTS: the newest frame of a GPU write (0 = none) and its run of close written frames (vktl_gpu_wrote): whether the game draws it again (vktl_gpu_redrawn)
     uint64_t linger;         // PEANUTS: the frame a GPU-drawn image's last texture object was finalized in, kept for one of the same storage and shape (vka_tex.c linger_*); 0 = not lingering
+    uint64_t bc_for;         // GANUPI: the serial of the block-compressed texture over the same storage this image's content waits for (vka_tex.c bc_hold_*); 0 = not kept for one
     uint64_t pool_frame;     // the last prune that found a live texture pool slot naming it (vka_tex_prune_locked): shaders may read it through the pool, so it is in use
     uint64_t last_fence;
     int no_storage;          // remaking it with storage use was refused (img_storage_upgrade): not tried again
@@ -400,8 +401,8 @@ typedef struct vka_img {
     uint32_t dg_n, dg_same; uint64_t dg_bytes, dg_hash;   // PEANUTS: DM_VK_REUP_LOG (vka_tex.c reup_note): re-uploads since the last line, those whose bytes matched the previous one, bytes, that hash
 } vka_img;
 // The image family and texel buffer switches (DM_VK_IMG_FAMILY, DM_VK_TBUF_STATIC) leave these as they were: the sizes and the offset below are
-// the ones before them on 64-bit Android (arm64-v8a). A change of either struct for another reason updates the numbers (PEANUTS: 848 with wr_last, wr_run and the re-upload fields)
-_Static_assert(sizeof(void *) != 8 || (sizeof(vka_imem) == 40 && sizeof(vka_img) == 848 && __builtin_offsetof(vka_img, gl_ahb) == 268), "vka_imem / vka_img layout");
+// the ones before them on 64-bit Android (arm64-v8a). A change of either struct for another reason updates the numbers (PEANUTS: 848 with wr_last, wr_run and the re-upload fields; GANUPI: 856 with bc_for)
+_Static_assert(sizeof(void *) != 8 || (sizeof(vka_imem) == 40 && sizeof(vka_img) == 856 && __builtin_offsetof(vka_img, gl_ahb) == 268), "vka_imem / vka_img layout");
 // PEANUTS begin: resolution scale (DM_RES_SCALE, restart only): vka_resscale.h the arithmetic, vka_resscale.inc (in vka_tex.c) the images and what the rest is for
 #include "vka_resscale.h"
 #include "vka_ubuse.h"   // GANUPI

@@ -317,6 +317,19 @@ static vka_img *g_big[64]; static int g_nbig;   // large images (DM_VK_BIGIMG_MB
 static vka_img *g_lrz_prev;   // PEANUTS: the depth image of the last pass that had one (vka_lrz_touch), under g_tmu
 static vka_img *g_linger[32]; static int g_nlinger;   // PEANUTS: GPU-drawn images kept past their last texture object (linger_keep below), under g_tmu
 static void linger_prune_locked(void); static void linger_take(vka_img *im);   // PEANUTS
+// GANUPI begin: what the GPU wrote through the uncompressed view of a block-compressed texture, kept until that texture gets its image. An engine that compresses a picture on
+// the GPU makes the compressed texture, a second texture object over the same storage (one texel a block), writes that one in a compute pass and finalizes it; the compressed
+// texture can be drawn first many frames later. Its image is made at that first use, and by then the written image had gone with its object (LINGER_FRAMES): it was filled
+// from the storage, which the GPU never wrote here, and the picture was noise. Seen: Mortal Kombat 11, the fighter's large portrait on the selection page. The written image is
+// held while the compressed texture object lives and has no image, at most BC_HOLD_MAX of them (the oldest goes)
+enum { BC_HOLD_MAX = 64 };
+static nvn_hmap g_bc_tex;                          // storage address -> serial of the newest live block-compressed texture object that starts there
+static vka_img *g_bchold[BC_HOLD_MAX]; static int g_nbchold;   // all under g_tmu
+static void bc_hold_forget(vka_img *im) {          // im leaves the list, its reference is the caller's business
+    for (int i = 0; i < g_nbchold; i++) if (g_bchold[i] == im) { memmove(&g_bchold[i], &g_bchold[i + 1], (size_t)(--g_nbchold - i) * sizeof *g_bchold); break; }
+    im->bc_for = 0;
+}
+// GANUPI end
 static void redo_add_locked(vka_img *im), redo_forget_locked(vka_img *im);   // PEANUTS(upstream-candidate): (the re-read queue, "The CPU wrote the texture's storage")
 // Remakes of images with a view format their list lacks, pending until a draw outside a pass (img_relist, below). Under g_tmu
 static vkrl g_rl;
@@ -332,6 +345,7 @@ static void unref_locked(vka_img *im) {
     tgen_up();   // PEANUTS(upstream-candidate): dropping a reference to a live image does not retire its views
     if (g_lrz_prev == im) g_lrz_prev = NULL;   // PEANUTS: (vka_lrz_touch)
     if (im->linger) { for (int i = 0; i < g_nlinger; i++) if (g_linger[i] == im) { g_linger[i] = g_linger[--g_nlinger]; break; } im->linger = 0; }   // PEANUTS: (an evicted lingering image)
+    if (im->bc_for) bc_hold_forget(im);   // GANUPI
     map_del_im(im);
     relist_forget_locked(im);   // (its pending remakes: vka_relist.h)
     uint64_t f = vto_retire_fence(im->last_fence, g_recorded_fence);   // PEANUTS: cover recorded uses not represented by the image's last draw
@@ -2209,6 +2223,32 @@ static void bc_sync_queue_rect_locked(vka_img *src, const bc_rect *rc) {
     else { en->full = 1; en->nrect = 0; }
 }
 static void bc_sync_queue_locked(vka_img *src) { bc_sync_queue_rect_locked(src, NULL); }
+// GANUPI begin: images held for a compressed texture without an image (g_bchold)
+static int bc_hold_locked(vka_img *im) {   // im's last reference is about to go: 1 = kept, the reference is the list's
+    if (!g_bc_tex.klen || im->refs != 1 || !im->gpu_owned || !im->mem || im->par || im->is_video || im->bc_for || compressed(&im->f) || (im->f.bpb != 8 && im->f.bpb != 16) || img_pool_dead(im)) return 0;
+    uint64_t key = (uint64_t)(uintptr_t)im->mem, ser = (uint64_t)(uintptr_t)nvn_hm_get(&g_bc_tex, &key); if (!ser) return 0;
+    smap_ent *e = map_get(ser); if (e && e->im) return 0;   // (it has its image: the write was queued for it, bc_sync_queue_rect_locked)
+    if (g_nbchold == BC_HOLD_MAX) { vka_img *o = g_bchold[0]; bc_hold_forget(o); unref_locked(o); }
+    im->bc_for = ser; g_bchold[g_nbchold++] = im;
+    static _Atomic int n; if (atomic_fetch_add(&n, 1) < 8)
+        VLOG("bc alias: serial %llu (%ux%u) written by the GPU kept for the compressed texture serial %llu over its storage, not drawn yet", (unsigned long long)im->serial, im->w, im->h, (unsigned long long)ser);
+    return 1;
+}
+static void bc_hold_done_locked(uint64_t ser) {   // the compressed texture has its image, or is gone
+    for (int i = g_nbchold - 1; i >= 0; i--) { vka_img *o = g_bchold[i]; if (o->bc_for == ser) { bc_hold_forget(o); unref_locked(o); } }
+}
+static void bc_tex_note_locked(const tex_t *t) {
+    vka_fmt f; if (!t->mem || !vka_fmt_of(t->d.format, &f) || !compressed(&f)) return;
+    if (!g_bc_tex.klen) nvn_hm_init(&g_bc_tex, 8);
+    uint64_t key = (uint64_t)(uintptr_t)t->mem; nvn_hm_put(&g_bc_tex, &key, (void *)(uintptr_t)t->serial);
+}
+static void bc_tex_gone_locked(const tex_t *t) {
+    if (!g_bc_tex.klen || !t->mem) return;
+    uint64_t key = (uint64_t)(uintptr_t)t->mem;
+    if ((uint64_t)(uintptr_t)nvn_hm_get(&g_bc_tex, &key) == t->serial) nvn_hm_del(&g_bc_tex, &key);
+    if (g_nbchold) bc_hold_done_locked(t->serial);
+}
+// GANUPI end
 // PEANUTS begin: the queued BC alias writes copied, all at submission start or those a read needs (PR #824)
 static void bc_sync_flush_locked(VkCommandBuffer cb, const int *ids, int nids, vka_img *const *keep, int nkeep, const char *where) {
     if (!g_nbc_sync || !cb) return;
@@ -2770,7 +2810,8 @@ vka_img *vka_tex_get(const tex_t *t, VkCommandBuffer cb) {
             if (atomic_load_explicit(&vka_rb_track, memory_order_relaxed)) rb_created_locked(im);   // PEANUTS: texture readback: nothing of it is copied out before this batch is on the queue (vka_readback.inc)
             if (compressed(&im->f) && im->mem) { // PEANUTS (PR #167)
                 int lk_bc; for (vka_img *o = live_first(im->mem, &lk_bc); o; o = live_next(o, im->mem, &lk_bc))
-                    if (o->gpu_owned && bc_alias_match(o, im)) bc_sync_queue_locked(o);
+                    if (o->gpu_owned && bc_alias_match(o, im) && (!o->bc_for || o->bc_for == t->serial)) bc_sync_queue_locked(o);   // GANUPI: (one kept for another texture is not this one's content)
+                bc_hold_done_locked(t->serial);   // GANUPI: queued: the queue has a reference of its own
             }
             big_note(im, t);
             if (tf_new) {   // texture follow: it follows its storage through the rule (the checks of the prepare's scan, vka_tf_reupload_ok)
@@ -3093,7 +3134,7 @@ static int tex_obj_holds(uintptr_t obj, uint64_t serial) {   // read through the
 // of the same storage and shape takes it over (vka_tex_get's same_shape scan), with the lingering reference; one not taken over within two frames, or past 32 lingering,
 // goes. DM_VK_TEX_LINGER=0 (restart): an image goes with its last texture object, as before
 enum { LINGER_MAX = 32, LINGER_FRAMES = 2 };   // (g_linger: above unref_locked)
-static void linger_drop_at(int i) { vka_img *im = g_linger[i]; g_linger[i] = g_linger[--g_nlinger]; im->linger = 0; unref_locked(im); }
+static void linger_drop_at(int i) { vka_img *im = g_linger[i]; g_linger[i] = g_linger[--g_nlinger]; im->linger = 0; if (!bc_hold_locked(im)) unref_locked(im); }   // GANUPI: bc_hold_locked
 static void linger_prune_locked(void) {
     uint64_t vka_frame(void); uint64_t f = vka_frame();
     for (int i = 0; i < g_nlinger; ) if (f > g_linger[i]->linger + LINGER_FRAMES) linger_drop_at(i); else i++;
@@ -3117,7 +3158,7 @@ static void linger_take(vka_img *im) {   // im taken over by a texture: the ling
 void mtl_tex_init(const tex_t *t) {
     if (!t || !t->serial) return;
     int fam = ifam_on() && ifam_shape(t);   // (the pool looked up before the table lock)
-    pthread_mutex_lock(&g_tmu); vto_own(&g_tex_own, t->serial, t);
+    pthread_mutex_lock(&g_tmu); vto_own(&g_tex_own, t->serial, t); bc_tex_note_locked(t);   // GANUPI: bc_tex_note_locked
     if (ifam_on()) {   // image families: the description recorded, or a texture initialized again out of the shape forgotten
         if (fam) { vkif_desc dd = {t->serial, (uint64_t)(uintptr_t)t->pool, t->off, t->d.format, t->d.width ? t->d.width : 1, t->d.height ? t->d.height : 1}; vkif_add(&g_ifam, &dd); }
         else vkif_del(&g_ifam, t->serial);
@@ -3135,6 +3176,7 @@ void mtl_tex_release(tex_t *t) {
     smap_ent *e = map_get(t->serial); vka_img *im = e ? e->im : NULL;
     if (e) map_del(t->serial);
     cpuw_take(t->serial, 0); vksm_del(&g_tfcpuw, t->serial);
+    bc_tex_gone_locked(t);   // GANUPI
     if (im && !linger_keep(im, t)) unref_locked(im);   // PEANUTS: a GPU-drawn image lingers (linger_keep)
     pthread_mutex_unlock(&g_tmu);
 }
