@@ -127,7 +127,7 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
 | [The Legend of Zelda: Echoes of Wisdom](#the-legend-of-zelda-echoes-of-wisdom) | 0 | 0 | 0 | 0 | 1 | `build` → `game` |
 | [The Legend of Zelda: Link's Awakening](#the-legend-of-zelda-links-awakening) | 1 | 0 | 0 | 0 | 1 | `build` → `game` ×2 |
 | [The Legend of Zelda: Ocarina of Time](#the-legend-of-zelda-ocarina-of-time) | 1 | 8 | 1 | 0 | 2 | `build` → `game` ×4 |
-| [The Legend of Zelda: Tears of the Kingdom](#the-legend-of-zelda-tears-of-the-kingdom) | 0 | 0 | 9 | 0 | 0 | `build` → `game` |
+| [The Legend of Zelda: Tears of the Kingdom](#the-legend-of-zelda-tears-of-the-kingdom) | 0 | 0 | 18 | 0 | 0 | `build` → `game` |
 | [Xenoblade Chronicles: Definitive Edition](#xenoblade-chronicles-definitive-edition) | 0 | 0 | 1 | 0 | 0 | `build` → `game` |
 
 ## Games
@@ -1346,6 +1346,17 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
   - frame step `+0x3e5638`: scvtf moved into the stub at the load
   - frame step `+0xbe14a8`: swapchain argument 1 when on (FPSLocker)
   - render scale stub (the launcher offers DM_RENDER_SCALE)
+- **1.5.0 `main`** `e14feff3…` ([patches.tsv:168](../../dm/games/0100F2C0115B6000/patches.tsv#L168))
+  - frame step `+0x1423ec`: view render size x the host render scale (1.0 = original)
+  - frame step `+0x1424ac`: dynamic resolution only at render scale 1.0
+  - frame step `+0x31fc84`: game step reads the float fps (original integer fps and scvtf when off)
+  - frame step `+0x31fc9c`: scvtf moved into the stub at the load
+  - frame step `+0x3203bc`: frame step by elapsed time on Android or until the host decides a whole-vsync step (0 = original interval logic)
+  - frame step `+0x3cd1ac`: game step reads the float fps (original integer fps and scvtf when off)
+  - frame step `+0x3cd1b8`: scvtf moved into the stub at the load
+  - frame step `+0xbac404`: swapchain argument 1 when on (FPSLocker)
+  - frame step `+0x1071f14`: D-pad menu fade starts at full rate under fractional steps (FPSLocker)
+  - render scale stub (the launcher offers DM_RENDER_SCALE)
 
 ### Xenoblade Chronicles: Definitive Edition
 
@@ -1468,7 +1479,7 @@ Profile keys (`game.tsv`) whose value changes what the host does, set away from 
 
 Each profile row that sets a host switch for its game, and each patch of a profile's code, is the player's choice or an enhancement, or a **repair**: it works around a problem of the host, the graphics replay, the translator or the rewriter, and is debt until the core work in its last column lands (peanuts-docs/project/ARCHITECTURE.md, P2 and P3). A patch may also be **compat**: it works around the game's own defect, which no host work retires; its evidence does not depend on the host, and it is listed apart. From `OPTION_LEDGER` and `PATCH_LEDGER` in `docs_patches.py`; `peanuts/scripts/game_levels.py` counts them.
 
-### Option rows: 16 choice, 8 repair
+### Option rows: 17 choice, 8 repair
 
 `option` rows of a `DM_` switch, and `recommend` rows of a setting that is one (`pso_async`).
 
@@ -1495,6 +1506,7 @@ Each profile row that sets a host switch for its game, and each patch of a profi
 | [NBA 2K26](../../dm/games/0100CBF022E18000/README.md) | `DM_NBA_MYCAREER_OFFLINE` | choice | option_patch words that keep MyCAREER on the game's own offline code: the menu, save, build editor and save-load stops go through, and the chapter that would enter the online City plays the career's next scheduled game instead (MyCareer_PlayNextGame) | a player option, off by default: without a network the game refuses MyCAREER and a loaded career waits for the City's world server for good; the option trades the City, its story scenes and online rewards for an offline season | — |
 | [TRIANGLE STRATEGY](../../dm/games/0100CC80140F8000/README.md) | `pso_async=off` | choice | Background pipelines off by default for this game (DM_VK_PSO_ASYNC=0): a pipeline the cache lacks is made on the frame | Background pipelines trade first-run stalls for draws skipped while their pipelines are made (vka_draw.c g_skip_warm); this game keeps what such draws would have made, so with them on its first run draws wrong until the pipeline cache is warm: the opening map drawn white; the player may still turn them on | — |
 | [Luigi's Mansion 3](../../dm/games/0100DCA0064A6000/README.md) | `DM_LM3_FIXED_RES` | repair | option_patch words that pin the game's render scale and its docked cap to 1.0 (theboy181's Disable Dynamic Resolution, and the live scale pinned, #398) | the option itself is a real trade-off (more GPU time, a steady size), but the profile turns it on for every player (recommend any): without it the Vulkan replay keeps a GPU-written image for each live render size. A player choice from 2026-12-08 (#2177) to 0.2.0, when players' images grew from 436 to 4,710 MiB in about two minutes and Android closed the game (#2573, Adreno 660, no image family made) | the old sizes' images freed: image families (DM_VK_IMG_FAMILY) for every image of a render size, depth targets too, on every phone, or the superseded-image sweep (DM_VK_IMG_DEAD, #1992) taken by this game's baseline; the recommend row goes once a phone run at the game's own changing resolution keeps its images under 1,000 MiB for 20 minutes |
+| [Mortal Kombat 11](../../dm/games/0100F2200C984000/README.md) | `pso_async=off` | choice | Background pipelines off by default for this game (DM_VK_PSO_ASYNC=0): a pipeline the cache lacks is made on the frame | Background pipelines trade first-run stalls for draws skipped while their pipelines are made (vka_draw.c g_skip_warm); this game keeps what such draws would have made, so with them on its first run draws wrong until the pipeline cache is warm: a fighter portrait compressed once on the GPU was noise and the arena flat grey blocks | — |
 | [Xenoblade Chronicles: Definitive Edition](../../dm/games/0100FF500E34A000/README.md) | `DM_VK_TU_FLUSHALL` | repair | TU_DEBUG=flushall for Turnip: its caches flushed after every draw (GameActivity.settingsEnv; vka_dev.c logs it) | recommended on the Adreno 840 with Turnip Gen8 V39-patched (driverVersion 0x06863063) only: there the GPU stops in a late part of a normal field frame and the device is lost after 2 to 36 min, at 30 and at 60 fps (a player's phone and a Galaxy Z Fold 8); with the option the Fold played the same save for 44 min without it. The cause in the driver is not found | the recommend row goes once a run of 45 min in the Colony 9 field on that GPU and driver build (or the driver build that replaces it) has no GPU hang with the option off |
 | [The Legend of Zelda: Ocarina of Time](../../dm/games/0400486024DEC000/README.md) | `DM_VK_OQ_NONE` | choice | the replay begins an occlusion query only for skinned draws that compare EQUAL (DM_VK_OQ_KEEP); each other draw a samples-passed report covers counts 1 sample (vka_exec.c vka_oq_draw, DM_VK_OQ_NONE=1) | a speed trade-off: the game makes about 3,900 queries a frame, about 2 us of GPU each on an Adreno 840 with Qualcomm 842.31: 16.5 to 19.9 fps at the heaviest view (52.1 to 42.0 ms), 2.2 to 4.8 ms less in the village, 5 to 155 draws more; recommended on Qualcomm's own driver, the player's choice wins | — |
 | [The Legend of Zelda: Ocarina of Time](../../dm/games/0400486024DEC000/README.md) | `DM_VK_OQ_SPLIT_PASS` | repair | the replay closes a depth pass after a counted occlusion query (vka_exec.c, DM_VK_OQ_SPLIT_PASS=1) | on an Adreno 830 with Qualcomm 891.14 cave walls on Death Mountain Trail vanished in 476 of 540 frames, in 0 of 540 with the option; off by default, since it took 88 ms instead of 36 to 38 ms of GPU time on an Adreno 840 | the replay reads the query's count without ending the pass on that driver, or the driver returns it right |

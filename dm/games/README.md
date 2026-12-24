@@ -178,6 +178,7 @@ One row per profile; the notes are each profile's `README.md`.
 | [Kirby and the Forgotten Land](01004D300C5AE000/README.md) | `01004D300C5AE000` | 1.1.0 | 11.4.0 | HAL Laboratory's engine (NintendoWare) | NVN |
 | [DRAGON BALL: Sparking! ZERO](010035F022078000/README.md) | `010035F022078000` | 1.0.0 (base) | 14.3.0 | Unreal Engine 4.27 | NVN <!-- PEANUTS: Peanuts-only profile --> |
 | [Kirby's Return to Dream Land Deluxe](01006B601380E000/README.md) | `01006B601380E000` | 1.0.0 (base) | 13.3.5 | HAL Laboratory's engine (NintendoWare) | NVN <!-- PEANUTS: Peanuts-only profile --> |
+| [Mortal Kombat 11](0100F2200C984000/README.md) | `0100F2200C984000` | 1.0.26 | 9.3.1 | Unreal Engine 3 (NetherRealm), Wwise | NVN <!-- PEANUTS: a Ganupi profile --> |
 | [Romance of the Three Kingdoms XIV with Power Up Kit (KR)](01006C5012DCE000/README.md) | `01006C5012DCE000` | 1.0.8 | 10.4.1 | Koei Tecmo KTGL | NVN |
 | [LEGO 2K Drive](0100739018020000/README.md) | `0100739018020000` | 1.17 | 14.3.0 | Unreal Engine 4.27.2, FMOD | NVN <!-- PEANUTS: Peanuts-only profile --> |
 | [LEGO CITY UNDERCOVER](010085500130A000/README.md) | `010085500130A000` | 1.0.3 | 1.3.1 | TT Games' engine (Nu2) | NVN <!-- PEANUTS: Peanuts-only profile --> |
@@ -324,7 +325,7 @@ One row per profile; the notes are each profile's `README.md`.
 | [The Legend of Zelda: Link's Awakening](01006BB00C6F0000/README.md) | `01006BB00C6F0000` | 1.1.0 | 8.2.0 | Grezzo's engine on NintendoWare | NVN |
 | [The Legend of Zelda: Ocarina of Time](0400486024DEC000/README.md) | `0400486024DEC000` | 1.1.1 (Switch 2, update v131072; bring-up) | 22.2.8 (Ounce) | Nintendo EPD (sead / agl / gsys) | NVN2 |
 | [The Legend of Zelda: Skyward Sword HD](01002DA013484000/README.md) | `01002DA013484000` | 1.0.1 | 11.4.0 | Nintendo's Wii-era engine, ported by Tantalus | NVN |
-| [The Legend of Zelda: Tears of the Kingdom](0100F2C0115B6000/README.md) | `0100F2C0115B6000` | 1.4.3 | 20.5.22 | Nintendo EPD (sead / agl / gsys) | NVN |
+| [The Legend of Zelda: Tears of the Kingdom](0100F2C0115B6000/README.md) | `0100F2C0115B6000` | 1.4.3, 1.5.0 | 20.5.22 | Nintendo EPD (sead / agl / gsys) | NVN |
 | [The Stretchers](0100AA400A238000/README.md) | `0100AA400A238000` | 1.0.0 (base) | 5 | Unreal Engine | NVN |
 | [The Walking Dead: The Complete First Season](010029200B6AA000/README.md) | `010029200B6AA000` | 1.0.1 | 4.5.0 | Telltale Tool | NVN <!-- PEANUTS: Peanuts-only profile --> |
 | [The Witcher 3: Wild Hunt — Complete Edition](01003D100E9C6000/README.md) | `01003D100E9C6000` | 4.04b | 15.3.0 | REDengine 3 (Saber Interactive port), Havok, Wwise | NVN <!-- PEANUTS: from nxnative's RU profile, EU edition --> |

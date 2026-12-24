@@ -203,6 +203,7 @@
     "0100965017338000",
     "0100AE00096EA000",
     "0100E65002BB8000",
+    "0100F2200C984000",
     "0100BE7013E06000",
     "010056B015FE8000",
     "01004B10157F2000",
@@ -2528,6 +2529,26 @@
       "note": "dm/games/0100A0F00DA68000/README.md"
     },
     {
+      "title_id": "0100F2200C984000",
+      "name": "Mortal Kombat 11",
+      "profile_name": "Mortal Kombat 11",
+      "builds": [
+        {
+          "version": "v1703936",
+          "number": 1703936,
+          "display": "1.0.26"
+        }
+      ],
+      "readme_update": "1.0.26",
+      "package": "v1703936",
+      "companion": false,
+      "since": null,
+      "contributors": [],
+      "aka": [],
+      "profile": "dm/games/0100F2200C984000/game.tsv",
+      "note": "dm/games/0100F2200C984000/README.md"
+    },
+    {
       "title_id": "01006C7021024000",
       "name": "MotoGP 25",
       "profile_name": "MotoGP 25",
@@ -4383,12 +4404,17 @@
       "profile_name": "The Legend of Zelda: Tears of the Kingdom",
       "builds": [
         {
+          "version": "v786432",
+          "number": 786432,
+          "display": "1.5.0"
+        },
+        {
           "version": "v720896",
           "number": 720896,
           "display": "1.4.3"
         }
       ],
-      "readme_update": "1.4.3",
+      "readme_update": "1.4.3, 1.5.0",
       "package": "v720896",
       "companion": true,
       "since": null,
