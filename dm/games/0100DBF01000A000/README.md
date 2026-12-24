@@ -33,6 +33,12 @@ With a user picture and the 376 shaders (from the bundle rewritten into the layo
 
 - 60 fps, the game's own: it presents every frame (interval 1) and paces itself; the profile only sets `present_interval display`. The player found the game's speed right at 60.
 
+## Fill (picture shape)
+
+Game settings > Display offers **Fill the screen** on 1.0.0 through 14 `aspect_plan` rows; `game.tsv` tells what they do. The shape the renderer is set up with (`main+0x15a840`) becomes the screen's, and the camera of the drawn picture (`main+0x160f80`) keeps the width of its view on a taller screen, so more shows above and below.
+
+Seen on a Lenovo TB323FU (3040x1904, 1.6:1) on 2026-12-24: title, menus, vehicle choice, junk yard, driving in Downtown Paradise, a crash, the pause pages and the map fill the screen, and the player's car is as wide on the screen as before and keeps its shape. What is laid out in 2D (menus, HUD, films) is drawn about 11 % taller. Open: a whole race, Showtime, split screen, Big Surf Island, and a screen wider than 16:9 (the rows are written for it, none was tried).
+
 ## Memory
 
 - The memory keys are the survey's (`dm/games/profile_guess.py`); the NPDM declares 0 MB of system resource. Footprint peak 2,695 MiB in races.

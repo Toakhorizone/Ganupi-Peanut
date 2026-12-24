@@ -40,7 +40,7 @@ Games tuned and tested in Ganupi Native, on a Lenovo tablet (TB323FU, 3040x1904)
 | Game | Version | What Ganupi adds |
 |---|---|---|
 | Animal Crossing: New Horizons | 3.0.3 | **Fill**: the game draws the screen's own shape (1724x1080 docked on a 16:10 screen) instead of a stretched 16:9, round shapes kept round, 60 fps |
-| Burnout Paradise Remastered | 1.0.0 | Measured over 8 min of driving in Paradise City: **60 fps** in every 5 s, up to 4,271 draws a frame (GPU at most 3.4 ms, CPU at most 7.1 ms a frame); races not measured |
+| Burnout Paradise Remastered | 1.0.0 | **Fill**: menus, map and driving full screen, more road and sky in view and the cars in their right shape. Measured over 8 min of driving in Paradise City: **60 fps** in every 5 s, up to 4,271 draws a frame (GPU at most 3.4 ms, CPU at most 7.1 ms a frame); races not measured |
 | Captain Tsubasa 2: World Fighters | 1.0.6 | **Fewer hitches**: frames of 50 ms or more down from 65 to 45 over the same path; 59.5 fps on average on the pitch; **Fill** for the 3D view, menus and HUD (movies keep their own shape) |
 | Crash Bandicoot 4: It's About Time | 1.2 | **Fill**: menus, story scenes, the first level and the pause menu full screen at its own 30 fps, more of the level in view above and below. Later levels are not tested |
 | Demon Slayer -Kimetsu no Yaiba- The Hinokami Chronicles 2 | 1.80 | Measured in battles: **60 fps** (59.7 on average, 59.3 at the lowest over 10 s), GPU 7.2 ms a frame at 0.75x and 8.5 ms at 1x; shaders prepared once on the first start |

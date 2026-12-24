@@ -33,3 +33,27 @@ shader_note	Burnout Paradise Remastered shaders (main and SHADERS.BNDL)
 
 # ---- Frame rate ----
 present_interval	display
+
+# ---- Picture shape ----
+# GANUPI begin: picture shapes (aspect_plan, dm/host/aspect_plan.h): Game settings > Display > Fill
+# The renderer takes the picture's shape as a float once, when it is set up (main+0x15a840, s0), and keeps it in main's data (main+0xd6bd18), where every camera reads it.
+# 1) That function starts in the zeros after the code (main+0x967100): s0 becomes the screen's shape
+aspect_plan	74570fa2709ed714006cd65c42a97dc6	code_30322014	m0x15a840	ff8302d1
+aspect_plan	74570fa2709ed714006cd65c42a97dc6	shape_movz_8	m0x967100	00000000
+aspect_plan	74570fa2709ed714006cd65c42a97dc6	shape_movk_8	m0x967104	00000000
+aspect_plan	74570fa2709ed714006cd65c42a97dc6	code_0001271e	m0x967108	00000000
+aspect_plan	74570fa2709ed714006cd65c42a97dc6	code_ff8302d1	m0x96710c	00000000
+aspect_plan	74570fa2709ed714006cd65c42a97dc6	code_cdcddf17	m0x967110	00000000
+# 2) The camera of the drawn picture (main+0x160f80) works out the height of its view from its width with 16/9, then takes the shape of 1) and works out the width again, so a taller screen
+#    would lose its sides. The 16/9 made there becomes the screen's shape when that is taller (main+0x967120): the width of the view stays and more shows above and below. On a wider
+#    screen it stays 16/9: the height stays and more shows at the sides
+# Seen on a Lenovo TB323FU (3040x1904, 1.6:1) on 2026-12-24 (peanuts/aspect-tested.tsv)
+aspect_plan	74570fa2709ed714006cd65c42a97dc6	code_53182014	m0x160fd4	28c79152
+aspect_plan	74570fa2709ed714006cd65c42a97dc6	shape_movz_8	m0x967120	00000000
+aspect_plan	74570fa2709ed714006cd65c42a97dc6	shape_movk_8	m0x967124	00000000
+aspect_plan	74570fa2709ed714006cd65c42a97dc6	code_29c79152	m0x967128	00000000
+aspect_plan	74570fa2709ed714006cd65c42a97dc6	code_69fca772	m0x96712c	00000000
+aspect_plan	74570fa2709ed714006cd65c42a97dc6	code_1f01096b	m0x967130	00000000
+aspect_plan	74570fa2709ed714006cd65c42a97dc6	code_0831891a	m0x967134	00000000
+aspect_plan	74570fa2709ed714006cd65c42a97dc6	code_a9e7df17	m0x967138	00000000
+# GANUPI end
