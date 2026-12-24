@@ -32,6 +32,11 @@ public final class MoveFilesJvmTest {
     public static void main(String[] args) throws IOException {
         File t = new File(args[0]), old = new File(t, "a/Ganupi/built"), now = new File(t, "b/Ganupi/built"), stage = new File(t, "b/Ganupi/.moving");
 
+        // a folder nothing has made yet (a game's first build): the nearest one above it that is there
+        File base = new File(t, "c/Ganupi/built"), work = new File(base, "New Game/0100000000000002-work");
+        ok(base.mkdirs() && MoveFiles.existing(work).equals(base) && MoveFiles.existing(work).getUsableSpace() > 0, "two folders missing");
+        ok(work.mkdirs() && MoveFiles.existing(work).equals(work), "there: itself");
+
         // the same storage: a rename
         File g = game(old, "One"), to = new File(now, "One");
         long[] sum = {0};

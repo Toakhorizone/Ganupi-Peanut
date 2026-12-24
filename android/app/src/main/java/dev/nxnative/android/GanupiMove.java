@@ -114,7 +114,7 @@ public final class GanupiMove {
         if (p.games.isEmpty() && p.home == null) { p.why = "Everything is in this folder already."; return p; }
         long there = device(to), here = device(p.home != null ? p.home : p.builds.get(0));
         p.far = there != here || there < 0;
-        p.room = existing(to).getUsableSpace();
+        p.room = MoveFiles.existing(to).getUsableSpace();
         p.full = p.far && p.room < p.bytes + (256L << 20);
         if (p.full) p.why = "Not enough room there: " + SaveStore.size(p.bytes) + " is needed, and " + SaveStore.size(p.room) + " is free.";
         return p;
@@ -122,10 +122,8 @@ public final class GanupiMove {
 
     private static boolean inside(String path, File dir) { return path.startsWith(dir.getPath() + "/"); }
 
-    private static File existing(File f) { while (!f.exists() && f.getParentFile() != null) f = f.getParentFile(); return f; }
-
     private static long device(File f) {
-        try { return Os.stat(existing(f).getPath()).st_dev; } catch (ErrnoException e) { return -1; }
+        try { return Os.stat(MoveFiles.existing(f).getPath()).st_dev; } catch (ErrnoException e) { return -1; }
     }
 
     private static String games(int n) { return n == 1 ? "1 game" : n + " games"; }

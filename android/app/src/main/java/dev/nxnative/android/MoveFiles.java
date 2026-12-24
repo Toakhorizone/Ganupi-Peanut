@@ -42,6 +42,9 @@ final class MoveFiles {
         try { return f.getCanonicalPath().replace(File.separatorChar, '/'); } catch (IOException e) { return f.getAbsolutePath().replace(File.separatorChar, '/'); }
     }
 
+    /** The path itself, or the nearest folder above it that is there: where a question about its storage (free space, device) can be asked */
+    static File existing(File f) { while (!f.exists() && f.getParentFile() != null) f = f.getParentFile(); return f; }
+
     /** The bytes of a file or a folder's files */
     static long size(File f) {
         if (!f.isDirectory()) return f.length();

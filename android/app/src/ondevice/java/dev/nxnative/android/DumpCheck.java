@@ -111,7 +111,7 @@ final class DumpCheck {
     private static String space(Result r, boolean needFree) {
         File dump = r.dump;
         r.work = workOf(dump, r.titleId);
-        File probe = r.work.isDirectory() ? r.work : r.work.getParentFile();
+        File probe = MoveFiles.existing(r.work);   // GANUPI: a game's first build has neither its work folder nor its folder in built yet, and StatFs refuses a path that is not there
         try {
             r.free = new StatFs(probe.getPath()).getAvailableBytes();
         } catch (IllegalArgumentException e) {

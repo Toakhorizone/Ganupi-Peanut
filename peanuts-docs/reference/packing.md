@@ -590,6 +590,14 @@
 - **Check:** `peanuts/tests/test_kits.py` (`test_no_dead_end_after_the_notification`).
 - **Found on:** the 0.1.10 release (a Thor Max player who could not build any game), [issue #1377](https://github.com/igawa6/peanuts-native/issues/1377). Applies to every game's first build on a remote APK.
 
+### A game's first build stopped at once: the free space of its folder could not be read (Ganupi)
+
+- **Symptom:** the first Build of a game stops within a second with "The app cannot check the free space next to the game files. Check that All files access is on for the app." although the access is on; Details says "Cannot read the free space of …/Ganupi/built/<the game's name>." Build again works. In a build queue every new game after the first stops the same way.
+- **Cause:** since a build's work folder is in the game's own folder in `built` (`BuildFolders.workOf`), a new game has neither. `DumpCheck.space` asked the storage of the work folder's parent, one folder up, and `StatFs` throws for a path that is not there. The launcher makes the game's folder a little later (the game's `graphics.ini`), so the second try passed.
+- **Fix:** general. `DumpCheck` asks the nearest folder above that is there (`MoveFiles.existing`, the helper the Ganupi folder's move already used).
+- **Check:** `peanuts/tests/test_ganupi_move.py` (`MoveFilesJvmTest`: two folders missing; `test_free_space_before_the_first_build`). On the tablet with the fix: Super Smash Bros. Ultimate, second in a queue with its folder missing, went past the check and built on.
+- **Found on:** five games queued on a Lenovo Legion Tab with 1.3.5.4 (2026-12-23): all five stopped at their first try. Applies to every game that was not built before.
+
 ### A game whose capture start misses a few run-time shaders could never be built (Android)
 
 - **Symptom:** every Build of a game that compiles its shaders at run time ends with "Finishing graphics setup stopped with 3 shaders still missing, so some text or graphics may not show. Tap Retry.", and so does every Retry, though the pack was made. The build log says `runtime shaders: only 28 of 31 captured; re-running the job with those`, and on a Retry `runtime shaders: 3 missing from the pack …: capturing` with no capture start after it.

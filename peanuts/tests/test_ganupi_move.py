@@ -49,6 +49,10 @@ class Move(unittest.TestCase):
     def test_the_new_place_is_kept(self):
         self.assertIn('dev.peanuts.PeanutsPrefs.ganupiDir(c)', read('nxnative/android/GanupiHome.java').split('public static File home(Context c) {', 1)[1][:200])
 
+    def test_free_space_before_the_first_build(self):
+        check = (REPO / 'android/app/src/ondevice/java/dev/nxnative/android/DumpCheck.java').read_text(encoding='utf-8')
+        self.assertIn('File probe = MoveFiles.existing(r.work);', check, "a game's first build: its folder in built is not made yet, and StatFs throws for a path that is not there")
+
     def test_where_it_is_asked(self):
         ui = read('peanuts/ui/LibraryFolders.java')
         self.assertEqual(ui.count('GanupiMove.ask('), 3, 'Move, another build folder, Make default')
