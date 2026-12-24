@@ -55,6 +55,7 @@ public final class SettingsHelp {
         put(m, "Output resolution", "The size of the finished picture for your screen, which the upscaler makes from the game's smaller one. The screen's own hardware scales it on to the whole screen, so a smaller size is lighter on the GPU and the battery. From the next start.", "Screen");
         put(m, "Upscaler", "How the game's picture is scaled up to the screen. FSR and SGSR also sharpen it, the plain filters only scale.", "SGSR 1");
         put(m, "FSR sharpness", "How strongly FSR sharpens the picture. Higher is crisper and can show hard edges.", "Default");
+        put(m, "Texture filtering", "Keeps roads, floors and grass sharp into the distance in every game. The resolution stays the same, and it costs the GPU very little. A game that asks for more keeps its own. The in-game panel changes it live.", "8x");   // GANUPI
         put(m, "CRT filter", "Draws the picture as a CRT shows it: scanlines, and for the CRT looks an aperture-grille mask and a vignette, curved as well. A game can have its own, and the quick menu changes it live.", "Off");
         put(m, "CRT filter on the bottom screen", "Draws the same CRT filter look on a game's companion screen on the bottom screen too, live. Android 13 and later; not on the companion beside the game.", "Off");
         put(m, "Dynamic resolution", "Lets a game draw smaller while a scene is heavy, so its frame rate holds.", "40%");

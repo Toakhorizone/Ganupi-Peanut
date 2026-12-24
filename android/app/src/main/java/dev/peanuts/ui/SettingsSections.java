@@ -89,7 +89,7 @@ public final class SettingsSections {
                     new Group("Driver", r("GPU driver", "driver")),
                     // GANUPI: in a game's Graphics order (GameAreas): Picture preset and Display as there; Dynamic resolution under Speed
                     new Group("Picture", r("Resolution", "resolution"), r("Picture preset", "upscale"), r("Console mode", "docked"), r("Resolution scale", "scale"), r("Upscaler", "upscale"),
-                            r("Output resolution", "upscale"), r("FSR sharpness", "contrast"), r("Display", "display"), r("CRT filter", "crt"), r("CRT filter on the bottom screen", "crt")),
+                            r("Output resolution", "upscale"), r("FSR sharpness", "contrast"), r("Display", "display"), r("Texture filtering", "contrast"), r("CRT filter", "crt"), r("CRT filter on the bottom screen", "crt")),
                     new Group("Speed", r("Frame rate cap", "gauge"), r("Dynamic resolution", "dynamic"), r("Frame generation", "frame-gen"), r("Use fast cores", "cores"), r("Overlay", "list"))),
             new Section("controls", "Controls", "controller", DEFAULTS,
                     new Group("Controllers", r("Controllers", "controller")),

@@ -69,6 +69,7 @@ The live lines on this tab (the frame rate now) refresh twice a second while it 
 
 - **Resolution**: the same choice as on the game page. For some games the window changes at once and the 3D picture at the next start; a line says which.
 - **Picture**: **Fit** or **Stretch**, **Size** 50 to 100 % in 5 % steps (the picture shrinks with its shape kept and black around it), and **Position (this screen)**: Top, Centre, Bottom.
+- **Texture filtering**: The game's own, 4x, 8x or 16x, from the next frame, for every game ([Settings: Performance](Settings-Performance.md#texture-filtering)).
 - **Overlay**: the master switch and one switch per item.
 
 ### Cheats

@@ -30,6 +30,14 @@ Not every game shows every row. A row appears only when the game's profile has t
 - **FSR sharpness** (shown only with FSR 1): Off, Softer, Soft, Default, Max. Default: Default.
 - **A game on the DLSS stand-in** has its own Upscaler list instead: **GSR 2 (smooth images)**, **FSR 1 (sharp, fast)**, **Bilinear (fastest, softest)**, **FSR 3.1 (sharp, steady)**, with **Motion clarity** and a sharpness row where the mode has them.
 
+### Texture filtering
+<!-- GANUPI: TextureFilter -->
+- **What it does:** keeps the textures of roads, floors, walls and grass sharp where they run away from you into the distance (anisotropic filtering). It does not change the resolution or the size of the textures.
+- **Choices:** The game's own, 4x, 8x (recommended), 16x (sharpest far away). A game that asks for more by itself keeps its own.
+- **Default:** 8x.
+- **When to toggle:** choose The game's own if a surface shimmers or looks wrong in one game. 16x is sharper far away, but can smooth the grain of a surface close by.
+- **What to expect:** very little work for the GPU (0.1 ms a frame at most on a Snapdragon 8 Elite Gen 5). It counts for every game; the in-game panel's Display tab changes it from the next frame.
+
 ### CRT filter
 <!-- PEANUTS: the CRT filter (CrtFilter) -->
 - **What it does:** draws the picture as a CRT shows it. The choices:

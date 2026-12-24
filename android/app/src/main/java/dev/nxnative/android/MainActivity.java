@@ -445,6 +445,12 @@ public final class MainActivity extends Activity {
         sharpRow = new Ui.Setting(this, "✨", "FSR sharpness", v -> pick("FSR sharpness", GameUpscaler.SHARP_NAMES, GameUpscaler.sharpIndex(GameUpscaler.sharp(this)),
                 w -> GameUpscaler.sharpDefault(this, GameUpscaler.SHARPS[w]))).chevron(this);
         perf.addView(sharpRow.view);
+        Ui.Setting tex = new Ui.Setting(this, "✨", "Texture filtering", null).chevron(this);   // GANUPI: for every game (TextureFilter)
+        tex.view.setOnClickListener(v -> new dev.peanuts.ui.Sheet(this).setTitle("Texture filtering")
+                .setSingleChoiceItems(TextureFilter.NAMES, TextureFilter.index(this), (d, w) -> { TextureFilter.pick(this, w); tex.value(TextureFilter.label(w)); d.dismiss(); })
+                .setNegativeButton("Cancel", null).show());
+        tex.value(TextureFilter.label(TextureFilter.index(this)));
+        perf.addView(tex.view);
         Ui.Setting crt = new Ui.Setting(this, "📼", "CRT filter", null).chevron(this);   // PEANUTS: the default for every game (CrtFilter)
         crt.view.setOnClickListener(v -> new dev.peanuts.ui.Sheet(this).setTitle("CRT filter")
                 .setSingleChoiceItems(CrtFilter.MODES, CrtFilter.mode(this), (d, w) -> { CrtFilter.modeDefault(this, w); crt.value(CrtFilter.label(w)); d.dismiss(); })
