@@ -164,6 +164,156 @@ step_word	277178b7dba1b6d4949a84778d4abc58	5400004d	b.le done (+8)      not set
 step_word	277178b7dba1b6d4949a84778d4abc58	1e204206	fmov s6,s16         a fixed scale: no dynamic multiplier
 step_b	277178b7dba1b6d4949a84778d4abc58	0xd5d84	back
 step_put	277178b7dba1b6d4949a84778d4abc58	0xd5d80	b:at_d5d80	dynamic resolution only at render scale 1.0
+# GANUPI: the same stubs for update 1.5.0 (v786432), whose sdk and subsdk0 are 1.4.3's: each place found by its instructions and compared with 1.4.3's surroundings
+step_site	e14feff36cc9362c59b5c36d4d51fcc9	0x3203bc	09604139
+step_label	e14feff36cc9362c59b5c36d4d51fcc9	at_3203bc
+step_adrp	e14feff36cc9362c59b5c36d4d51fcc9	x16	state	the frame step state page
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	bd400200	ldr s0,[x16]           target fps
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	1e202008	fcmp s0,#0.0
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	54000680	b.eq off (+52)        target 0: original path
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	b9403e02	PEANUTS: ldr w2,[x16,#0x3c]   elapsed-time mode
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	350001e2	cbnz w2,elapsed (+15)
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	b9402202	ldr w2,[x16,#0x20]     step in vsyncs
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	340001a2	cbz w2,elapsed (+13)   not decided yet: by the measured frame time
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	1e230041	ucvtf s1,w2
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	1e27d003	fmov s3,#30.0
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	1e211872	fdiv s18,s3,s1
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	1e322a52	fadd s18,s18,s18       fps = 60 / step
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	bd002412	str s18,[x0,#0x24]     float fps
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	52800785	mov w5,#60
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	1ac208a5	udiv w5,w5,w2
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	b9005005	str w5,[x0,#0x50]      integer fps
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	f9401a04	ldr x4,[x16,#0x30]
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	8b224084	add x4,x4,w2,uxtw
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	f9001a04	str x4,[x16,#0x30]     vsyncs stepped
+step_b	e14feff36cc9362c59b5c36d4d51fcc9	0x3204b4	the original epilogue
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	f9406c22	elapsed: ldr x2,[x1,#0xd8]  last frame time in 19.2 MHz ticks
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	9e630041	ucvtf d1,x2
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	529f0003	mov w3,#0xf800
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	72a02483	movk w3,#0x124,lsl #16 (19,200,000)
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	1e630062	ucvtf d2,w3
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	1e621821	fdiv d1,d1,d2          elapsed seconds
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	b9400604	ldr w4,[x16,#4]        movie flag
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	1e27d003	fmov s3,#30.0
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	7100009f	cmp w4,#0
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	1e201c60	fcsel s0,s3,s0,ne      cap = movie ? 30 : target
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	1e22c000	fcvt d0,s0
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	1e6e1003	fmov d3,#1.0
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	1e601864	fdiv d4,d3,d0          shortest step 1 / cap
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	1e65d005	fmov d5,#15.0
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	1e651865	fdiv d5,d3,d5          longest step 1 / 15
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	fd400606	ldr d6,[x16,#8]        lead
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	1e663827	fsub d7,d1,d6
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	1e6448e7	fmax d7,d7,d4
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	1e6558e7	fmin d7,d7,d5          step = clamp(elapsed - lead)
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	1e6728c6	fadd d6,d6,d7
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	1e6138c6	fsub d6,d6,d1          lead += step - elapsed
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	2f00e410	movi d16,#0
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	1e7048c6	fmax d6,d6,d16
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	1e6a1011	fmov d17,#0.25
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	1e7158c6	fmin d6,d6,d17         lead in [0, 0.25]
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	fd000606	str d6,[x16,#8]
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	1e671872	fdiv d18,d3,d7         fps = 1 / step
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	1e624252	fcvt s18,d18
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	bd002412	str s18,[x0,#0x24]     float fps
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	1e380245	fcvtzs w5,s18
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	b9005005	str w5,[x0,#0x50]      integer fps
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	fd400e13	ldr d19,[x16,#0x18]
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	1e672a73	fadd d19,d19,d7
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	fd000e13	str d19,[x16,#0x18]    game seconds stepped
+step_b	e14feff36cc9362c59b5c36d4d51fcc9	0x3204b4	the original epilogue
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	39416009	off: ldrb w9,[x0,#0x58]   the original
+step_b	e14feff36cc9362c59b5c36d4d51fcc9	0x3203c0	back
+step_put	e14feff36cc9362c59b5c36d4d51fcc9	0x3203bc	b:at_3203bc	frame step by elapsed time on Android or until the host decides a whole-vsync step (0 = original interval logic)
+step_site	e14feff36cc9362c59b5c36d4d51fcc9	0x31fc84	605242bd
+step_site	e14feff36cc9362c59b5c36d4d51fcc9	0x31fc9c	00d8215e
+step_label	e14feff36cc9362c59b5c36d4d51fcc9	at_31fc84
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	a9bf47f0	stp x16,x17,[sp,#-16]!
+step_adrp	e14feff36cc9362c59b5c36d4d51fcc9	x16	state	the frame step state page
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	b9400211	ldr w17,[x16]
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	34000071	cbz w17,off (+12)
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	bd422660	ldr s0,[x19,#0x224]    float fps
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	14000003	b done (+12)
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	bd425260	off: ldr s0,[x19,#0x250]  integer fps
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	5e21d800	scvtf s0,s0
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	a8c147f0	done: ldp x16,x17,[sp],#16
+step_b	e14feff36cc9362c59b5c36d4d51fcc9	0x31fc88	back
+step_put	e14feff36cc9362c59b5c36d4d51fcc9	0x31fc84	b:at_31fc84	game step reads the float fps (original integer fps and scvtf when off)
+step_put	e14feff36cc9362c59b5c36d4d51fcc9	0x31fc9c	d503201f	scvtf moved into the stub at the load
+step_site	e14feff36cc9362c59b5c36d4d51fcc9	0x3cd1ac	c05242bd
+step_site	e14feff36cc9362c59b5c36d4d51fcc9	0x3cd1b8	00d8215e
+step_label	e14feff36cc9362c59b5c36d4d51fcc9	at_3cd1ac
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	a9bf47f0	stp x16,x17,[sp,#-16]!
+step_adrp	e14feff36cc9362c59b5c36d4d51fcc9	x16	state	the frame step state page
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	b9400211	ldr w17,[x16]
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	34000071	cbz w17,off (+12)
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	bd4226c0	ldr s0,[x22,#0x224]    float fps
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	14000003	b done (+12)
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	bd4252c0	off: ldr s0,[x22,#0x250]  integer fps
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	5e21d800	scvtf s0,s0
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	a8c147f0	done: ldp x16,x17,[sp],#16
+step_b	e14feff36cc9362c59b5c36d4d51fcc9	0x3cd1b0	back
+step_put	e14feff36cc9362c59b5c36d4d51fcc9	0x3cd1ac	b:at_3cd1ac	game step reads the float fps (original integer fps and scvtf when off)
+step_put	e14feff36cc9362c59b5c36d4d51fcc9	0x3cd1b8	d503201f	scvtf moved into the stub at the load
+step_site	e14feff36cc9362c59b5c36d4d51fcc9	0x1071f14	0820201e0a04081f
+step_label	e14feff36cc9362c59b5c36d4d51fcc9	at_1071f14
+step_adrp	e14feff36cc9362c59b5c36d4d51fcc9	x8	state	the frame step state page
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	b9400108	ldr w8,[x8]
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	340001a8	cbz w8,off (+52)
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	1e202028	fcmp s1,#0.0
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	54000101	b.ne go
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	785fa308	ldurh w8,[x24,#-6]
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	7100151f	cmp w8,#5
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	540000a1	b.ne go
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	785f8308	ldurh w8,[x24,#-8]
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	7100151f	cmp w8,#5
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	54000041	b.ne go
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	1e2e1008	fmov s8,#1.0
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	1f08040a	go: fmadd s10,s0,s8,s1
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	1e202008	fcmp s0,#0.0
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	14000003	b end
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	1e202008	off: the original fcmp s0,#0.0
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	1f08040a	fmadd s10,s0,s8,s1
+step_b	e14feff36cc9362c59b5c36d4d51fcc9	0x1071f1c	end: back
+step_put	e14feff36cc9362c59b5c36d4d51fcc9	0x1071f14	b:at_1071f14,d503201f	D-pad menu fade starts at full rate under fractional steps (FPSLocker)
+step_site	e14feff36cc9362c59b5c36d4d51fcc9	0xbac404	61a24039
+step_label	e14feff36cc9362c59b5c36d4d51fcc9	at_bac404
+step_adrp	e14feff36cc9362c59b5c36d4d51fcc9	x16	state	the frame step state page
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	b9400210	ldr w16,[x16]          target fps
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	34000070	cbz w16,off
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	52800021	mov w1,#1
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	14000002	b end
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	3940a261	off: ldrb w1,[x19,#0x28]
+step_b	e14feff36cc9362c59b5c36d4d51fcc9	0xbac408	end: back
+step_put	e14feff36cc9362c59b5c36d4d51fcc9	0xbac404	b:at_bac404	swapchain argument 1 when on (FPSLocker)
+step_site	e14feff36cc9362c59b5c36d4d51fcc9	0x1423ec	08d0a8524008251e6108241e0401271e
+step_site	e14feff36cc9362c59b5c36d4d51fcc9	0x1424ac	062940bd
+step_label	e14feff36cc9362c59b5c36d4d51fcc9	at_1423ec
+step_adrp	e14feff36cc9362c59b5c36d4d51fcc9	x8	state	the frame step state page
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	bd401106	ldr s6,[x8,#0x10]   render scale
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	1e250840	fmul s0,s2,s5       (original)
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	1e240861	fmul s1,s3,s4       (original)
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	1e2020c8	fcmp s6,#0.0
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	5400006d	b.le skip (+12)     not set
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	1e260800	fmul s0,s0,s6
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	1e260821	fmul s1,s1,s6
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	52a8d008	skip: mov w8,#0x46800000 (original)
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	1e270104	fmov s4,w8          (original)
+step_b	e14feff36cc9362c59b5c36d4d51fcc9	0x1423fc	back
+step_put	e14feff36cc9362c59b5c36d4d51fcc9	0x1423ec	b:at_1423ec	view render size x the host render scale (1.0 = original)
+step_render_scale	e14feff36cc9362c59b5c36d4d51fcc9
+step_label	e14feff36cc9362c59b5c36d4d51fcc9	at_1424ac
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	bd402906	ldr s6,[x8,#0x28] (original: the dynamic multiplier); x8 is dead after it
+step_adrp	e14feff36cc9362c59b5c36d4d51fcc9	x8	state	the frame step state page
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	bd401107	ldr s7,[x8,#0x10]
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	1e2e1010	fmov s16,#1.0
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	1e3020e0	fcmp s7,s16
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	54000080	b.eq done (+16)     scale 1: the game's dynamic resolution
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	1e2020e8	fcmp s7,#0.0
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	5400004d	b.le done (+8)      not set
+step_word	e14feff36cc9362c59b5c36d4d51fcc9	1e204206	fmov s6,s16         a fixed scale: no dynamic multiplier
+step_b	e14feff36cc9362c59b5c36d4d51fcc9	0x1424b0	back
+step_put	e14feff36cc9362c59b5c36d4d51fcc9	0x1424ac	b:at_1424ac	dynamic resolution only at render scale 1.0
 # How general each patch is and could be (dm/tools/docs_patches.py "Binding", listed in docs/agents/game-patches.md): what, its binding now, the loosest it could have (goal),
 # purpose, why; blocked or kept: why the gap stays open (cannot close yet, or left open on purpose); checked: what was checked on game files (else a judgement)
 binding	what=60 fps frame step and render scale	now=build	goal=game	purpose=frame rate	why=the game's own timing object	blocked=frame-step stubs have no function-matched form yet

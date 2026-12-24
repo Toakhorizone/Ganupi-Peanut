@@ -17,8 +17,9 @@ pad_layout	full
 
 # ---- Versions ----
 build	v720896	1.4.3	main=277178b7dba1b6d4949a84778d4abc58	subsdk0=f39f4c431234c72eb520cfdd1001bbcf	sdk=574284b40c06cf1821a44857939083be
+build	v786432	1.5.0	main=e14feff36cc9362c59b5c36d4d51fcc9	subsdk0=f39f4c431234c72eb520cfdd1001bbcf	sdk=574284b40c06cf1821a44857939083be
 package	v720896
-shader_versions	v720896
+shader_versions	v720896 v786432
 
 # ---- Files ----
 modules	main subsdk0 sdk
@@ -37,6 +38,8 @@ mem_stack	0x10000000
 app_pool	0xCD500000
 
 # ---- Graphics ----
+# Observed at boot: "depth mode near=-w (GL)". Without this row the first start prepared all 21026 programs for the other mode, and the second start did it again
+depth_mode	gl
 # Streamed textures are written by the CPU straight into pool memory (already in GPU layout) and published with nvnMemoryPoolFlushMappedRange (hle_nvn.c ft_add)
 # Android too, with texture follow on: the terrain's 260x260 RG8 tiles are tracked through these keys, so the mips the GPU renders into them are written back into
 # their storage (vka_tex.c tiled_wb_kind), which the game's own CPU copy moves. Taken by the follow rule alone they get no write-back, and the ground turns dark

@@ -1,6 +1,6 @@
 # The Legend of Zelda: Tears of the Kingdom (`0100F2C0115B6000`)
 
-Update 1.4.3 (v720896) over the base game, SDK 20.5.22. Nintendo EPD's engine (sead / agl / gsys, NintendoWare G3d2 / Ui2d / Vfx2, Havok) on NVN. Modules `main`, `subsdk0` (the movie library) and `sdk`; `subsdk0` and `sdk` are the same builds as Breath of the Wild 1.9.0's ([01007EF00011E000](../01007EF00011E000/README.md)). Plays on the iPhone; 60 fps (30 on the Switch) through the host's frame step.
+Update 1.4.3 (v720896) over the base game, SDK 20.5.22. Nintendo EPD's engine (sead / agl / gsys, NintendoWare G3d2 / Ui2d / Vfx2, Havok) on NVN. Modules `main`, `subsdk0` (the movie library) and `sdk`; `subsdk0` and `sdk` are the same builds as Breath of the Wild 1.9.0's ([01007EF00011E000](../01007EF00011E000/README.md)). Plays on the iPhone; 60 fps (30 on the Switch) through the host's frame step. <!-- GANUPI --> Update 1.5.0 (v786432) is registered too: [Update 1.5.0](#update-150).
 
 ## What it needs
 
@@ -51,6 +51,17 @@ Game-specific findings. The general host changes they led to are listed under [F
 - About one draw per 8-bit index widening, up to a dozen widenings a frame on the title and load screens, no pass split (log line `8-bit index GPU expansion`).
 - Its 14,766 vertex shaders have no transform feedback.
 - Attachment loads and stores per frame on the Mac went from 1,100 to 700 MB once an inline uniform update inside a render pass stopped ending the pass ([development.md, Power](../../../peanuts-docs/development/development.md#power)).
+
+## Update 1.5.0
+
+<!-- GANUPI -->
+- `main` is new (`e14feff3…`); `subsdk0` and `sdk` are 1.4.3's builds, so the SDK-wide rules apply as they are.
+- The frame step stubs of [`patches.tsv`](patches.tsv) have a second set of rows. Each place was found by its instructions; the three of the step and its first reader keep 1.4.3's distances (`main+0x3203bc`, reader at -0x738, epilogue at +0xf8).
+- Its 28,669 shaders, their facts and their 20,016 pairs are 1.4.3's. Two layout archives only carry another product number in their names, so `shader_map.tsv` tags their rows with the version.
+- No Fill: `aspect_plan` has no rows for this build.
+- Seen on the Lenovo TB323FU (Snapdragon 8 Elite Gen 5, Adreno 840), Turnip v27.0.0-R4, 2026-12-24, Ganupi Native 1.3.7.8: the opening scenes, the caves beneath Hyrule Castle, the system page, saving and loading. 30 frames a second at a cap of 30 and 60 at a cap of 60. From one save, the stick held for 2.5 seconds brings Link to the same place at both: game time is real time.
+- The first start took 146 seconds to prepare its 21,026 programs, and the second start did it again (108 seconds): prepared for near = 0, while the game sets near = -w. `depth_mode gl` in `game.tsv` names the mode.
+- Open: the Great Sky Island and everything after it, long play, Qualcomm's driver.
 
 ## Command memory
 
