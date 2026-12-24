@@ -1,0 +1,21 @@
+#version 450
+// GANUPI: Snapdragon frame generation (vka_fg_qcom.c), once per game frame: the points of the HUD, at full size. The same colour at the same place in both game frames, and
+// the points around of that colour too, with an edge beside it: letters and icons, whatever moves behind them. A plain surface that moves is no HUD: it has no edge there.
+// The edge is asked for first, in one of the two frames: most of a picture has none, and the other frame's points around are read only where there is one
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(binding = 0) uniform sampler2D a;
+layout(binding = 1) uniform sampler2D b;
+layout(binding = 2) uniform writeonly image2D dst;
+float dif(vec3 x, vec3 y) { vec3 d = abs(x - y); return 255.0 * (d.x + d.y + d.z); }
+void main() {
+    ivec2 q = ivec2(gl_GlobalInvocationID.xy), n = imageSize(dst);
+    if (any(greaterThanEqual(q, n))) return;
+#define AROUND(k) clamp(q + 2 * ivec2((k < 4 ? k : k + 1) % 3 - 1, (k < 4 ? k : k + 1) / 3 - 1), ivec2(0), n - 1)
+    vec3 c = texelFetch(a, q, 0).rgb; float s = dif(c, texelFetch(b, q, 0).rgb), w = 1.0, edge = 0.0;
+    if (s <= 4.5) {
+        vec3 v[8];
+        for (int k = 0; k < 8; k++) { v[k] = texelFetch(a, AROUND(k), 0).rgb; edge = max(edge, dif(v[k], c)); }
+        if (edge > 60.0) for (int k = 0; k < 8; k++) if (dif(v[k], c) < 40.0) { s += dif(v[k], texelFetch(b, AROUND(k), 0).rgb); w += 1.0; }
+    }
+    imageStore(dst, q, vec4(s < 1.5 * w && edge > 60.0 ? 1.0 : 0.0));
+}

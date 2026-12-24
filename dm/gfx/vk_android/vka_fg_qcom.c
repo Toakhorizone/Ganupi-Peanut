@@ -3,8 +3,8 @@
 //   2. OpenGL ES: glTexEstimateMotionQCOM on the luma of the last two frames: one vector per 8x8 block, ~1 ms at 960x600 on the Adreno 840. No Vulkan driver exposes this engine
 //      (Turnip none of it, Qualcomm's own only as VK_NV_optical_flow), the phone's OpenGL ES driver does beside whichever Vulkan driver the game runs on. Both sides use the
 //      same AHardwareBuffers, no copy; the CPU waits order them (the present thread, vka_framegen.c)
-//   3. Vulkan, for each generated frame: the vector of the blocks around each point whose two ends look most alike (qfg_search.comp), without its strays (qfg_smooth.comp),
-//      then the frame itself (qfg_warp.comp)
+//   3. Vulkan, for each generated frame: the vector around each point whose two ends look most alike (qfg_search.comp), without its strays (qfg_smooth.comp), then the frame
+//      itself (qfg_warp.comp), with the HUD left where it is (qfg_still.comp, once per game frame)
 // Qualcomm's ready-made call (GL_QCOM_frame_extrapolation) is not used: glExtrapolateTex2DQCOM of driver V@0842.31 returned noise for every format tried, without a GL error
 #if defined(__ANDROID__) && defined(NX_LSFG)   // (vka_framegen.c's pacing is lsfg/lsfg_pacer.c)
 #include "vka_fg_qcom.h"
@@ -27,13 +27,13 @@
 enum { R8_AHB = 0x38 };   // AHARDWAREBUFFER_FORMAT_R8_UNORM (named from API 34 on)
 
 typedef struct { VkImage img; VkDeviceMemory mem; VkImageView view; VkExtent2D ext; VkFormat fmt; VkDeviceSize size; AHardwareBuffer *ahb; EGLImageKHR egl; GLuint tex; } qimg;
-typedef struct { VkDescriptorSetLayout dsl; VkPipelineLayout pl; VkPipeline pipe; int nsamp; } qpass;
+typedef struct { VkDescriptorSetLayout dsl; VkPipelineLayout pl; VkPipeline pipe; int nsamp, nout; } qpass;
 struct qfg_chain {
     VkExtent2D ext;
-    qimg frame[2], small[2], luma[2], mv, vec[2];   // luma and mv: shared with OpenGL ES
-    qpass down, search, smooth, warp;
+    qimg frame[2], small[2], luma[2], mv, vec[2], mark, still, ink;   // luma and mv: shared with OpenGL ES; mark: what kind of place each 4x4 pixels are; still: where the HUD is; ink: its letters' colour, one point per 32x32 pixels
+    qpass down, search, smooth, stay, warp;
     VkDescriptorPool pool; VkSampler samp;
-    VkDescriptorSet s_luma[2], s_small[2], s_search[2], s_smooth, s_warp[2][QFG_MAX];
+    VkDescriptorSet s_luma[2], s_small[2], s_search[2], s_smooth, s_stay, s_warp[2][QFG_MAX];
     EGLContext ctx; int fresh; uint64_t nmotion, motion_ns, bytes;
 };
 
@@ -165,12 +165,13 @@ static void img_free(qimg *im) {
     memset(im, 0, sizeof *im);
 }
 
-// A pass: nsamp sampled images at bindings 0.., the storage image after them, push bytes of constants
-static int pass_new(qpass *p, const uint32_t *code, size_t bytes, int nsamp, uint32_t push, const char *what) {
-    VkDescriptorSetLayoutBinding b[4];
-    for (int i = 0; i <= nsamp; i++) b[i] = (VkDescriptorSetLayoutBinding){(uint32_t)i, i < nsamp ? VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER : VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, NULL};
-    p->nsamp = nsamp;
-    VkDescriptorSetLayoutCreateInfo dl = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, .bindingCount = (uint32_t)nsamp + 1, .pBindings = b};
+enum { PASS_IMAGES = 7 };
+// A pass: nsamp sampled images at bindings 0.., nout storage images after them, push bytes of constants
+static int pass_new(qpass *p, const uint32_t *code, size_t bytes, int nsamp, int nout, uint32_t push, const char *what) {
+    VkDescriptorSetLayoutBinding b[PASS_IMAGES];
+    for (int i = 0; i < nsamp + nout; i++) b[i] = (VkDescriptorSetLayoutBinding){(uint32_t)i, i < nsamp ? VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER : VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, NULL};
+    p->nsamp = nsamp; p->nout = nout;
+    VkDescriptorSetLayoutCreateInfo dl = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, .bindingCount = (uint32_t)(nsamp + nout), .pBindings = b};
     VkResult r = vk.vkCreateDescriptorSetLayout(V.dev, &dl, NULL, &p->dsl);
     VkPushConstantRange pr = {VK_SHADER_STAGE_COMPUTE_BIT, 0, push};
     VkPipelineLayoutCreateInfo li = {VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, .setLayoutCount = 1, .pSetLayouts = &p->dsl, .pushConstantRangeCount = push ? 1 : 0, .pPushConstantRanges = &pr};
@@ -188,17 +189,17 @@ static void pass_free(qpass *p) {
     if (p->pl) vk.vkDestroyPipelineLayout(V.dev, p->pl, NULL);
     if (p->dsl) vk.vkDestroyDescriptorSetLayout(V.dev, p->dsl, NULL);
 }
-static int set_new(qfg_chain *c, const qpass *p, VkDescriptorSet *s, VkImageView a, VkImageView b, VkImageView d, VkImageView out) {
+static int set_new(qfg_chain *c, const qpass *p, VkDescriptorSet *s, const VkImageView *v) {   // v: the sampled images, then the storage images
     VkDescriptorSetAllocateInfo ai = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO, .descriptorPool = c->pool, .descriptorSetCount = 1, .pSetLayouts = &p->dsl};
     VkResult r = vk.vkAllocateDescriptorSets(V.dev, &ai, s);
     if (r) return FAIL("descriptor set: %d", r);
-    VkImageView in[3] = {a, b, d}; VkDescriptorImageInfo ii[4]; VkWriteDescriptorSet w[4];
-    for (int i = 0; i <= p->nsamp; i++) {
-        ii[i] = (VkDescriptorImageInfo){i < p->nsamp ? c->samp : VK_NULL_HANDLE, i < p->nsamp ? in[i] : out, VK_IMAGE_LAYOUT_GENERAL};
+    VkDescriptorImageInfo ii[PASS_IMAGES]; VkWriteDescriptorSet w[PASS_IMAGES]; int n = p->nsamp + p->nout;
+    for (int i = 0; i < n; i++) {
+        ii[i] = (VkDescriptorImageInfo){i < p->nsamp ? c->samp : VK_NULL_HANDLE, v[i], VK_IMAGE_LAYOUT_GENERAL};
         w[i] = (VkWriteDescriptorSet){VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstSet = *s, .dstBinding = (uint32_t)i, .descriptorCount = 1,
             .descriptorType = i < p->nsamp ? VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER : VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, .pImageInfo = &ii[i]};
     }
-    vk.vkUpdateDescriptorSets(V.dev, (uint32_t)p->nsamp + 1, w, 0, NULL);
+    vk.vkUpdateDescriptorSets(V.dev, (uint32_t)n, w, 0, NULL);
     return 1;
 }
 static int device_ok(void) {
@@ -229,21 +230,25 @@ static int make(qfg_chain *c, int flow_pct, const VkImageView outs[QFG_MAX]) {
         if (!img_new(c, &c->vec[i], sw, sh, VK_FORMAT_R16G16B16A16_SFLOAT, sto, 0, "vectors")) return 0;
         if (!img_new(c, &c->luma[i], mw, mh, VK_FORMAT_R8_UNORM, sto, R8_AHB, "luma")) return 0;
     }
+    if (!img_new(c, &c->still, w, h, VK_FORMAT_R8_UNORM, sto, 0, "HUD") || !img_new(c, &c->mark, sw, sh, VK_FORMAT_R8_UNORM, sto, 0, "marks") ||
+        !img_new(c, &c->ink, (sw + 7) / 8, (sh + 7) / 8, VK_FORMAT_R8G8B8A8_UNORM, sto, 0, "letters")) return 0;
     if (!img_new(c, &c->mv, mw / 8, mh / 8, VK_FORMAT_R16G16B16A16_SFLOAT, 0, AHARDWAREBUFFER_FORMAT_R16G16B16A16_FLOAT, "motion")) return 0;
-    if (!pass_new(&c->down, qfg_down_spv, sizeof qfg_down_spv, 1, 12, "down") || !pass_new(&c->search, qfg_search_spv, sizeof qfg_search_spv, 3, 20, "search") ||
-        !pass_new(&c->smooth, qfg_smooth_spv, sizeof qfg_smooth_spv, 1, 0, "smooth") || !pass_new(&c->warp, qfg_warp_spv, sizeof qfg_warp_spv, 3, 24, "warp")) return 0;
+    if (!pass_new(&c->down, qfg_down_spv, sizeof qfg_down_spv, 1, 1, 12, "down") || !pass_new(&c->search, qfg_search_spv, sizeof qfg_search_spv, 3, 1, 20, "search") ||
+        !pass_new(&c->smooth, qfg_smooth_spv, sizeof qfg_smooth_spv, 3, 3, 4, "smooth") || !pass_new(&c->stay, qfg_still_spv, sizeof qfg_still_spv, 2, 1, 0, "still") ||
+        !pass_new(&c->warp, qfg_warp_spv, sizeof qfg_warp_spv, 6, 1, 24, "warp")) return 0;
     VkSamplerCreateInfo si = {VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO, .magFilter = VK_FILTER_LINEAR, .minFilter = VK_FILTER_LINEAR, .mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST,
         .addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, .addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, .addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE};
-    VkDescriptorPoolSize ps[2] = {{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 48}, {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 16}};
+    VkDescriptorPoolSize ps[2] = {{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 64}, {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 16}};
     VkDescriptorPoolCreateInfo pi = {VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, .maxSets = 16, .poolSizeCount = 2, .pPoolSizes = ps};
     if (vk.vkCreateSampler(V.dev, &si, NULL, &c->samp) || vk.vkCreateDescriptorPool(V.dev, &pi, NULL, &c->pool)) return FAIL("sampler or descriptor pool");
-    VkImageView none = VK_NULL_HANDLE;
-    if (!set_new(c, &c->smooth, &c->s_smooth, c->vec[0].view, none, none, c->vec[1].view)) return 0;
+#define SET(pass, set, ...) set_new(c, &c->pass, &c->set, (const VkImageView[]){__VA_ARGS__})
+    if (!SET(smooth, s_smooth, c->vec[0].view, c->still.view, c->frame[0].view, c->vec[1].view, c->mark.view, c->ink.view) || !SET(stay, s_stay, c->frame[0].view, c->frame[1].view, c->still.view)) return 0;
     for (int i = 0; i < 2; i++) {   // i: the newest frame's index, 1 - i the one before
-        if (!set_new(c, &c->down, &c->s_luma[i], c->frame[i].view, none, none, c->luma[i].view) || !set_new(c, &c->down, &c->s_small[i], c->frame[i].view, none, none, c->small[i].view) ||
-            !set_new(c, &c->search, &c->s_search[i], c->small[1 - i].view, c->small[i].view, c->mv.view, c->vec[0].view)) return 0;
-        for (int g = 0; g < QFG_MAX; g++) if (!set_new(c, &c->warp, &c->s_warp[i][g], c->frame[1 - i].view, c->frame[i].view, c->vec[1].view, outs[g])) return 0;
+        if (!SET(down, s_luma[i], c->frame[i].view, c->luma[i].view) || !SET(down, s_small[i], c->frame[i].view, c->small[i].view) ||
+            !SET(search, s_search[i], c->small[1 - i].view, c->small[i].view, c->mv.view, c->vec[0].view)) return 0;
+        for (int g = 0; g < QFG_MAX; g++) if (!SET(warp, s_warp[i][g], c->frame[1 - i].view, c->frame[i].view, c->vec[1].view, c->still.view, c->mark.view, c->ink.view, outs[g])) return 0;
     }
+#undef SET
     c->fresh = 1;
     return 1;
 }
@@ -257,11 +262,11 @@ qfg_chain *qfg_new(VkExtent2D ext, int flow_pct, const VkImageView outs[QFG_MAX]
 }
 void qfg_free(qfg_chain *c) {
     if (!c) return;
-    pass_free(&c->down); pass_free(&c->search); pass_free(&c->smooth); pass_free(&c->warp);
+    pass_free(&c->down); pass_free(&c->search); pass_free(&c->smooth); pass_free(&c->stay); pass_free(&c->warp);
     if (c->pool) qk.vkDestroyDescriptorPool(V.dev, c->pool, NULL);
     if (c->samp) vk.vkDestroySampler(V.dev, c->samp, NULL);
     for (int i = 0; i < 2; i++) { img_free(&c->frame[i]); img_free(&c->small[i]); img_free(&c->luma[i]); img_free(&c->vec[i]); }
-    img_free(&c->mv);
+    img_free(&c->mv); img_free(&c->mark); img_free(&c->still); img_free(&c->ink);
     if (c->ctx != EGL_NO_CONTEXT) { G.MakeCurrent(G.dpy, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT); G.DestroyContext(G.dpy, c->ctx); }
     free(c);
 }
@@ -283,11 +288,11 @@ static void run(VkCommandBuffer cb, const qpass *p, VkDescriptorSet s, const voi
 void qfg_first(qfg_chain *c, VkCommandBuffer cb) {   // every image into GENERAL, before the first copy into the chain
     if (!c->fresh) return;
     c->fresh = 0;
-    qimg *all[9] = {&c->frame[0], &c->frame[1], &c->small[0], &c->small[1], &c->vec[0], &c->vec[1], &c->luma[0], &c->luma[1], &c->mv};
-    VkImageMemoryBarrier b[9];
-    for (int i = 0; i < 9; i++) b[i] = (VkImageMemoryBarrier){VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, .dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT, .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED,
+    qimg *all[] = {&c->frame[0], &c->frame[1], &c->small[0], &c->small[1], &c->vec[0], &c->vec[1], &c->luma[0], &c->luma[1], &c->mv, &c->mark, &c->still, &c->ink}; enum { N = sizeof all / sizeof all[0] };
+    VkImageMemoryBarrier b[N];
+    for (int i = 0; i < N; i++) b[i] = (VkImageMemoryBarrier){VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, .dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT, .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED,
         .newLayout = VK_IMAGE_LAYOUT_GENERAL, .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .image = all[i]->img, .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
-    vk.vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 0, NULL, 0, NULL, 9, b);
+    vk.vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 0, NULL, 0, NULL, N, b);
 }
 void qfg_shared(qfg_chain *c, VkCommandBuffer cb, uint64_t count) {
     int i = (int)(count & 1);
@@ -297,6 +302,23 @@ void qfg_shared(qfg_chain *c, VkCommandBuffer cb, uint64_t count) {
     run(cb, &c->down, c->s_small[i], &q, sizeof q, c->small[i].ext);
     mbar(cb, CS, VK_ACCESS_SHADER_WRITE_BIT, CS | VK_PIPELINE_STAGE_HOST_BIT, VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_HOST_READ_BIT);   // (HOST_READ: out of Vulkan's caches, for OpenGL ES)
 }
+// GPU time of the generated pictures (search to warp): two timestamps around them, read eight frames later without waiting. 0 = no timestamps on this queue
+static struct { PFN_vkCmdWriteTimestamp write; PFN_vkCmdResetQueryPool reset; PFN_vkGetQueryPoolResults get; VkQueryPool qp; int state; unsigned used; uint64_t ticks, n; } T;
+static void made_begin(VkCommandBuffer cb, uint64_t count) {
+    uint32_t q = (uint32_t)(count & 7) * 2;
+    if (!T.state) {
+        PFN_vkCreateQueryPool create = (PFN_vkCreateQueryPool)vk.vkGetDeviceProcAddr(V.dev, "vkCreateQueryPool");
+        T.write = (PFN_vkCmdWriteTimestamp)vk.vkGetDeviceProcAddr(V.dev, "vkCmdWriteTimestamp"); T.reset = (PFN_vkCmdResetQueryPool)vk.vkGetDeviceProcAddr(V.dev, "vkCmdResetQueryPool");
+        T.get = (PFN_vkGetQueryPoolResults)vk.vkGetDeviceProcAddr(V.dev, "vkGetQueryPoolResults");
+        VkQueryPoolCreateInfo ci = {VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO, .queryType = VK_QUERY_TYPE_TIMESTAMP, .queryCount = 16};
+        T.state = create && T.write && T.reset && T.get && V.props.limits.timestampPeriod > 0 && !create(V.dev, &ci, NULL, &T.qp) ? 1 : -1;
+    }
+    if (T.state < 0) return;
+    uint64_t v[2];
+    if (T.used >> (q / 2) & 1 && T.get(V.dev, T.qp, q, 2, sizeof v, v, 8, VK_QUERY_RESULT_64_BIT) == VK_SUCCESS && v[1] > v[0]) { T.ticks += v[1] - v[0]; T.n++; }
+    T.reset(cb, T.qp, q, 2); T.write(cb, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, T.qp, q); T.used |= 1u << (q / 2);
+}
+static void made_end(VkCommandBuffer cb, uint64_t count) { if (T.state > 0) T.write(cb, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, T.qp, (uint32_t)(count & 7) * 2 + 1); }
 int qfg_motion(qfg_chain *c, uint64_t count) {
     int i = (int)(count & 1); uint64_t t0 = now_ns();
     G.BindTexture(GL_TEXTURE_2D, c->luma[1 - i].tex); G.BindTexture(GL_TEXTURE_2D, c->luma[i].tex);   // (a shared image's new content is seen from the next bind on)
@@ -305,22 +327,32 @@ int qfg_motion(qfg_chain *c, uint64_t count) {
     G.Finish();
     if (e) return FAIL("glTexEstimateMotionQCOM %#x", e);
     c->motion_ns += now_ns() - t0; c->nmotion++;
-    if (c->nmotion >= 60 && !(c->nmotion & (c->nmotion - 1))) VLOG("snapdragon frame generation: the motion engine takes %.2f ms a frame (%llu frames)", c->motion_ns / 1e6 / c->nmotion, (unsigned long long)c->nmotion);
+    if (c->nmotion >= 60 && !(c->nmotion & (c->nmotion - 1))) {
+        VLOG("snapdragon frame generation: the motion engine takes %.2f ms a frame, the generated pictures %.2f ms of GPU (%llu frames)", c->motion_ns / 1e6 / c->nmotion,
+             T.n ? T.ticks * (double)V.props.limits.timestampPeriod / 1e6 / T.n : 0.0, (unsigned long long)c->nmotion);
+        T.ticks = T.n = 0;
+    }
     return 1;
 }
 void qfg_generate(qfg_chain *c, VkCommandBuffer cb, uint64_t count, size_t ngen, size_t gen) {
     int i = (int)(count & 1);
     float t = (float)(gen + 1) / (float)(ngen + 1), sw = c->small[0].ext.width, sh = c->small[0].ext.height;
+    if (!gen) made_begin(cb, count);
     mbar(cb, VK_PIPELINE_STAGE_HOST_BIT | CS, VK_ACCESS_HOST_WRITE_BIT | VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT, CS, VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT);
     struct { float inv[2], scale[2], t; } s = {{1 / sw, 1 / sh}, {sw / c->luma[0].ext.width, sh / c->luma[0].ext.height}, t};
-    run(cb, &c->search, c->s_search[i], &s, sizeof s, c->small[0].ext); cbar(cb);
-    run(cb, &c->smooth, c->s_smooth, NULL, 0, c->small[0].ext); cbar(cb);
-    struct { float inv[2], scale[2], t, cut; } w = {{1.0f / c->ext.width, 1.0f / c->ext.height}, {1 / sw, 1 / sh}, t, (float)VKA_ENV("DM_FG_QCOM_CUT", 64)};
+    run(cb, &c->search, c->s_search[i], &s, sizeof s, c->small[0].ext);
+    if (!gen) run(cb, &c->stay, c->s_stay, NULL, 0, c->ext);   // (the same for every frame generated between these two)
+    cbar(cb);
+    float cut = (float)VKA_ENV("DM_FG_QCOM_CUT", 64);
+    run(cb, &c->smooth, c->s_smooth, &cut, sizeof cut, c->small[0].ext);
+    cbar(cb);
+    struct { float inv[2], scale[2], t, cut; } w = {{1.0f / c->ext.width, 1.0f / c->ext.height}, {1 / sw, 1 / sh}, t, cut};
     run(cb, &c->warp, c->s_warp[i][gen], &w, sizeof w, c->ext); cbar(cb);
+    if (gen + 1 == ngen) made_end(cb, count);
 }
 int qfg_debug_images(qfg_chain *c, qfg_dbg_img *out, int max) {
-    qimg *im[8] = {&c->frame[0], &c->frame[1], &c->luma[0], &c->luma[1], &c->small[0], &c->mv, &c->vec[0], &c->vec[1]};
-    static const char *n[8] = {"in0", "in1", "luma0", "luma1", "small0", "motion", "found", "smooth"};
+    qimg *im[8] = {&c->frame[0], &c->frame[1], &c->luma[0], &c->still, &c->small[0], &c->mv, &c->vec[0], &c->vec[1]};
+    static const char *n[8] = {"in0", "in1", "luma0", "still", "small0", "motion", "found", "smooth"};
     int k = 0; for (; k < 8 && k < max; k++) out[k] = (qfg_dbg_img){im[k]->img, im[k]->ext, im[k]->fmt, n[k]};
     return k;
 }

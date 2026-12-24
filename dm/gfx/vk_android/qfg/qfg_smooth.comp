@@ -1,22 +1,54 @@
 #version 450
-// GANUPI: Snapdragon frame generation (vka_fg_qcom.c), step 3: single wrong vectors go. The vector of the 3x3 points around (two apart) that is nearest to all the others,
-// averaged with those that agree with it: edges between movements stay, and a movement that changes slowly stays smooth. w: how badly the whole picture fits, from 64
-// points spread over it (every group reads the same ones): 4 to 6 in fast driving, 26 at a cut to another scene (Burnout Paradise), where nothing here is a movement
+// GANUPI: Snapdragon frame generation (vka_fg_qcom.c), step 3: single wrong vectors go. dst.xy: the vector of the 3x3 points around (two apart) that is nearest to all the
+// others, averaged with those that agree with it: edges between movements stay, and a movement that changes slowly stays smooth. dst.zw: the other movement around, the
+// one most of the remaining points agree on (none: the same again), for the pixels beside an edge. mark: what the last step needs to know of these 4x4 pixels, so that
+// whole areas take its short way and not single pixels (a GPU works on pixels in groups, and one that needs the long way holds up its group): 1 one movement all around
+// that fits, 2 the HUD (qfg_still.comp) is near, 4 nothing moves, 8 another scene: how badly the whole picture fits, from 64 points spread over it (every group reads the
+// same ones), is 4 to 6 in fast driving and 26 at a cut (Burnout Paradise), where nothing here is a movement. ink: one point per group, the brightest colour of the still HUD
+// around it (alpha 0: none, or none that bright), by which the last step knows a number that changes from its background
 layout(local_size_x = 8, local_size_y = 8) in;
 layout(binding = 0) uniform sampler2D src;
-layout(binding = 1) uniform writeonly image2D dst;
+layout(binding = 1) uniform sampler2D hud;
+layout(binding = 2) uniform sampler2D a;
+layout(binding = 3) uniform writeonly image2D dst;
+layout(binding = 4) uniform writeonly image2D mark;
+layout(binding = 5) uniform writeonly image2D ink;
+layout(push_constant) uniform P { float cut; } p;
 shared float z[64], bad;
+shared uint bright;
+float len(vec2 v) { return abs(v.x) + abs(v.y); }
 void main() {
-    ivec2 q = ivec2(gl_GlobalInvocationID.xy), n = imageSize(dst);
+    ivec2 q = ivec2(gl_GlobalInvocationID.xy), n = imageSize(dst); vec2 u = 1.0 / vec2(textureSize(hud, 0));
+    if (gl_LocalInvocationIndex == 0) bright = 0u;
     z[gl_LocalInvocationIndex] = min(texelFetch(src, (2 * ivec2(gl_LocalInvocationID.xy) + 1) * n / 16, 0).z, 64.0);
     barrier();
     if (gl_LocalInvocationIndex == 0) { float s = 0.0; for (int i = 0; i < 64; i++) s += z[i]; bad = s / 64.0; }
     barrier();
+    for (int i = 0; i < 4; i++) {
+        int k = int(gl_LocalInvocationIndex) * 4 + i; if (k >= 240) break;
+        vec2 c = (vec2(32 * ivec2(gl_WorkGroupID.xy)) + vec2(k % 20 * 4 - 22, k / 20 * 4 - 6)) * u;
+        if (textureLod(hud, c, 0.0).r > 0.99) { vec3 t = textureLod(a, c, 0.0).rgb; atomicMax(bright, uint(dot(t, vec3(0.299, 0.587, 0.114)) * 255.0) << 24 | packUnorm4x8(vec4(t, 0.0))); }
+    }
+    barrier();
+    if (gl_LocalInvocationIndex == 0) imageStore(ink, ivec2(gl_WorkGroupID.xy), bright >= 0x80000000u ? vec4(unpackUnorm4x8(bright).rgb, 1.0) : vec4(0.0));
     if (any(greaterThanEqual(q, n))) return;
-    vec3 v[9]; float m = 1e9; int w = 4;
-    for (int i = 0; i < 9; i++) v[i] = texelFetch(src, clamp(q + 2 * ivec2(i % 3 - 1, i / 3 - 1), ivec2(0), n - 1), 0).xyz;
-    for (int i = 0; i < 9; i++) { float s = 0.0; for (int k = 0; k < 9; k++) s += abs(v[i].x - v[k].x) + abs(v[i].y - v[k].y); if (s < m) { m = s; w = i; } }
-    vec3 o = vec3(0.0); float c = 0.0;
-    for (int i = 0; i < 9; i++) if (abs(v[i].x - v[w].x) + abs(v[i].y - v[w].y) < 1.5) { o += v[i]; c += 1.0; }
-    imageStore(dst, q, vec4(o / c, bad));
+    vec2 v[9]; float m = 1e9, worst = 0.0; int w = 4;
+    for (int i = 0; i < 9; i++) { vec4 t = texelFetch(src, clamp(q + 2 * ivec2(i % 3 - 1, i / 3 - 1), ivec2(0), n - 1), 0); v[i] = t.xy; worst = max(worst, t.w); }
+    for (int i = 0; i < 9; i++) { float s = 0.0; for (int k = 0; k < 9; k++) s += len(v[i] - v[k]); if (s < m) { m = s; w = i; } }
+    vec2 o = vec2(0.0); float c = 0.0;
+    for (int i = 0; i < 9; i++) if (len(v[i] - v[w]) < 1.5) { o += v[i]; c += 1.0; }
+    o /= c;
+    vec2 other = o; float most = 0.0; bool one = worst < 20.0, rest = true;
+    for (int i = 0; i < 9; i++) {
+        float d = len(v[i] - o);
+        one = one && d < 2.5; rest = rest && len(v[i]) < 0.1;
+        if (d < 0.75) continue;
+        vec2 s = vec2(0.0); c = 0.0;
+        for (int k = 0; k < 9; k++) if (len(v[i] - v[k]) < 1.5 && len(v[k] - o) >= 0.75) { s += v[k]; c += 1.0; }
+        if (c > most) { most = c; other = s / c; }
+    }
+    float h = 0.0;
+    for (int i = 0; i < 25; i++) h += textureLod(hud, (vec2(4 * q) + vec2(i % 5, i / 5) * 2.0 - 2.0) * u, 0.0).r;   // (each the mean of 2x2: the 4x4 pixels and three around them)
+    int k = (one ? 1 : 0) + (h > 0.0 ? 2 : 0) + (rest ? 4 : 0) + (p.cut > 0.0 && bad > 0.25 * p.cut ? 8 : 0);
+    imageStore(dst, q, vec4(o, other)); imageStore(mark, q, vec4(float(k) / 255.0));
 }

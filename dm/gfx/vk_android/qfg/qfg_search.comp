@@ -1,36 +1,82 @@
 #version 450
 // GANUPI: Snapdragon frame generation (vka_fg_qcom.c), step 2: which way does the picture move at each point of the frame between a (the game frame before) and b (the
-// newest)? The candidates are no movement (the HUD) and the motion engine's vectors of the 3x3 blocks here; the one whose two ends look most alike wins
+// newest)? The engine's vectors of the 3x3 blocks here, the best of them moved a little to fit better, then standing still (the HUD) where that fits clearly better, and
+// where nothing fits a search of the points around: a marker that moves on its own over the scene is too small for the engine's blocks. That search is dear, so four
+// points share one, a quarter of it each (0.8 ms for all of this where each point searching alone took 2.6; the picture is the same). z: how badly the engine's vectors
+// alone fit, for the test for another scene (qfg_smooth.comp), which a search that finds something everywhere would defeat; w: how badly the vector found fits
 layout(local_size_x = 8, local_size_y = 8) in;
 layout(binding = 0) uniform sampler2D a;
 layout(binding = 1) uniform sampler2D b;
 layout(binding = 2) uniform sampler2D mv;          // the engine's vectors, one per 8x8 block, in pixels of its input
 layout(binding = 3) uniform writeonly image2D dst;
 layout(push_constant) uniform P { vec2 inv, scale; float t; } p;   // scale: the engine's pixels to this step's
-float cost(vec2 c, vec2 v) {
+shared vec3 found[64], tried[64];   // xy: a vector, z: how badly it fits
+shared vec2 start[64];
+const vec2 AT[5] = vec2[5](vec2(0.0), vec2(-1.6, -1.6), vec2(1.6, -1.6), vec2(-1.6, 1.6), vec2(1.6, 1.6));
+float cost(vec2 c, vec2 v) {   // how unlike the two ends of v are around c
     float s = 0.0;
-    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-        vec2 q = c + 1.6 * vec2(x, y);
+    for (int i = 0; i < 5; i++) {
+        vec2 q = c + AT[i];
         vec3 d = abs(textureLod(a, (q - v * p.t) * p.inv, 0.0).rgb - textureLod(b, (q + v * (1.0 - p.t)) * p.inv, 0.0).rgb);
         s += d.x + 0.5 * (d.y + d.z);
     }
-    return s * (255.0 / 9.0);
+    return s * (255.0 / 5.0);
 }
+vec3 best4(ivec4 k) { vec3 o = tried[k.x]; for (int i = 1; i < 4; i++) if (tried[k[i]].z < o.z) o = tried[k[i]]; return o; }
 void main() {
-    ivec2 q = ivec2(gl_GlobalInvocationID.xy), n = textureSize(mv, 0);
-    if (any(greaterThanEqual(q, imageSize(dst)))) return;
-    vec2 c = vec2(q) + 0.5, here = vec2(0.0), best = vec2(0.0);
+    ivec2 q = ivec2(gl_GlobalInvocationID.xy), n = textureSize(mv, 0), l = ivec2(gl_LocalInvocationID.xy);
+    int me = int(gl_LocalInvocationIndex), part = (l.x & 1) + 2 * (l.y & 1), first = me - (l.x & 1) - 8 * (l.y & 1);
+    ivec4 four = first + ivec4(0, 1, 8, 9);
+    vec2 c = vec2(q) + 0.5;
     ivec2 bl = ivec2(c * p.inv * vec2(n));
     vec2 f[9];
     for (int i = 0; i < 9; i++) f[i] = texelFetch(mv, clamp(bl + ivec2(i % 3 - 1, i / 3 - 1), ivec2(0), n - 1), 0).xy * p.scale;
-    here = f[4];
-    float m = cost(c, best) + 0.3 * min(4.0, abs(here.x) + abs(here.y));
+    vec2 here = f[4], best = here;
+    float m = cost(c, here), still = cost(c, vec2(0.0));
     for (int i = 0; i < 9; i++) {
-        bool seen = f[i] == vec2(0.0);
-        for (int k = 0; k < i && !seen; k++) seen = f[k] == f[i];   // (neighbours share vectors most of the time)
-        if (seen) continue;
+        bool seen = f[i] == here;
+        for (int k = 0; k < i && !seen; k++) seen = f[k] == f[i];
+        if (seen) continue;   // (neighbours share vectors most of the time)
         float e = cost(c, f[i]) + 0.3 * min(4.0, abs(f[i].x - here.x) + abs(f[i].y - here.y));
         if (e < m) { m = e; best = f[i]; }
     }
-    imageStore(dst, q, vec4(best, m, 0.0));
+    float z = min(m, still + 0.3 * min(4.0, abs(here.x) + abs(here.y)));
+    if (m > 1.0) {
+        if (m > 2.0) for (int r = 0; r < 2; r++) {   // four corners a pixel away, then four sides half a pixel away
+            vec2 o = best;
+            for (int k = 0; k < 4; k++) {
+                vec2 s = r == 0 ? vec2((k & 1) * 2 - 1, (k & 2) - 1) : 0.5 * (k < 2 ? vec2(k * 2 - 1, 0) : vec2(0, k * 2 - 5));
+                float e = cost(c, o + s) + (r == 0 ? 0.3 : 0.15);
+                if (e < m) { m = e; best = o + s; }
+            }
+        }
+        if (still < 0.8 * m) { m = still; best = vec2(0.0); }
+    }
+    found[me] = vec3(best, m); start[me] = here;
+    barrier();
+    // The wide search, around the worst of the four points
+    int w = four.x; for (int i = 1; i < 4; i++) if (found[four[i]].z > found[w].z) w = four[i];
+    bool wide = found[w].z > 5.0;
+    vec2 cw = c + vec2(ivec2(w & 7, w >> 3) - l), hw = start[w];
+    vec3 o = vec3(found[w].xy, 1e9);
+    if (wide) for (int k = part; k < 50; k += 4) {
+        int j = k % 25; vec2 u = (k < 25 ? vec2(0.0) : hw) + 1.5 * vec2(j % 5 - 2, j / 5 - 2); float e = cost(cw, u);
+        if (e < o.z) o = vec3(u, e);
+    }
+    tried[me] = o;
+    barrier();
+    o = best4(four);
+    for (int r = 0; r < 2; r++) {
+        vec3 t = o;
+        if (wide) for (int k = part; k < 8; k += 4) {
+            int j = k < 4 ? k : k + 1; vec2 u = o.xy + (r == 0 ? 0.75 : 0.375) * vec2(j % 3 - 1, j / 3 - 1); float e = cost(cw, u);
+            if (e < t.z) t = vec3(u, e);
+        }
+        barrier();   // (everyone has read the last round's)
+        tried[me] = t;
+        barrier();
+        o = best4(four);
+    }
+    if (m > 5.0) { float e = cost(c, o.xy); if (e < 0.5 * m) { m = e; best = o.xy; } }
+    if (all(lessThan(q, imageSize(dst)))) imageStore(dst, q, vec4(best, z, m));
 }
