@@ -1,0 +1,60 @@
+# Game profile of Mortal Kombat 11 (Switch, update v1703936 over the base game v0)
+# Format: see dm/games/README.md
+# PEANUTS: a Ganupi profile (neither Banana Native nor Peanuts Native has one for this title); whole file its own
+# NetherRealm Studios' Unreal Engine 3 (package version 0x301), SDK 9.3.1, NVN, Wwise audio, MP4 movies through NintendoSDK_movie (subsdk0)
+# Status: README.md says what was seen on a device and what is a guess
+
+# ---- Identity ----
+title_id	0100F2200C984000
+program_id	0100F2200C984000
+
+# ---- App ----
+name	Mortal Kombat 11
+ipa	MortalKombat11.ipa
+app_category	public.app-category.games
+
+# ---- Versions ----
+build	v1703936	1.0.26	main=4f7ab1a3eefc7eb20413936e8e37c2e9	subsdk0=5a7ada8dd7447c10aa244944f64d0aff	sdk=d145f1048fc57e03685da0441d823ce4
+package	v1703936
+shader_versions	v1703936
+
+# ---- Files ----
+# every module main imports from
+modules	main subsdk0 sdk
+romfs_marker	Asset/INIT_ScriptAssets.psf
+zip_store	.mko:.mp4:.psf:.xxx:.metallib
+
+# ---- Memory ----
+# guess: main sets a heap of at most the pool less the used memory: a 3328 MB heap region
+mem_reserve	0x100000000
+mem_alias	0x10000000
+mem_stack	0x10000000
+app_pool	0xCD500000
+# guess: the three modules take about 226 MB once loaded (main alone 200 MB with its bss)
+mem_used	0xf000000
+# the NPDM declares no system resource and a 39-bit address space
+sys_resource	0x0
+address_space	39
+
+# ---- Graphics ----
+# Observed at boot: "depth mode near=0 (as D3D / Metal)"
+depth_mode	zero
+
+# ---- Shader split ----
+# Asset/<package>_shaders.xxx: NetherRealm's Unreal Engine 3 packages, one stage a record (dm/gfx/tools/ssr_ue3.py)
+shader_groups	/Asset/=asset
+shader_note	Mortal Kombat 11 shaders
+
+# ---- Recommended settings ----
+# The game does work on the GPU once and keeps the result: a fighter's large portrait is compressed by a compute pass (db4c650ed89c46ac) while the page loads. With background
+# pipelines that dispatch was skipped while its pipeline was made: noise in place of the portrait, and an arena of flat grey blocks. The frame waits for it instead. README.md, Rendering
+recommend	any	pso_async=off
+
+# ---- Picture shape ----
+# GANUPI: picture shapes (aspect_plan, dm/host/aspect_plan.h): Game settings > Display > Fill
+# Every camera takes the picture's shape from FViewport::GetDesiredAspectRatio (main+0xad4a30, width over height, s0; the game's own symbols name it). It answers the screen's shape:
+# the picture keeps its width and shows more above and below on a taller screen
+aspect_plan	4f7ab1a3eefc7eb20413936e8e37c2e9	shape_movz_8	m0xad4a30	e80f1efc
+aspect_plan	4f7ab1a3eefc7eb20413936e8e37c2e9	shape_movk_8	m0xad4a34	f30700f9
+aspect_plan	4f7ab1a3eefc7eb20413936e8e37c2e9	code_0001271e	m0xad4a38	fd7b01a9
+aspect_plan	4f7ab1a3eefc7eb20413936e8e37c2e9	code_c0035fd6	m0xad4a3c	fd430091
