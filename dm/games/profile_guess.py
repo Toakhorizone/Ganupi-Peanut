@@ -321,6 +321,7 @@ def build_sources(exefs, romfs, modules):
             i = h.find(UE3_TAG, 4)
             if 0 < i and i + 16 <= len(h):
                 nb = (struct.unpack_from('<I', h, i + 12)[0] + max(struct.unpack_from('<I', h, i + 4)[0], 1) - 1) // max(struct.unpack_from('<I', h, i + 4)[0], 1)
+                if h[4:8] == bytes.fromhex('01039d00'): nb = -(-struct.unpack_from('<Q', h, i + 24)[0] // max(struct.unpack_from('<Q', h, i + 8)[0], 1)); i += 16 + 8 * nb   # GANUPI: 64-bit sizes (ssr_ue3.py: Mortal Kombat 11)
                 oodle_ue3 += h[i + 16 + 8 * nb:i + 17 + 8 * nb] == b'\x8c'
     # PEANUTS: New Pokémon Snap's DRPF archives (drp.MAGIC, Crc32("DRPF"), at the start of each .drp file): their entries' Oodle payloads are decoded like the archives above
     oodle_drpf = 0
