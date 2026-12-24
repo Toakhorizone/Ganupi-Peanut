@@ -26,6 +26,12 @@ The base game's `main` (`2c931e8a…`, 1.0.0) is not registered: only the update
 - 902 shaders (compute 12, geometry 12, pixel 415, vertex 463), all in `data/preload_zstd.vfs`, one GLSLC object a member ([shaders.md](../../../peanuts-docs/reference/shaders.md), VFS3); 926 variation pairs. Two splits on a PC gave the same tables byte for byte, and the tablet's own build made its library from them: 902 of 902 translated, 923 modules, 5.3 MB.
 - `shader_files.tsv` names that one archive, so a build on the device reads it alone: the split took 3 s and the whole build under half a minute.
 
+## Fill (picture shape)
+
+Game settings > Display offers **Fill the screen** on 1.10 through 20 `aspect_plan` rows; `game.tsv` tells what they do. The renderer and the 2D layer take the screen's shape, the projection takes the game's own mode for pictures narrower than 16:9 (the width of the view stays, more shows above and below), and one effect that works places out from the depth gets the camera's real angle.
+
+Seen on a Lenovo TB323FU (3040x1904, 1.6:1) on 2026-12-24: title, load list, the opening, story scenes and the throne room, the castle, the first battle with the names over the enemies, tutorial pages, the item page and Game Over. What is laid out in 2D (menus, HUD, films) is drawn about 11 % taller. Open: the world map, skirmishes, the kingdom, and a screen wider than 16:9.
+
 ## Memory
 
 - The game gives memory pools back at each change of scene. On the render thread that held 10 frames up for 17-87 ms each through the opening; `pool_giveback async` does it on a worker: 64 give-backs of 276 MiB both times, none on the render thread.
@@ -37,4 +43,4 @@ The base game's `main` (`2c931e8a…`, 1.0.0) is not registered: only the update
 - Everything after the first battle's scenes: the world map, skirmishes, the kingdom, later chapters.
 - Whether the game's speed at 60 fps is the console's: not compared.
 - Qualcomm's own driver, the base game without the update, add-on content (none was in the tested package).
-- A prewarm seed and a Fill picture shape.
+- A prewarm seed.

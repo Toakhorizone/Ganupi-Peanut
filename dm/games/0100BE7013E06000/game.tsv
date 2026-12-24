@@ -44,3 +44,33 @@ baseline	2
 # data/preload_zstd.vfs (VFS3): one GLSLC object per .vfxo / .pfxo / .gfxo / .cfxo member
 shader_groups	/data/=data
 shader_note	Ni no Kuni II shaders
+
+# ---- Picture shape ----
+# GANUPI begin: picture shapes (aspect_plan, dm/host/aspect_plan.h): Game settings > Display > Fill
+# 1) The 16/9 the renderer and the 2D layer work with: two floats in main's constants and one made in code
+aspect_plan	14c7986beb94a1a19f3c34fa2b490aa1	ratio_f32	m0x13c6ff8	398ee33f
+aspect_plan	14c7986beb94a1a19f3c34fa2b490aa1	ratio_f32	m0x13cbda4	398ee33f
+aspect_plan	14c7986beb94a1a19f3c34fa2b490aa1	ratio_movz	m0x5880d8	28c79152
+aspect_plan	14c7986beb94a1a19f3c34fa2b490aa1	ratio_movk	m0x5880dc	68fca772
+# 2) The projection (main+0x113b334) has a mode of its own for pictures narrower than 16:9: the width of the view stays and more shows above and below. It is taken always; on a
+#    wider picture it changes nothing against the mode the game asks for
+aspect_plan	14c7986beb94a1a19f3c34fa2b490aa1	code_28008052	m0x113b334	689642b9
+# 3) An effect works places out again from the depth and the camera's angle (main+0x613a04, tanf): the angle is the 16:9 one, so its tangent is made larger by (16/9) / shape when the
+#    screen is taller, in the zeros after the code (main+0x1162200)
+aspect_plan	14c7986beb94a1a19f3c34fa2b490aa1	code_ff392d94	m0x613a04	73352d94
+aspect_plan	14c7986beb94a1a19f3c34fa2b490aa1	code_fe0f1ff8	m0x1162200	00000000
+aspect_plan	14c7986beb94a1a19f3c34fa2b490aa1	code_73fbff97	m0x1162204	00000000
+aspect_plan	14c7986beb94a1a19f3c34fa2b490aa1	code_29c79152	m0x1162208	00000000
+aspect_plan	14c7986beb94a1a19f3c34fa2b490aa1	code_69fca772	m0x116220c	00000000
+aspect_plan	14c7986beb94a1a19f3c34fa2b490aa1	code_2101271e	m0x1162210	00000000
+aspect_plan	14c7986beb94a1a19f3c34fa2b490aa1	shape_movz_9	m0x1162214	00000000
+aspect_plan	14c7986beb94a1a19f3c34fa2b490aa1	shape_movk_9	m0x1162218	00000000
+aspect_plan	14c7986beb94a1a19f3c34fa2b490aa1	code_2201271e	m0x116221c	00000000
+aspect_plan	14c7986beb94a1a19f3c34fa2b490aa1	code_2118221e	m0x1162220	00000000
+aspect_plan	14c7986beb94a1a19f3c34fa2b490aa1	code_02102e1e	m0x1162224	00000000
+aspect_plan	14c7986beb94a1a19f3c34fa2b490aa1	code_2148221e	m0x1162228	00000000
+aspect_plan	14c7986beb94a1a19f3c34fa2b490aa1	code_0008211e	m0x116222c	00000000
+aspect_plan	14c7986beb94a1a19f3c34fa2b490aa1	code_fe0741f8	m0x1162230	00000000
+aspect_plan	14c7986beb94a1a19f3c34fa2b490aa1	code_c0035fd6	m0x1162234	00000000
+# Seen on a Lenovo TB323FU (3040x1904, 1.6:1) on 2026-12-24 (peanuts/aspect-tested.tsv)
+# GANUPI end
