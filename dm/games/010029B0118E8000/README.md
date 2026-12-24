@@ -18,6 +18,8 @@ Android, 2026-12-07: Retroid Pocket G2 (Snapdragon G2 Gen 2, Adreno 735, 8 GB, A
 - **Qualcomm's driver** (system, build `ae801e1e7c`): 6 minutes, a race: median 59.7 fps, 65 of 75 readings at 58 or more (the lowest 53.9), GPU busy p50 14.1 ms (p90 up to 19.4 ms), footprint peak 2,586 MiB, thermal status 0, 51 audio underruns in 186,000 callbacks.
 - On all three the only `[RED]` lines are the two `nvnDeviceGetInteger` items (0x60, 0x61) noted above for the Mac and a view of a format 0x27 image in a format its list lacks, viewed in its own format (once or twice a run).
 
+Android, 2026-12-24: Lenovo Legion Tab (TB323FU, Snapdragon 8 Elite Gen 5 / Adreno 840, 16 GB, Android 16), Turnip v27.0.0-R4-patched, Ganupi 1.3.5.8 to 1.3.6.1, its pack built on the tablet, a new save, frame rate cap 30 with frame generation to 60, CRT look, CPU limit 55 %: films, title, menus, map, car choice, loading and the start of the first race (Roadsters Reborn), several times. The game holds 30 fps, GPU 11 to 17 ms a frame in the race, 38 to 45 degrees with single readings of 53, no crash, only the two `nvnDeviceGetInteger` lines in red. The game's own picture is right; the faults were in the frames made between (see [Frame generation](#frame-generation-android)).
+
 ## What it needs
 
 | Setting | Where | Why |
@@ -42,6 +44,16 @@ The reader's [resource checks](../../../peanuts-docs/reference/shaders.md#glslc-
 - **Resolved: a crash at the first loading screen** after `texture upgraded to allow format views` (a 4096x1024 texture, base format 73, sampled as format 70): the upgrade's copy ended the render pass while the draw bound its arguments ([A texture upgrade while a draw binds its arguments ends the pass](../../../peanuts-docs/reference/rendering.md#a-texture-upgrade-while-a-draw-binds-its-arguments-ends-the-pass)).
 - **Current:** `vertex attribute format 0x27 (8 / 16-bit integer) feeds a float input`, converted on the CPU at replay; no visible effect.
 - `nvnDeviceGetInteger` items 0x60 and 0x61 are answered 0, as before; no visible effect.
+
+## Picture shapes (Android)
+
+Game settings > Display offers **Fill the screen** on 1.0.3 through 33 `aspect_plan` rows; `game.tsv` tells what they do. One load is changed: the shape a picture camera is built from (`main+0x89268`), 16/9 in every 3D scene, becomes the screen's. The game works the rest out of it, so a taller screen shows more above and below and a wider one more at the sides. The rear-view mirror has its own shape and keeps it.
+
+Seen on a Lenovo TB323FU (3040x1904, 1.6:1) on 2026-12-24: title, menus, map, car and color choice and driving fill the screen, and the player's car keeps its shape (1.39 times as wide as high, 1.40 to 1.45 at 16:9, where drawing the 16:9 picture taller gave 1.25 to 1.28). What is laid out in 2D (menus, HUD, films, the still pictures of the car choice) is drawn about 11 % taller. The race's opening scenes and the loading picture keep the bars above and below that the game draws itself. Open: a screen wider than 16:9 (the rows are written for it, none was tried), a whole race, police events, photo mode.
+
+## Frame generation (Android)
+
+The race timer and the speed change in every game frame, and the frames between showed half of the old digit and half of the new one: [Torn HUD text and cracks around moving things](../../../peanuts-docs/reference/rendering.md#torn-hud-text-and-cracks-around-moving-things-in-generated-frames-android-snapdragon). What is left: specks on the ground right beside the car and on a car's side while sparks fly over it, or where the sun flickers through trees at speed.
 
 ## Services
 

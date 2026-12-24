@@ -39,3 +39,31 @@ baseline	2
 # the shader libraries of the IoStore container Mango-Switch.utoc / .ucas (uepak.py; Oodle Mermaid): the engine's global shaders and the game's material shaders
 shader_groups	ShaderArchive-Global-=global ShaderArchive-=game
 shader_note	Taxi Chaos 2 shaders
+
+# ---- Picture shape ----
+# GANUPI begin: picture shapes (aspect_plan, dm/host/aspect_plan.h): Game settings > Display > Fill
+# This main has no 16/9 float to change (the one at main+0x6fad8cc is a tone curve's constant), so three places of Unreal 5.6 follow the screen. Seen on a Lenovo TB323FU
+# (3040x1904, 1.6:1) on 2026-12-23: title, dialogs, opening scenes, tutorial cards and driving fill the screen, with the HUD in its corners (peanuts/aspect-tested.tsv)
+# 1) SystemResolutionSinkCallback (main+0x3437a00) has just parsed r.SetRes's "<w>x<h>": the width becomes the height times the shape, in steps of 8 (1728x1080 at 1.6:1), in the
+#    zeros after the text (main+0x6a97050 to its page's end): ldp w21,w20,[x29,#0x18]; w20 = the shape; fmov s0,w20; ucvtf s1,w21; fmul s0,s0,s1; fcvtnu w20,s0; add #4; and #~7; b back
+aspect_plan	61f6d5009319cc558b7359d79eee524a	code_a27dd914	m0x3437a78	b5534329
+aspect_plan	61f6d5009319cc558b7359d79eee524a	code_b5534329	m0x6a97100	00000000
+aspect_plan	61f6d5009319cc558b7359d79eee524a	shape_movz_20	m0x6a97104	00000000
+aspect_plan	61f6d5009319cc558b7359d79eee524a	shape_movk_20	m0x6a97108	00000000
+aspect_plan	61f6d5009319cc558b7359d79eee524a	code_8002271e	m0x6a9710c	00000000
+aspect_plan	61f6d5009319cc558b7359d79eee524a	code_a102231e	m0x6a97110	00000000
+aspect_plan	61f6d5009319cc558b7359d79eee524a	code_0008211e	m0x6a97114	00000000
+aspect_plan	61f6d5009319cc558b7359d79eee524a	code_1400211e	m0x6a97118	00000000
+aspect_plan	61f6d5009319cc558b7359d79eee524a	code_94120011	m0x6a9711c	00000000
+aspect_plan	61f6d5009319cc558b7359d79eee524a	code_94721d12	m0x6a97120	00000000
+aspect_plan	61f6d5009319cc558b7359d79eee524a	code_56822617	m0x6a97124	00000000
+# 2) FMinimalViewInfo::CalculateProjectionMatrixGivenViewRectangle (main+0x29a7c6c): a camera that asks for 16:9 (bConstrainAspectRatio, the title's and the scenes') no longer
+#    letterboxes the view, and the HUD, inside the window: tbnz w8,#0 -> nop
+aspect_plan	61f6d5009319cc558b7359d79eee524a	code_1f2003d5	m0x29a7cbc	e8020037
+# 3) The axis whose field of view is kept, there: a window wider than 16:9 keeps the height (the maintain-Y way, by the camera's 16:9), any other keeps the width and sees more above
+#    and below: add w10,w8,w8,lsl #3; cmp w10,w9,lsl #4; nop; b.gt
+aspect_plan	61f6d5009319cc558b7359d79eee524a	code_0a0d080b	m0x29a7cec	5f090071
+aspect_plan	61f6d5009319cc558b7359d79eee524a	code_5f11096b	m0x29a7cf0	0401497a
+aspect_plan	61f6d5009319cc558b7359d79eee524a	code_1f2003d5	m0x29a7cf4	44d9417a
+aspect_plan	61f6d5009319cc558b7359d79eee524a	code_2c040054	m0x29a7cf8	21040054
+# GANUPI end

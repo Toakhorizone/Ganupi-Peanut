@@ -45,3 +45,45 @@ fps_lock	799d1061182c1302e08e706b84ce76e5	secs_f32	0xeffc60/0x50	1	0	Criterion 3
 # ---- Shader split ----
 shader_groups	/RU/=ru /EN_US/=enus /IT/=it /DE/=de /ES/=es /FR/=fr /JA/=ja /UI/=ui /DECALLIBRARY/=decallibrary /VEHICLES/=vehicles /PREMADEWRAPS/=premadewraps /SEACREST/=seacrest /GAMELOGIC/=gamelogic /SOUND/=sound /CHARACTERS/=characters /AI/=ai /ENVIRONMENT/=environment /ENVIRONMENTSETTINGS/=environmentsetti /GPGPU/=gpgpu /POSTFX/=postfx
 shader_note	Need For Speed™ Hot Pursuit Remastered shaders
+
+# ---- Picture shape ----
+# GANUPI begin: picture shapes (aspect_plan, dm/host/aspect_plan.h): Game settings > Display > Fill
+# Every picture camera is built at main+0x891d0 from its parameters: the width of the view in degrees (+0x80) and its shape (+0x84, 16/9), times 0.95, from which the game works out the
+# height. The rear-view mirror's camera comes the same way with its own shape (3.894), and shadow cameras elsewhere with 1. So one load, LDR S0,[X19,#0x84] at main+0x89268, goes through a
+# routine in the zeros after the code (main+0x870200): a shape of exactly 16/9 becomes the screen's, any other is left. On a taller screen the width of the view stays and more shows above
+# and below. On a wider one the width grows (2 * atan(tan(w / 2) * shape / (16/9)), the game's own tanf and atanf at main+0x86ea20 and main+0x86e910), so the height stays.
+# Seen on a Lenovo TB323FU (3040x1904, 1.6:1) on 2026-12-24 (peanuts/aspect-tested.tsv)
+aspect_plan	799d1061182c1302e08e706b84ce76e5	code_e69b1f94	m0x89268	608640bd
+aspect_plan	799d1061182c1302e08e706b84ce76e5	code_608640bd	m0x870200	00000000
+aspect_plan	799d1061182c1302e08e706b84ce76e5	code_1000261e	m0x870204	00000000
+aspect_plan	799d1061182c1302e08e706b84ce76e5	code_31c79152	m0x870208	00000000
+aspect_plan	799d1061182c1302e08e706b84ce76e5	code_71fca772	m0x87020c	00000000
+aspect_plan	799d1061182c1302e08e706b84ce76e5	code_1f02116b	m0x870210	00000000
+aspect_plan	799d1061182c1302e08e706b84ce76e5	code_c1000054	m0x870214	00000000
+aspect_plan	799d1061182c1302e08e706b84ce76e5	shape_movz_16	m0x870218	00000000
+aspect_plan	799d1061182c1302e08e706b84ce76e5	shape_movk_16	m0x87021c	00000000
+aspect_plan	799d1061182c1302e08e706b84ce76e5	code_0002271e	m0x870220	00000000
+aspect_plan	799d1061182c1302e08e706b84ce76e5	code_1f02116b	m0x870224	00000000
+aspect_plan	799d1061182c1302e08e706b84ce76e5	code_48000054	m0x870228	00000000
+aspect_plan	799d1061182c1302e08e706b84ce76e5	code_c0035fd6	m0x87022c	00000000
+aspect_plan	799d1061182c1302e08e706b84ce76e5	code_fd7bbfa9	m0x870230	00000000
+aspect_plan	799d1061182c1302e08e706b84ce76e5	code_805241bd	m0x870234	00000000
+aspect_plan	799d1061182c1302e08e706b84ce76e5	code_0008281e	m0x870238	00000000
+aspect_plan	799d1061182c1302e08e706b84ce76e5	code_f9f9ff97	m0x87023c	00000000
+aspect_plan	799d1061182c1302e08e706b84ce76e5	shape_movz_16	m0x870240	00000000
+aspect_plan	799d1061182c1302e08e706b84ce76e5	shape_movk_16	m0x870244	00000000
+aspect_plan	799d1061182c1302e08e706b84ce76e5	code_0102271e	m0x870248	00000000
+aspect_plan	799d1061182c1302e08e706b84ce76e5	code_0008211e	m0x87024c	00000000
+aspect_plan	799d1061182c1302e08e706b84ce76e5	code_31c79152	m0x870250	00000000
+aspect_plan	799d1061182c1302e08e706b84ce76e5	code_71fca772	m0x870254	00000000
+aspect_plan	799d1061182c1302e08e706b84ce76e5	code_2102271e	m0x870258	00000000
+aspect_plan	799d1061182c1302e08e706b84ce76e5	code_0018211e	m0x87025c	00000000
+aspect_plan	799d1061182c1302e08e706b84ce76e5	code_acf9ff97	m0x870260	00000000
+aspect_plan	799d1061182c1302e08e706b84ce76e5	code_0028201e	m0x870264	00000000
+aspect_plan	799d1061182c1302e08e706b84ce76e5	code_805201bd	m0x870268	00000000
+aspect_plan	799d1061182c1302e08e706b84ce76e5	shape_movz_16	m0x87026c	00000000
+aspect_plan	799d1061182c1302e08e706b84ce76e5	shape_movk_16	m0x870270	00000000
+aspect_plan	799d1061182c1302e08e706b84ce76e5	code_0002271e	m0x870274	00000000
+aspect_plan	799d1061182c1302e08e706b84ce76e5	code_fd7bc1a8	m0x870278	00000000
+aspect_plan	799d1061182c1302e08e706b84ce76e5	code_c0035fd6	m0x87027c	00000000
+# GANUPI end

@@ -40,3 +40,43 @@ address_space	39
 # ---- Shader split (shader_split.py; data.arc's current files, smash_arc.py) ----
 shader_groups	/data.arc/SHDR=shdr /data.arc/EFFN=effect /data.arc/SARC=ui
 shader_note	Super Smash Bros. Ultimate shaders
+
+# ---- Picture shape ----
+# GANUPI begin: picture shapes (aspect_plan, dm/host/aspect_plan.h): Game settings > Display > Fill
+# The game's cameras (main+0x4ec800) hold the height of the view (+0x10c, with the zoom +0x124, in radians) and a shape of 16/9 (+0x128), and frame the fighters with both: they stay as they
+# are, so the distance of the camera is the game's own. What the renderer draws with is a copy, set in one function (main+0x35900f0: {height of the view, shape, near, far}); its first load,
+# LDP S0,S8,[X1] at main+0x3590124, goes through a routine in the zeros after the code (main+0x39c8480). A shape of exactly 16/9 becomes the screen's, any other is left (portraits, shadows).
+# On a taller screen the height of the view grows (2 * atan(tan(h / 2) * (16/9) / shape), the game's own tanf and atanf at main+0x39c2700 and main+0x39c2790), so its width stays and more
+# shows above and below; on a wider one the height stays and more shows at the sides. The renderer culls and places the P1 / CPU marks with the same copy.
+# Seen on a Lenovo TB323FU (3040x1904, 1.6:1) on 2026-12-24 (peanuts/aspect-tested.tsv)
+aspect_plan	21450c647b8c5940ed5b68218ea128fd	code_d7e01094	m0x3590124	2020402d
+aspect_plan	21450c647b8c5940ed5b68218ea128fd	code_2020402d	m0x39c8480	00000000
+aspect_plan	21450c647b8c5940ed5b68218ea128fd	code_2bc79152	m0x39c8484	00000000
+aspect_plan	21450c647b8c5940ed5b68218ea128fd	code_6bfca772	m0x39c8488	00000000
+aspect_plan	21450c647b8c5940ed5b68218ea128fd	code_0c01261e	m0x39c848c	00000000
+aspect_plan	21450c647b8c5940ed5b68218ea128fd	code_9f010b6b	m0x39c8490	00000000
+aspect_plan	21450c647b8c5940ed5b68218ea128fd	code_c1000054	m0x39c8494	00000000
+aspect_plan	21450c647b8c5940ed5b68218ea128fd	shape_movz_12	m0x39c8498	00000000
+aspect_plan	21450c647b8c5940ed5b68218ea128fd	shape_movk_12	m0x39c849c	00000000
+aspect_plan	21450c647b8c5940ed5b68218ea128fd	code_8801271e	m0x39c84a0	00000000
+aspect_plan	21450c647b8c5940ed5b68218ea128fd	code_9f010b6b	m0x39c84a4	00000000
+aspect_plan	21450c647b8c5940ed5b68218ea128fd	code_43000054	m0x39c84a8	00000000
+aspect_plan	21450c647b8c5940ed5b68218ea128fd	code_c0035fd6	m0x39c84ac	00000000
+aspect_plan	21450c647b8c5940ed5b68218ea128fd	code_fd7bbda9	m0x39c84b0	00000000
+aspect_plan	21450c647b8c5940ed5b68218ea128fd	code_e82701a9	m0x39c84b4	00000000
+aspect_plan	21450c647b8c5940ed5b68218ea128fd	code_ea0702a9	m0x39c84b8	00000000
+aspect_plan	21450c647b8c5940ed5b68218ea128fd	code_01102c1e	m0x39c84bc	00000000
+aspect_plan	21450c647b8c5940ed5b68218ea128fd	code_0008211e	m0x39c84c0	00000000
+aspect_plan	21450c647b8c5940ed5b68218ea128fd	code_8fe8ff97	m0x39c84c4	00000000
+aspect_plan	21450c647b8c5940ed5b68218ea128fd	code_2bc79152	m0x39c84c8	00000000
+aspect_plan	21450c647b8c5940ed5b68218ea128fd	code_6bfca772	m0x39c84cc	00000000
+aspect_plan	21450c647b8c5940ed5b68218ea128fd	code_6101271e	m0x39c84d0	00000000
+aspect_plan	21450c647b8c5940ed5b68218ea128fd	code_0008211e	m0x39c84d4	00000000
+aspect_plan	21450c647b8c5940ed5b68218ea128fd	code_0018281e	m0x39c84d8	00000000
+aspect_plan	21450c647b8c5940ed5b68218ea128fd	code_ade8ff97	m0x39c84dc	00000000
+aspect_plan	21450c647b8c5940ed5b68218ea128fd	code_0028201e	m0x39c84e0	00000000
+aspect_plan	21450c647b8c5940ed5b68218ea128fd	code_ea0742a9	m0x39c84e4	00000000
+aspect_plan	21450c647b8c5940ed5b68218ea128fd	code_e82741a9	m0x39c84e8	00000000
+aspect_plan	21450c647b8c5940ed5b68218ea128fd	code_fd7bc3a8	m0x39c84ec	00000000
+aspect_plan	21450c647b8c5940ed5b68218ea128fd	code_c0035fd6	m0x39c84f0	00000000
+# GANUPI end
