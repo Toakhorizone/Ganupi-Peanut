@@ -14,6 +14,9 @@
 #include <sched.h>
 #include <signal.h>
 #include <sys/mman.h>
+#ifdef __ANDROID__
+#include <sys/prctl.h>   // GANUPI: sleep_precise
+#endif
 #include <time.h>
 #include <dlfcn.h>
 #include <fcntl.h>
@@ -55,6 +58,7 @@ typedef struct thr {
     pthread_t pt; pthread_cond_t cv;
     // Current wait: kind 0=none 1=lock 2=condition 3=address 4=synchronization object
     int wkind, woke; uint64_t waddr, wkey; uint32_t wtag; int64_t wres;
+    int slack_set;             // GANUPI: this thread's timer slack is 1 µs (sleep_precise, its own thread only)
     _Atomic int sleeping;      // inside SleepThread's timed sleep (not runnable; used by dm_yield_to_core_peers)
     int yield_pending;         // this caller woke a higher-priority thread pinned to its core: hand off before returning to guest code
     _Atomic uint64_t hand_epoch;   // this thread's current handoff: threads it makes runnable belong to it until its next thread SVC returns (svc_thread)
@@ -135,6 +139,9 @@ static void core_lock_take(struct thr *t);
 static void core_lock_give(struct thr *t);
 // PEANUTS: A departing peer can notify waiters in dm_yield_to_core_peers on its same-core handoff.
 static int g_main_handoff_notify;
+#ifdef __ANDROID__
+static int g_sleep_steps;   // GANUPI: DM_SLEEP_STEPS (sleep_precise), read once at start
+#endif
 static pthread_cond_t g_main_handoff_cv;
 static thr_t *g_main_handoff_peer;          // Kept for main thread inspection (t_peanuts_syncstress); under G.
 static int g_handoff_waiters;               // Read and write only while holding G.
@@ -1054,6 +1061,7 @@ uint32_t svc_thread_main_init(void) {
     qos_map_init();
     { int v = core_preempt_env(); g_core_preempt = v >= 0 ? v == 1 : DM_GAME_CORE_PREEMPT == 1; }   // PEANUTS: 2 (core_preempt lock) is the core lock, not core_preempt
 #ifdef __ANDROID__
+    { const char *e = getenv("DM_SLEEP_STEPS"); g_sleep_steps = e && atoi(e); }   // GANUPI: sleep_precise
     { const char *e = getenv("DM_MAIN_HANDOFF_NOTIFY"); g_main_handoff_notify = e ? atoi(e) != 0 : 1; }   // PEANUTS: default on Android (avoids 50 us nanosleep timer-slack stalls in dm_yield_to_core_peers)
 #else
     { const char *e = getenv("DM_MAIN_HANDOFF_NOTIFY"); g_main_handoff_notify = e && atoi(e); }   // PEANUTS
@@ -1624,7 +1632,20 @@ void dm_thread_cpu(char *out, size_t n, double secs) {
 // Sleep until dl (host monotonic ns) on time: macOS nanosleep / mach_wait_until carry timer slack; measured, 33 ms sleeps take about 36.4 ms, 5 ms take 6.1 ms, 1 ms take 1.26 ms (the same at any QoS).
 // Metroid Dread's sound thread sleeps "33 ms minus this round's work" (main+0xf95b0), and on the host its period became 36.9 ms; cutscenes render a frame whenever the audio play position that thread updates moves, so they ran at about 27 fps (30 on the Switch).
 // Each step sleeps only 3/4 of the remaining time (the slack is at most about 25%, so it never oversleeps), looping until within 20 µs: a 33 ms sleep takes about 4 system calls with an error of tens of microseconds, and nothing spins
+// GANUPI begin: one sleep to the deadline on Android. Linux adds the thread's timer slack (50 µs) to a sleep of any length, where macOS adds a share of it, so the steps only woke
+// the core two to four times a sleep. With a slack of 1 µs one sleep ends as late as the steps did (about 50 µs at the median) for a third to a half of their CPU time (threads.md).
+// DM_SLEEP_STEPS=1: the steps, as before
+// GANUPI end
 static void sleep_precise(uint64_t dl) {
+#ifdef __ANDROID__   // GANUPI: now_ns() is CLOCK_MONOTONIC (plat_android.c); a signal (a thread pause) only makes it wait again for the same deadline
+    if (!g_sleep_steps) {
+        if (now_ns() + 20000 >= dl) return;
+        thr_t *me = pthread_getspecific(g_keythr); if (me && !me->slack_set) { me->slack_set = 1; prctl(PR_SET_TIMERSLACK, 1000ul, 0ul, 0ul, 0ul); }
+        struct timespec ts = {(time_t)(dl / 1000000000u), (long)(dl % 1000000000u)};
+        while (clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &ts, NULL) == EINTR) {}
+        return;
+    }
+#endif
     for (int i = 0; i < 16; i++) {
         uint64_t now = now_ns(); if (now + 20000 >= dl) return;
         uint64_t rem = dl - now, s = rem < 100000 ? rem : rem - rem / 4;
