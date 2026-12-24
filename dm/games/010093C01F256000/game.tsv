@@ -1,0 +1,42 @@
+# GANUPI: Game profile of MOBILE SUIT GUNDAM SEED BATTLE DESTINY REMASTERED (Switch, base v0, display version 1.0.0)
+# Format: see dm/games/README.md
+# Unreal Engine 4 (project life), SDK 17.5.1, NVN, CRIWARE; one version 11 pak, its index and settings encrypted (dm/gfx/tools/uepak.py)
+
+# ---- Identity ----
+title_id	010093C01F256000
+program_id	010093C01F256000
+
+# ---- App ----
+name	MOBILE SUIT GUNDAM SEED BATTLE DESTINY REMASTERED
+ipa	GundamSeedBattleDestinyRemastered.ipa
+app_category	public.app-category.games
+
+# ---- Versions ----
+build	v0	1.0.0	main=fa6d257d308cd9771ed23714a863eee5	subsdk0=f9dcd2fe370d6b4dad715e507901ffd2	sdk=282204d780682f470007d79e22acaa0d
+package	v0
+shader_versions	v0
+
+# ---- Files ----
+# every module main imports from
+modules	main subsdk0 sdk
+romfs_marker	life/Content/Paks/life-Switch.pak
+zip_store	.awb:.pak:.ttf:.metallib
+
+# ---- Memory ----
+# guess: as Stray's, the same engine and SDK 17 (../010075101EF84000/game.tsv): the rewriter cuts Unreal's allocator and gives its address region what the alias region has room for
+mem_reserve	0x140000000
+mem_alias	0x118000000
+mem_stack	0x10000000
+app_pool	0xCD500000
+# the NPDM declares 80 MB of system resource and a 39-bit address space
+sys_resource	0x5000000
+address_space	39
+
+# ---- Graphics ----
+# Observed at boot: "depth mode near=0 (as D3D / Metal)"
+depth_mode	zero
+
+# ---- Shader split ----
+# the decoded shader code archives: the engine's global shaders and the game's material shaders
+shader_groups	ShaderArchive-Global-=global ShaderArchive-=game
+shader_note	MOBILE SUIT GUNDAM SEED BATTLE DESTINY REMASTERED shaders

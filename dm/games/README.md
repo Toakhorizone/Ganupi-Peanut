@@ -178,6 +178,7 @@ One row per profile; the notes are each profile's `README.md`.
 | [Kirby and the Forgotten Land](01004D300C5AE000/README.md) | `01004D300C5AE000` | 1.1.0 | 11.4.0 | HAL Laboratory's engine (NintendoWare) | NVN |
 | [DRAGON BALL: Sparking! ZERO](010035F022078000/README.md) | `010035F022078000` | 1.0.0 (base) | 14.3.0 | Unreal Engine 4.27 | NVN <!-- PEANUTS: Peanuts-only profile --> |
 | [Kirby's Return to Dream Land Deluxe](01006B601380E000/README.md) | `01006B601380E000` | 1.0.0 (base) | 13.3.5 | HAL Laboratory's engine (NintendoWare) | NVN <!-- PEANUTS: Peanuts-only profile --> |
+| [MOBILE SUIT GUNDAM SEED BATTLE DESTINY REMASTERED](010093C01F256000/README.md) | `010093C01F256000` | 1.0.0 (base) | 17.5.1 | Unreal Engine 4.27, CRIWARE | NVN <!-- PEANUTS: a Ganupi profile --> |
 | [Mortal Kombat 11](0100F2200C984000/README.md) | `0100F2200C984000` | 1.0.26 | 9.3.1 | Unreal Engine 3 (NetherRealm), Wwise | NVN <!-- PEANUTS: a Ganupi profile --> |
 | [Romance of the Three Kingdoms XIV with Power Up Kit (KR)](01006C5012DCE000/README.md) | `01006C5012DCE000` | 1.0.8 | 10.4.1 | Koei Tecmo KTGL | NVN |
 | [LEGO 2K Drive](0100739018020000/README.md) | `0100739018020000` | 1.17 | 14.3.0 | Unreal Engine 4.27.2, FMOD | NVN <!-- PEANUTS: Peanuts-only profile --> |

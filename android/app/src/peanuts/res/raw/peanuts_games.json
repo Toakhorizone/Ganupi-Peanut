@@ -210,7 +210,8 @@
     "0100B1A00D8CE000",
     "010029B0118E8000",
     "0100FDE0228C6000",
-    "0400486024DEC000"
+    "0400486024DEC000",
+    "010093C01F256000"
   ],
   "games": [
     {
@@ -2457,6 +2458,26 @@
       "aka": [],
       "profile": "dm/games/0100A7C01B792000/game.tsv",
       "note": "dm/games/0100A7C01B792000/README.md"
+    },
+    {
+      "title_id": "010093C01F256000",
+      "name": "MOBILE SUIT GUNDAM SEED BATTLE DESTINY REMASTERED",
+      "profile_name": "MOBILE SUIT GUNDAM SEED BATTLE DESTINY REMASTERED",
+      "builds": [
+        {
+          "version": "v0",
+          "number": 0,
+          "display": "1.0.0"
+        }
+      ],
+      "readme_update": "1.0.0",
+      "package": "v0",
+      "companion": false,
+      "since": null,
+      "contributors": [],
+      "aka": [],
+      "profile": "dm/games/010093C01F256000/game.tsv",
+      "note": "dm/games/010093C01F256000/README.md"
     },
     {
       "title_id": "0100B04011742000",
