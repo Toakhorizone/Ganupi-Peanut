@@ -4285,7 +4285,11 @@ static int img_storage_upgrade(vka_img *im, VkCommandBuffer cb, VkFormat need) {
     // compute pass's first storage binding of an image a companion was reading was dropped for that pass
     // PEANUTS: t_decl_remake: the declared-format remake (vka_tex_id_view_decl_remake) also takes an image the present holds (the window targets, held by their frame slot
     // until it is reused): the swap keeps the old VkImage and its views while any hold stands (zold), which is what the present's recorded blit needs
-    if (!cb || !storage_able(im, need) || im->holds - (int)im->rb_holds > 1 + t_decl_remake) return 0;
+    // GANUPI: any storage binding takes the present's hold, not that remake alone. A game whose last pass is a compute shader that writes the window's texture (Mortal Kombat 11)
+    // found two of its three window textures held at every try, so its writes went nowhere and the screen stood still at the logo while the game went on. The same swap, with the
+    // same old VkImage kept for the holder
+    (void)t_decl_remake;
+    if (!cb || !storage_able(im, need) || im->holds - (int)im->rb_holds > 2) return 0;
     tex_t t = {0}; t.serial = im->serial; t.mem = im->mem; t.d = im->d; t.d.flags |= NVN_TEXTURE_FLAGS_IMAGE; t.L = im->L;
     vka_img *n = img_create(&t, &im->f, im->base);
     if (!n) return 0;
