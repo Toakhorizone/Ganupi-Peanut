@@ -1,6 +1,6 @@
 # Observation gate numbers between rewritten code (dm/tools/patch_nso.py, profiles' patches.py OBS rows) and the host (dm/host/dm.h). A pack keeps the numbers
 # it was rewritten with, so a number never changes meaning: a gate is only appended with a new number, never renumbered or reused (peanuts-docs/project/ARCHITECTURE.md
-# P4, checked by peanuts/tests/test_obs_gates.py). 28-30 and 32-34 were removed Switch 2 games' gates: free, but not to be reused. name	number
+# P4, checked by peanuts/tests/test_obs_gates.py). 28-30, 33 and 34 were removed Switch 2 games' gates: free, but not to be reused. name	number
 OBS_UE_MALLOC	21
 OBS_REGION_ASK	22
 OBS_REGION_GOT	23
@@ -12,7 +12,7 @@ retired	28
 retired	29
 retired	30
 OBS_OOT_WIDE	31
-retired	32
+OBS_DKB_WIDE	32
 retired	33
 retired	34
 OBS_MK8_CUPS	35
