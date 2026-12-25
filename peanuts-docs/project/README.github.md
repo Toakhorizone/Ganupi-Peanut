@@ -228,7 +228,7 @@ Peanuts Native 0.2.2.1 includes 213 games. The Companion column shows whether a 
 | The Legend of Zelda: Breath of the Wild | `01007EF00011E000` | 1.6.0, 1.9.0 | Yes |  |
 | The Legend of Zelda: Echoes of Wisdom | `01008CF01BAAC000` | 1.1.0 | Yes |  |
 | The Legend of Zelda: Link's Awakening | `01006BB00C6F0000` | 1.1.0 | Yes |  |
-| The Legend of Zelda: Ocarina of Time (Switch 2) | `0400486024DEC000` | 1.1.1 | No |  |
+| The Legend of Zelda: Ocarina of Time (Switch 2) | `0400486024DEC000` | 1.1.1, 1.1.3 | No |  |
 | The Legend of Zelda: Skyward Sword HD | `01002DA013484000` | 1.0.1 | Yes |  |
 | The Legend of Zelda: Tears of the Kingdom | `0100F2C0115B6000` | 1.4.3, 1.5.0 | Yes |  |
 | The Witcher 3: Wild Hunt — Complete Edition | `01003D100E9C6000` | 4.04b | No |  |

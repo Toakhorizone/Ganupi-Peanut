@@ -54,7 +54,7 @@ Games tuned and tested in Ganupi Native, on a Lenovo tablet (TB323FU, 3040x1904)
 | Super Smash Bros. Ultimate | 13.0.5 | **Fill**: menus, fighter select, battles, pause and results full screen at 60 fps, more of the stage in view, the fighters in their right shape and the camera at the game's own distance. Tested on Battlefield; other stages and Final Smashes are not |
 | Taxi Chaos 2 | 1.0.5 | **New in Ganupi**: its profile and shaders, so it builds in the app; **Fill**: title, story scenes and driving full screen with the HUD in its corners; **clean frame generation**, 30 to 60 fps: HUD text and the distance marker no longer torn while driving. Later areas are not tested |
 | The Legend of Zelda: Breath of the Wild | 1.9.0 | **Smooth frame pacing** on Turnip; **Fill** |
-| The Legend of Zelda: Ocarina of Time (Switch 2) | 1.1.1 | **Back in Ganupi**: its profile, so it builds in the app; Qualcomm's own driver picked for it; 28 to 30 fps in Link's house and Kokiri Forest, shown at 60 with frame generation. Still open: drawing faults in the forest, and later areas are not tested |
+| The Legend of Zelda: Ocarina of Time (Switch 2) | 1.1.1, 1.1.3 | **Back in Ganupi**: its profile, so it builds in the app; Qualcomm's own driver picked for it; 28 to 30 fps in Link's house and Kokiri Forest, shown at 60 with frame generation. Still open: drawing faults in the forest, and later areas are not tested |
 | Xenoblade Chronicles 3 | 2.2.1 | **Fill**: the 3D in the screen's shape, menus and HUD whole, in play, battles, the main menu and the maps, at its 30 fps; **mods** with loose files, such as text translations, are read; starts on a device set to a language the game lacks |
 
 Every game in [Supported games](#supported-games) also benefits from the device-wide changes below.
@@ -366,7 +366,7 @@ Peanuts Native 0.2.2.1 includes 213 games. The Companion column shows whether a 
 | The Legend of Zelda: Breath of the Wild | `01007EF00011E000` | 1.6.0, 1.9.0 | Yes |  |
 | The Legend of Zelda: Echoes of Wisdom | `01008CF01BAAC000` | 1.1.0 | Yes |  |
 | The Legend of Zelda: Link's Awakening | `01006BB00C6F0000` | 1.1.0 | Yes |  |
-| The Legend of Zelda: Ocarina of Time (Switch 2) | `0400486024DEC000` | 1.1.1 | No |  |
+| The Legend of Zelda: Ocarina of Time (Switch 2) | `0400486024DEC000` | 1.1.1, 1.1.3 | No |  |
 | The Legend of Zelda: Skyward Sword HD | `01002DA013484000` | 1.0.1 | Yes |  |
 | The Legend of Zelda: Tears of the Kingdom | `0100F2C0115B6000` | 1.4.3, 1.5.0 | Yes |  |
 | The Witcher 3: Wild Hunt — Complete Edition | `01003D100E9C6000` | 4.04b | No |  |

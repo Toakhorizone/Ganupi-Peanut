@@ -2,4 +2,6 @@
 known	The title screen and the Load page keep narrow black bars at the top and bottom when Display is set to Fill.	Toakhorizone
 version	1.0.0	2026-12-22	0.2.2.1
 about	The game's profile and shader tables come from Banana Native.	igawa6
+new	Builds update 1.1.3 too.	Toakhorizone
+new	New choice in Game options: Picture detail (Lighter, Lightest) draws less of the far picture, for more frames a second.	Toakhorizone
 new	Builds update 1.1.1. On Snapdragon devices with a recent Qualcomm driver it uses that driver by itself, which is faster in this game, and the first start is shorter.	Toakhorizone

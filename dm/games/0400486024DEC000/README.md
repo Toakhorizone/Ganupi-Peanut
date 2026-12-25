@@ -18,12 +18,23 @@ forest on Qualcomm's own driver at the tablet's full clocks, 21 to 30 in the for
 ## Builds
 
 - `v131072` (1.1.1): `main=e0f3ccfaf50065ae4ea01eb5aeb13b1a`
+- `v262144` (1.1.3): `main=b28817987aebb30dd74f48b5868d0847`; `subsdk0` and `sdk` are 1.1.1's
+
+### Update 1.1.3
+
+- Every patch of 1.1.1 has a second row in [`patches.tsv`](patches.tsv). Each place was found by its instructions with the branch and page bits masked, one match each; the camera update, whose
+  registers were given out differently, by what it stores. The object offsets the callbacks use did not move. `oot_build.h` names both builds, and `oot_wide.c` keeps the five class tables' addresses for each.
+- 42,723 of the 42,848 shaders are the same. The other 125 (52 mesh, 40 compute, 28 pixel, 5 task) are `ApplicationPackage`'s foliage shaders, replaced one for one: 1.1.1's own are in
+  `shader_optional.tsv`, 1.1.3's carry the tag `/v262144/` in `shader_map.tsv`. The shader pairs are the same.
+- The 14 `mesh_prepass_cut` rows of that archive have a second set for 1.1.3's shaders.
+- `Pack/Bootup.Nin_Ounce_NVN2.pack.zs` is the same file, so Resolution works as on 1.1.1.
+- The cheat file is 1.1.1's alone.
 
 ## Profile
 
 SDK 22.2.8, NVN API 231.40, with Nintendo's sead, agl and gsys. The three loaded modules are `main`, `subsdk0` (NintendoSDK_movie), and `sdk`. The NPDM declares 48 MiB of system resources. Startup requests a 6.20 GiB heap, which fits in the profile's 12 GiB reservation with the stack and alias regions. The registered build is the supplied base dump (`v0`). `vk_prewarm.bin` is the Android host's prewarm seed (dm/games/README.md).
 
-`fps_limit 60` (Android, since 2026-11-11; 30 before): the host's frame limiter starts the game at its own top rate, 60 fps, and the in-game panel's Frame rate cap picks 30 (steadier, cooler: below) ([dm/games/README.md](../README.md), `hle_fpslock.c` `fps_limit_wait`); the launcher's Frame rate cap (60 / 45 / 40 / 30 fps) and `DM_FPS_LIMIT` override it. `DM_FPS=30` does not cap on Android (it moves only the frame statistics' targets). The game has a frame step ([`patches.tsv`](patches.tsv), v131072): the limit is the step's cap in whole vsyncs (30 fps = 2 vsyncs a frame; 45 and 40 run at 30, 20 at 3 vsyncs), and `fps_target 60` has the host decide the step with no limit too (current, 2026-11-10: [a frame limit on a game with a frame step ran it slow](../../../peanuts-docs/reference/frame-rate.md#a-frame-limit-on-a-game-with-a-frame-step-ran-it-slow-android)). Measured with `DM_FPS_LIMIT=30` in Link's house (2026-11-10, Qualcomm's driver, `DM_VK_EVENT_WAIT=0`): 30.0 fps in every window, frame time p50 33.33 / p95 33.40 ms, the phone 51 → 62-64 C over a run, where uncapped it ran 37-38 fps from cool and 27-32 hot (p95 38.5, max 56.5 ms) and warmed 50 → 74 C; a hot phone (67 C) cools under the cap (→ 63 C). Kokiri Forest runs below 30 anyway. Frame generation counts the limit's period as the game's (two refreshes of a 60 Hz panel a frame: one generated frame, 60 shown). It does not step by the time between frames: under the limiter alone it ran at half speed at 30 (resolved 2026-11-10 by the frame step taking the limit; the phone check of speed is open).
+`fps_limit 60` (Android, since 2026-11-11; 30 before): the host's frame limiter starts the game at its own top rate, 60 fps, and the in-game panel's Frame rate cap picks 30 (steadier, cooler: below) ([dm/games/README.md](../README.md), `hle_fpslock.c` `fps_limit_wait`); the launcher's Frame rate cap (60 / 45 / 40 / 30 fps) and `DM_FPS_LIMIT` override it. `DM_FPS=30` does not cap on Android (it moves only the frame statistics' targets). The game has a frame step ([`patches.tsv`](patches.tsv), v131072): the limit is the step's cap in whole vsyncs (30 fps = 2 vsyncs a frame, 20 at 3 vsyncs; since 2026-12-25 45 and 40 are held by the limiter with the step at 1 vsync, before they ran at 30), and `fps_target 60` has the host decide the step with no limit too (current, 2026-11-10: [a frame limit on a game with a frame step ran it slow](../../../peanuts-docs/reference/frame-rate.md#a-frame-limit-on-a-game-with-a-frame-step-ran-it-slow-android)). Measured with `DM_FPS_LIMIT=30` in Link's house (2026-11-10, Qualcomm's driver, `DM_VK_EVENT_WAIT=0`): 30.0 fps in every window, frame time p50 33.33 / p95 33.40 ms, the phone 51 → 62-64 C over a run, where uncapped it ran 37-38 fps from cool and 27-32 hot (p95 38.5, max 56.5 ms) and warmed 50 → 74 C; a hot phone (67 C) cools under the cap (→ 63 C). Kokiri Forest runs below 30 anyway. Frame generation counts the limit's period as the game's (two refreshes of a 60 Hz panel a frame: one generated frame, 60 shown). It does not step by the time between frames: under the limiter alone it ran at half speed at 30 (resolved 2026-11-10 by the frame step taking the limit; the phone check of speed is open).
 
 ## Render size
 
@@ -62,7 +73,7 @@ The window changes at once in a running game (`Native.graphicsModeSet`); the 3D 
 
 Default: `recommend any res_preset=performance vegetation=off`. A player who never chose a Resolution gets Performance (`Prefs.resolutionChoice` takes the recommended preset when nothing of the player's own is stored; an explicit choice, including Quality, stays), Full vegetation starts off. Fastest per default, measured 2026-11-12 (Kokiri Forest, system driver): Resolution Max performance 37.2 ms < Performance 39.0 < Quality 42.7 (Max performance is no choice for players; Balanced changed nothing at its level); Full vegetation off 41.0 ms vs 42.7; Upscaler: Native 48.7 ms, Bilinear no change, so SGSR 1 stays; Max resolution and Texture pool x2 (the latter only for Max resolution) are more work and memory, off; Unlocked frame rate does not raise fps, off; Hold 60 fps is not offered (no `fps_steps` rows).
 
-Tester rows: Settings › Help › **Tester settings** (`Prefs.testerRows`, off by default) shows, for a game with `res_preset` rows, the Advanced choice with Window and 3D scene, the Upscaler, and the Dynamic resolution slider in Game settings and the in-game panel; what is stored keeps applying while they are hidden. A player with an older choice gets the preset it matches (`ResPresets.current`), else Advanced with that choice as it was. **Max resolution** (`DM_OOT_MAX_RESOLUTION`) selects the controller's full-scale path, so it is meant for Quality; its option text says the other presets' 3D scene may not apply with it (open: whether that path reads the palette at all).
+Tester rows: Settings › Help › **Tester settings** (`Prefs.testerRows`, off by default) shows, for a game with `res_preset` rows, the Advanced choice with Window and 3D scene, the Upscaler, and the Dynamic resolution slider in Game settings and the in-game panel; what is stored keeps applying while they are hidden. A player with an older choice gets the preset it matches (`ResPresets.current`), else Advanced with that choice as it was. A Game resolution set for all games counts as the size of the 3D scene: 1280x720 gives Balanced and 960x540 Performance (before 2026-12-25 it set the window alone, and the game's own dynamic resolution drew the scene down to 569x320 with 1280x720 set). **Max resolution** (`DM_OOT_MAX_RESOLUTION`) selects the controller's full-scale path, so it is meant for Quality; its option text says the other presets' 3D scene may not apply with it (open: whether that path reads the palette at all).
 
 Phone check (2026-11-12, `res-auto-1112`, Link's house, system driver and Turnip V39, the preset's env set through `env-0400486024DEC000.txt`): every preset reached play with no new `[RED]` line; window and scene: Quality and Balanced 1920x1080 with the scene 1440x810 (Balanced's floor only acts under load; the house's load kept level 0), Performance 1280x720 with 960x540, Max performance 1280x720 with 640x360. Open: frame and GPU time per preset (these runs warmed the phone from 38 to 61 C, so their fps are not comparable; GPU time hardly fell with the scene, system driver 22.5 ms at Quality, 17.6-22 ms at Performance, 19-25 ms at Max performance, which points at work that does not follow the scene size), Balanced's floor under load, a run through the launcher's own setting.
 
@@ -257,6 +268,35 @@ For a run past the opening, copy the committed save folder to the new run's `DM_
 
 In the warmed Kokiri Forest view on an Odin 3 with Qualcomm 891.14, four alternating 112-frame samples on the compute-mesh integration build gave 30.29/33.36/30.30/33.39 FPS (full/lower/full/lower). The median GPU times were 31.23/28.77/31.23/28.76 ms. The scene was 960x540 with 1280x720 output through SGSR1 and frame generation off. Foliage density changes visibly. The screenshots retained fog, particles and the characters in the sampled view. The native path on another driver and broader areas remain to be measured.
 
+### Picture detail
+
+Game settings › Game options › **Picture detail** (`option_group light`, off by default, restart) draws less of the far picture on the game's own paths. The finds and the code are Banana Native's
+for this build (`oot_wide.c` `far_fix` and `lod_fix`, `oot_foliage.c`, `oot_shadow.c`, `oot_fog.c`; the gates are rows of [`patches.tsv`](patches.tsv)); the two choices' values are in
+`oot_light.h`:
+
+| | the game's own | Lighter (`DM_OOT_LIGHT`) | Lightest (`DM_OOT_LIGHTEST`) |
+|---|---|---|---|
+| Draw distance (`DM_OOT_DRAW_DISTANCE`, the main camera's far plane) | 25000 | 300 | 100 |
+| Fog at the cut (`DM_OOT_FOG_AT_CUT`, the game's own fog pulled in to the draw distance) | off | Light | Light |
+| Foliage distance (`DM_OOT_FOLIAGE_DISTANCE`, a percent of the game's own distances) | 100 | 50 | 25 |
+| Shadow range (`DM_OOT_SHADOW_RANGE`, the moving shadow's last cascade; the game fades it out by 200) | 3000 | 200 | 100 |
+| Model detail distance (`DM_OOT_LOD_SCALE`) | 1 | 0.5 | 0.3 |
+
+Each part has a row of its own in the game's Advanced switches, which wins over the choice, and takes effect in the running game through `ctl.txt` (`env DM_OOT_DRAW_DISTANCE=100`). The new gates change the
+rewritten main, so a game prepared before them is prepared once more.
+
+Measured by Banana Native, not here (Qualcomm's own driver, one spot each, all occlusion queries counted): Hyrule Field on an Adreno 840, draw distance 100: 2,345 draws and 27.5 ms of GPU time became
+1,110 and 16.3 ms; the castle market, 50: 3,018 and 33.4 ms became 1,885 and 24.7 ms; Kokiri Forest on an Adreno 830, all five parts at their shortest: 30.0 ms became 19.9.
+
+On the tablet itself, 2026-12-25 (1.3.10.3, update 1.1.3, Adreno 840 with the CPU held at 55 %, Qualcomm 842.31, Balanced, the 1:03 p.m. autosave in Kokiri Forest, nothing touched after loading, about 2,440 draws):
+every part at its shortest took 24.9 ms of GPU time where the game's own values take 28.8 to 29.6. The foliage distance does nearly all of it; shadow range, model detail and draw distance changed little there, since
+the frame is spent on what stands near the player (one pass of 959 draws at 569x320 alone takes 5 ms). So no choice reaches 60 fps in the forest. Hyrule Field was not measured here.
+
+The same can be set in the game's own data, for a player who edits their own copy: `DepthShadowFar0` in `gsys/ModelSceneConfigParam/Main`, the `Dist_*` keys of `LodSetting` and `LodSetting_hh` in
+`Foliage/ResFoliageScene` (loose and in `Pack/Foliage.pack`), and `LodStartDistCoefForHandheld`, `LodStartDistCoefForConsole`, `MaxLevelDistScale` in `System/GameGraphics/ModelLodParam/Default` of the boot pack. With
+the shadow at 200, foliage at half, 3 of the 16 falling-leaf spots of the forest and world textures over 512 pixels at half their size the same view took 27.1 ms (two rounds in turn) and held 30.0 fps, where
+the original had 23.0 and 30.1; memory in use fell by about 1 GB. Both kinds of cut add up, so use one of them.
+
 ## Ganupi's own runs
 
 2026-12-22, Lenovo TB323FU (Adreno 840), Quality at 1920x1080, SGSR 1, Fill, cap 30 with frame generation to 60. The pack was built on the tablet: 42,848 shaders in 8 min 27 s.
@@ -311,3 +351,32 @@ The same spot in Link's house (1.3.0.53):
   apps open), Balanced had 2.6 GB at most. With the tablet holding its CPU at 55 %, as it did for the first minute after that start, the same view took 54 ms (16.9 fps).
 - **Picture:** right in the house and the forest on Qualcomm's driver, foliage, HUD and minimap included, the camera turned right round. The title and Load pages have narrow black bars at the top
   and bottom under Fill (open).
+
+### Turnip at 40 fps
+
+2026-12-25, 1.3.10.4 to 1.3.11.5, update 1.1.3, Turnip v27.0.0-R4, Balanced (the scene at 1280x720), NIS, Hold 60 fps, the CPU held at 55 % (GPU 826 MHz). Still views, both sides in turn. The player keeps Turnip: Qualcomm's own driver leaves out
+some textures here.
+
+| What took the time | before | after |
+|---|---|---|
+| about 650 occlusion queries a frame (`DM_VK_OQ_NONE`) | 37.7 ms, 24.7 fps | 30.0 ms, 30.4 fps |
+| six draws of rock ([a pool lookup for every load](../../../peanuts-docs/reference/shaders.md#raw-global-memory-loads-each-looked-their-address-up-in-the-pool-table-android-turnip)) | 14.2 ms close to them | 0.6 to 0.9 ms |
+| the present's queue lock with frame generation ([why](../../../peanuts-docs/reference/frame-rate.md#frame-generation-slows-the-game-the-present-holds-the-queue-lock-for-the-last-images-copy-android)) | 12 to 13 ms a frame | 0.6 ms |
+| the step's hold of 2 vsyncs on 23 to 25 ms frames (Hold 60 fps) | 20 fps | 40.2 fps |
+| the short grass's task shader run for the depth and again for the colour ([`mesh_task_reuse`](../../../peanuts-docs/reference/rendering.md#the-same-task-shader-work-done-twice-a-frame-android), 1.3.12.3) | 21.3 ms, 41.0 fps | 20.4 ms, 42.5 fps |
+
+- **The short grass on the ground and the rocks is the dearest single thing of the forest.** The game calls it moss (`Foliage/Placement/Scene/<place>/*.Moss.flnt.zs`). In Kokiri Forest it is 1,748,824 triangles, and one task shader (compute form
+  `d46d462ed5ed2b80`, twice 3.3 ms), its colour mesh (`a6475cd6a79462fd`, 2.5 ms) and its depth mesh (`28e534f79dd9f1cf`, 1.0 ms) take 6.8 of 24.8 ms. No distance setting of the game's thins it. In a player's own copy of the game file, the same view:
+
+  | short grass kept | frame rate | GPU a frame | picture |
+  |---|---|---|---|
+  | all | 35.9 fps | 24.8 ms | |
+  | half | 40.4 to 40.5 fps | 21.8 ms | close to the original |
+  | a quarter | 42.6 fps | 20.6 ms | begins to look bare |
+  | none | 48.6 fps | 17.8 ms | flat ground |
+
+  The file: version 4, the number of cells n, 24 bytes of zero, n sorted keys, n+1 starts, then 12 bytes a triangle (at most 256 a cell). Thinning evenly within each key and joining its cells keeps the look and saves cells, which the task shader
+  pays for.
+- **Little to gain:** shorter distances for grass and turf (0.3 to 1 ms), a cheaper NIS shader (at most 1.2 fps).
+- **Game owned played in slow motion** ([why](../../../peanuts-docs/reference/frame-rate.md#game-owned-plays-in-slow-motion-below-60-fps-android)): cured by `fps_own_step 60`; since then the log's game time is 0.991 to 1.003 of real time.
+- **Open:** other places with half the short grass, the heaviest path of the forest (29 to 33 fps before it), and NIS once a game frame (`DM_VK_FG_UP`).

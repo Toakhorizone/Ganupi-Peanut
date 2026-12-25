@@ -19,6 +19,27 @@ obs	e0f3ccfaf50065ae4ea01eb5aeb13b1a	0x33b82c	0x21f	2d558440	inlined projection 
 obs	e0f3ccfaf50065ae4ea01eb5aeb13b1a	0x774368	0x201f	ad401041	UI canvas matrix product (ldp q1,q4,[x2], the projection rows; x0 the canvas, x2 pointed at a scaled copy for the full-screen UI projection)
 obs	e0f3ccfaf50065ae4ea01eb5aeb13b1a	0x3b5c758	0x5d1f	a941a269	movie layer draw, after its viewport struct at x29-0x28 is built (ldp x9,x8,[x19,#0x18]); the viewport pulled into the middle 16:9
 obs	e0f3ccfaf50065ae4ea01eb5aeb13b1a	0x284824	0x601f	f9400108	save picture: the viewport helper's SetViewport call (ldr x8,[x8]; x1..x4 = x, y, w, h); the middle 16:9 fills the texture
+# Game settings > Game options > Picture detail and the game's Advanced rows (dm/host/android/oot_light.h says which value a lever takes): less to draw on the game's own paths. All of
+# these gates do nothing while their switch is unset. The finds are Banana Native's for this build (its dm/games/0400486024DEC000/README.md, "Draw distance" to "Fog at the cut"); the
+# draw distance itself rides the five camera sites above. Model detail (OBS_OOT_WIDE, kind 4): the graphics scene manager's per-frame view update, just after it stored its LOD distance
+# offset (+0xd8c); x19 the manager
+obs	e0f3ccfaf50065ae4ea01eb5aeb13b1a	0x4753c8	0x931f	38746b08	scene manager view update (ldrb w8,[x24,x20]); x19 the manager, whose LOD start coefficient (+0xd90) and ModelLodParam MaxLevelDistScale are scaled
+# Foliage distance (OBS_OOT_FOLIAGE, 40; oot_foliage.c): the foliage system's per-frame, per-view update (main+0x567c80) loads each LodSetting distance from x19, the object that holds it
+# after its inlined getter walked the parent chain; the parameter is the field offset. The callback points x19 at a thread-local copy with the scaled value; x19 is not read again before it
+# is written on any path after these loads
+obs	e0f3ccfaf50065ae4ea01eb5aeb13b1a	0x568be8	0x4828	bd404a68	foliage update: ldr s8,[x19,#0x48] Dist_Undergrowth0
+obs	e0f3ccfaf50065ae4ea01eb5aeb13b1a	0x568c04	0x4c28	bd404e60	foliage update: ldr s0,[x19,#0x4c] Dist_Undergrowth1
+obs	e0f3ccfaf50065ae4ea01eb5aeb13b1a	0x569228	0x4428	bd404668	foliage update: ldr s8,[x19,#0x44] Dist_Ornament
+obs	e0f3ccfaf50065ae4ea01eb5aeb13b1a	0x569244	0x4028	bd404269	foliage update: ldr s9,[x19,#0x40] Dist_LowTreeShootLeaf
+obs	e0f3ccfaf50065ae4ea01eb5aeb13b1a	0x569260	0x3828	bd403a6b	foliage update: ldr s11,[x19,#0x38] Dist_LowTree
+obs	e0f3ccfaf50065ae4ea01eb5aeb13b1a	0x56927c	0x3c28	bd403e6c	foliage update: ldr s12,[x19,#0x3c] Dist_LowTreeShadow
+# Shadow range (OBS_OOT_SHADOW, 39; oot_shadow.c): the cascade fit's first load, called only from the depth shadow's view update main+0x711464, after that frame's copy of the split
+# distances into [x0+0x330]; x0 the depth shadow
+obs	e0f3ccfaf50065ae4ea01eb5aeb13b1a	0x712f60	0x27	b9425008	depth shadow cascade fit (ldr w8,[x0,#0x250], the cascade count); x0 the depth shadow, its split distances at [x0+0x330]
+# Fog at the cut (OBS_OOT_FOG, 41; oot_fog.c): where the scene manager loads its main sky (+0xc98) before the two consumers of the sky's fog distances, its per-frame view update (the view's
+# constant block) and the scene draw (the sky's own constants, main+0x285e20); the parameter's bits 0-4 name the register that holds the manager
+obs	e0f3ccfaf50065ae4ea01eb5aeb13b1a	0x4747dc	0x1329	f9464e68	scene manager view update, before the fog constants (ldr x8,[x19,#0xc98], the main sky); x19 the manager
+obs	e0f3ccfaf50065ae4ea01eb5aeb13b1a	0x6428a4	0x1529	f9464ea0	scene draw, before the sky's constants (ldr x0,[x21,#0xc98], the main sky); x21 the manager
 # The frame step (patch_nso.py "Frame step in whole vsyncs"). The game's own frame-rate controller (main+0x3b4ef60, called once a frame with x20 = its config) picks a vsync interval
 # from the measured frame time, stores it at +0x48 and fps = 60 / interval at +0x58, then at main+0x3b4f074 (where its paths meet) calls main+0x3b4f160, which hands +0x58 to setFrameRate
 # (main+0x4dc0f0), and the framework's setInterval (main+0x346c5c0) with +0x48. So 30 fps (interval 2) is the game's own mode, with its game time stepping by the interval. The stub replaces
@@ -40,7 +61,50 @@ step_word	e0f3ccfaf50065ae4ea01eb5aeb13b1a	f9001a09	str x9,[x16,#0x30]      vsyn
 step_word	e0f3ccfaf50065ae4ea01eb5aeb13b1a	aa1403e0	orig: mov x0,x20
 step_b	e0f3ccfaf50065ae4ea01eb5aeb13b1a	0x3b4f078	back
 step_put	e0f3ccfaf50065ae4ea01eb5aeb13b1a	0x3b4f074	b:step	frame step: the frame-rate controller's interval and fps follow the host's vsyncs (state page target fps; 0 = the game's own choice)
+# Update v262144 (1.1.3, main b2881798): the same patches. Each place was found by its masked instructions, one match each (the camera update by its projection stores); the original words,
+# the registers and the object offsets are v131072's, whose addresses the comments above name. The callbacks' own addresses for it are in dm/host/android/oot_wide.c (LOD_PARAM_VT, HUD_SCREEN)
+cut	b28817987aebb30dd74f48b5868d0847	0x3b40e64	28010034	09000014	movie player: cbz w8 → b main+0x3b40e88 (the plain player, without the NDVE tensor network)
+obs	b28817987aebb30dd74f48b5868d0847	0x26acf4	0x141f	f9400108	camera update, after it stored the camera aspect at +0xb0 (ldr x8,[x8]); x20 the projection
+obs	b28817987aebb30dd74f48b5868d0847	0x345ec20	0x1f	2d558400	sead PerspectiveProjection matrix update (ldp s0,s1,[x0,#0xac]); x0 the projection
+obs	b28817987aebb30dd74f48b5868d0847	0x98438	0x151f	2d558ea0	inlined projection update (ldp s0,s3,[x21,#0xac]); x21 the projection
+obs	b28817987aebb30dd74f48b5868d0847	0x29f168	0x1f	2d558c00	inlined projection update (ldp s0,s3,[x0,#0xac]); x0 the projection
+obs	b28817987aebb30dd74f48b5868d0847	0x37e64c	0x21f	2d558440	inlined projection update (ldp s0,s1,[x2,#0xac]); x2 the projection
+obs	b28817987aebb30dd74f48b5868d0847	0x841a78	0x201f	ad401041	UI canvas matrix product (ldp q1,q4,[x2], the projection rows; x0 the canvas, x2 pointed at a scaled copy for the full-screen UI projection)
+obs	b28817987aebb30dd74f48b5868d0847	0x3b3e098	0x5d1f	a941a269	movie layer draw, after its viewport struct at x29-0x28 is built (ldp x9,x8,[x19,#0x18]); the viewport pulled into the middle 16:9
+obs	b28817987aebb30dd74f48b5868d0847	0x2e8f64	0x601f	f9400108	save picture: the viewport helper's SetViewport call (ldr x8,[x8]; x1..x4 = x, y, w, h); the middle 16:9 fills the texture
+obs	b28817987aebb30dd74f48b5868d0847	0x458648	0x931f	38746b08	scene manager view update (ldrb w8,[x24,x20]); x19 the manager, whose LOD start coefficient (+0xd90) and ModelLodParam MaxLevelDistScale are scaled
+obs	b28817987aebb30dd74f48b5868d0847	0x494f88	0x4828	bd404a68	foliage update: ldr s8,[x19,#0x48] Dist_Undergrowth0
+obs	b28817987aebb30dd74f48b5868d0847	0x494fa4	0x4c28	bd404e60	foliage update: ldr s0,[x19,#0x4c] Dist_Undergrowth1
+obs	b28817987aebb30dd74f48b5868d0847	0x4955c8	0x4428	bd404668	foliage update: ldr s8,[x19,#0x44] Dist_Ornament
+obs	b28817987aebb30dd74f48b5868d0847	0x4955e4	0x4028	bd404269	foliage update: ldr s9,[x19,#0x40] Dist_LowTreeShootLeaf
+obs	b28817987aebb30dd74f48b5868d0847	0x495600	0x3828	bd403a6b	foliage update: ldr s11,[x19,#0x38] Dist_LowTree
+obs	b28817987aebb30dd74f48b5868d0847	0x49561c	0x3c28	bd403e6c	foliage update: ldr s12,[x19,#0x3c] Dist_LowTreeShadow
+obs	b28817987aebb30dd74f48b5868d0847	0x6dfe80	0x27	b9425008	depth shadow cascade fit (ldr w8,[x0,#0x250], the cascade count); x0 the depth shadow, its split distances at [x0+0x330]
+obs	b28817987aebb30dd74f48b5868d0847	0x457a5c	0x1329	f9464e68	scene manager view update, before the fog constants (ldr x8,[x19,#0xc98], the main sky); x19 the manager
+obs	b28817987aebb30dd74f48b5868d0847	0x603de4	0x1529	f9464ea0	scene draw, before the sky's constants (ldr x0,[x21,#0xc98], the main sky); x21 the manager
+step_site	b28817987aebb30dd74f48b5868d0847	0x3b30944	e00314aa
+step_label	b28817987aebb30dd74f48b5868d0847	step
+step_adrp	b28817987aebb30dd74f48b5868d0847	x16	state	the frame step state page
+step_word	b28817987aebb30dd74f48b5868d0847	b9400211	ldr w17,[x16]           target fps (float bits; 0 = off)
+step_word	b28817987aebb30dd74f48b5868d0847	34000151	cbz w17,orig (+10)
+step_word	b28817987aebb30dd74f48b5868d0847	b9402211	ldr w17,[x16,#0x20]     step in vsyncs
+step_word	b28817987aebb30dd74f48b5868d0847	34000111	cbz w17,orig (+8)       not decided yet
+step_word	b28817987aebb30dd74f48b5868d0847	b9004a91	str w17,[x20,#0x48]     the controller's interval
+step_word	b28817987aebb30dd74f48b5868d0847	52800789	mov w9,#60
+step_word	b28817987aebb30dd74f48b5868d0847	1ad10929	udiv w9,w9,w17
+step_word	b28817987aebb30dd74f48b5868d0847	b9005a89	str w9,[x20,#0x58]      its fps, which setFrameRate takes
+step_word	b28817987aebb30dd74f48b5868d0847	f9401a09	ldr x9,[x16,#0x30]
+step_word	b28817987aebb30dd74f48b5868d0847	8b314129	add x9,x9,w17,uxtw
+step_word	b28817987aebb30dd74f48b5868d0847	f9001a09	str x9,[x16,#0x30]      vsyncs stepped
+step_word	b28817987aebb30dd74f48b5868d0847	aa1403e0	orig: mov x0,x20
+step_b	b28817987aebb30dd74f48b5868d0847	0x3b30948	back
+step_put	b28817987aebb30dd74f48b5868d0847	0x3b30944	b:step	frame step: the frame-rate controller's interval and fps follow the host's vsyncs (state page target fps; 0 = the game's own choice)
 # How general each patch is and could be (dm/tools/docs_patches.py "Binding")
 binding	what=camera aspect: the 3D cameras follow the picture shape (Game settings > Aspect ratio)	now=build	goal=game	purpose=rendering	why=sead::PerspectiveProjection is the same in every title of this engine, but the five read sites are fixed addresses of this build	blocked=one build on hand; the projection reads are plain sead code and could be found by function fingerprint
+binding	what=draw distance: the main camera's far plane capped (Picture detail, DM_OOT_DRAW_DISTANCE)	now=build	goal=game	purpose=frame rate	why=the game decides what to draw and clips by its own camera, so the host sees only draw calls; it rides the camera aspect gates (same sites, same 16:9 test)	blocked=one build on hand; the projection reads are plain sead code and could be found by function fingerprint
+binding	what=model LOD distance: LodStartDistCoef and MaxLevelDistScale scaled (Picture detail, DM_OOT_LOD_SCALE)	now=build	goal=game	purpose=frame rate	why=the game picks each model's LOD level from its own distance and parameters, the host sees only draw calls	blocked=one build on hand; the gate and the manager offsets are this build's, the LOD function could be found by fingerprint
+binding	what=shadow range: the dynamic shadow's last cascade split capped (Picture detail, DM_OOT_SHADOW_RANGE)	now=build	goal=game	purpose=frame rate	why=the host sees the depth passes' draws, not the slices the game fits its cascades to	blocked=one build on hand; the cascade fit is plain agl code and could be found by function fingerprint
+binding	what=foliage distance: the foliage LodSetting draw distances scaled (Picture detail, DM_OOT_FOLIAGE_DISTANCE)	now=build	goal=game	purpose=frame rate	why=the distances are the game's own foliage data, read by its foliage update at six fixed loads of this build; the RomFS files are not changed	blocked=one build on hand; the six loads sit in the foliage update, which a function fingerprint could find
+binding	what=fog at the cut: the sky's scatter and adhoc fog distances pulled in to the draw distance (Picture detail, DM_OOT_FOG_AT_CUT)	now=build	goal=game	purpose=rendering	why=the fog distances are four floats of agl's sky that the game turns into constant-buffer terms each frame; the host cannot tell them apart in the buffers	blocked=one build on hand; the two loads sit in the scene manager's view update and scene draw, which a function fingerprint could find
 binding	what=frame step: the frame-rate controller's interval and fps from the host	now=build	goal=game	purpose=frame rate	why=the game's own 30 fps mode (interval 2), chosen by the host's step so presentation and game time agree	blocked=the controller is found by its fixed address; one build on hand
 binding	what=movie player: the plain player instead of the NDVE-enhanced one	now=build	goal=game	purpose=frame rate	why=a workaround: the tensor network costs 47.5 ms of GPU a movie frame	blocked=one build on hand; the faster tensor path is translator work
