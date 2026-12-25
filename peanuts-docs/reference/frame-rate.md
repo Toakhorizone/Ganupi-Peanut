@@ -199,6 +199,10 @@ Frame pacing: the host's frame step, engine frame limiters, present intervals an
 - **Fix:** where two or more images are generated for a game frame, images held for one refresh go on the refresh grid too (`vka_present.c`, `g_fg_n`), and the grid starts 14 ms later than the first refresh that could be met (`DM_VK_FG_MARGIN_MS`), which is that much delay on the screen. `DM_VK_FG_GRID=2` (live): as before.
 - **Found on:** The Legend of Zelda: Ocarina of Time, the same device and day (Ganupi 1.3.12.1), shown a second / dropped: as before 75.7 to 77.2 / 26 to 30 %; margin 0 ms 83 / 24 %; 6 ms 92 to 94 / 14 to 16 %; 10 ms 100 / 8 %; 12 ms 103.5 / 5 %; 14 ms 105.0 / 3 %; 16 ms 104.7 / 3 %; 20 ms 97 / 9 %. Not tested: other games, how the delay feels in play, 60 to 120 (unchanged by design).
 - **Check:** `t_android_panel`; on a device the timestats above with `DM_VK_FG_GRID` 2 and 1 in turn.
+- **The same with one generated image on a panel of 60 Hz** (30 to 60 fps; Android can hold the panel there): each image is held for one refresh, so it was off the grid. Once a stall had moved the chain to "now", the
+  generated image's time was up to 8 ms past or a few ms ahead, where the compositor needs 16.7, and it fell into the game image's refresh. Ocarina of Time in Kokiri Forest, Lenovo TB323FU, 2026-12-25: 47 to 50 % dropped,
+  30 to 32 images a second shown while the overlay said 60. On the grid since then, two rounds in turn at 60 Hz: 43.0 and
+  30.4 shown with 28 and 46 % dropped by the old rule (`DM_VK_FG_GRID=2`), 58.1 and 59.5 with 0 % by the new one. At 120 Hz the same scene shows 62 a second with 0 to 1 % dropped, before and after.
 
 ### Frame generation shows nothing while a screen mirror keeps the device's own screen off (Android)
 

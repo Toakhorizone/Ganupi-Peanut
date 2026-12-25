@@ -1339,7 +1339,9 @@ static int present_one(const pq_item *it) {
         // game frame: the first one's time was "now", the second's 8 ms later, both before the first refresh the compositor could still reach, and 34 of 107 a second were
         // dropped), so since 2026-12-25 they go on the grid too when two or more frames are generated for each of the game's (2: only those held for two refreshes or more). Their
         // copies wait on the GPU behind what the game's next frame has already handed over, 4 to 12 ms by chance, so they are asked for DM_VK_FG_MARGIN_MS later still (live, 14)
-        int fgv = g_fg_on && g_refresh_ns ? VKA_ENV("DM_VK_FG_GRID", 1) : 0, fgg = fgv && (period > g_refresh_ns * 3 / 2 || (fgv != 2 && g_fg_n >= 2));
+        // One generated frame on a panel of 60 Hz (30 to 60 fps; Android leaves the panel there after frame generation was off): the same fault, 50 of 100 images dropped, so those
+        // go on the grid too. On a faster panel one generated frame held for one refresh (60 to 120) stays as it was unless DM_VK_FG_GRID=3
+        int fgv = g_fg_on && g_refresh_ns ? VKA_ENV("DM_VK_FG_GRID", 1) : 0, fgg = fgv && (period > g_refresh_ns * 3 / 2 || (fgv != 2 && (g_fg_n >= 2 || (g_fg_n == 1 && (fgv == 3 || g_refresh_ns > 12000000ull)))));
         if (fgg && period <= g_refresh_ns * 3 / 2) lead += (uint64_t)(VKA_ENVF("DM_VK_FG_MARGIN_MS", 14.0) * 1e6);
         if ((g_fg_on ? fgg : it->ticket != 0) && g_panel.period && VKA_ENV("DM_VK_PRESENT_GRID", 1)) {
             int nxhost_fps_limit_get(void) __attribute__((weak));
