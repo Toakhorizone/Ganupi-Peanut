@@ -13,6 +13,7 @@
 #include "../nvn/dmsh_chain_vk.h"
 #include "game_profile.h"
 #include "vka_spvpatch.h"
+#include "vka_gmem_root.h"
 #include "vka_dynsrc.h"
 #include "plat/plat.h"
 #include <stdio.h>
@@ -754,6 +755,21 @@ static uint32_t *lib_words(const vka_shlib *L, const dmsh_vk_entry *e, const dms
             }
         }
     }
+    // PEANUTS begin: raw global loads through one loaded pointer: the pool looked up once a pointer, not once a load (vka_gmem_root.c). By itself on Turnip, whose compiler
+    // inlines every helper call and spills what lives across their branches and loops
+    if (w && e && VKA_ENV("DM_VK_GMEM_ROOT", V.driver_id == VK_DRIVER_ID_MESA_TURNIP)) {
+        const dmsh_vk_bind *b = vka_shlib_binds(L, e); uint32_t gmem_b = ~0u;
+        for (unsigned i = 0; i < e->bind_count; i++) if (b[i].set == DMSH_VK_SET_DRAW && b[i].kind == DMSH_VK_KIND_GMEM_MAP) gmem_b = b[i].binding;
+        if (gmem_b != ~0u) {
+            size_t on = 0; int calls = 0, roots = 0; char e2[160] = ""; uint32_t *o = vka_spv_gmem_root(w, *nb / 4, DMSH_VK_SET_DRAW, gmem_b, 4, &on, &calls, &roots, e2, sizeof e2);
+            if (o) {
+                free(w); w = o; *nb = on * 4;
+                static _Atomic int nlog; int k = atomic_fetch_add(&nlog, 1) + 1;
+                if (k <= 16 || !(k & (k - 1))) VLOG("shader %016llx: %d raw global memory loads read through %d pool lookup%s (module %d; DM_VK_GMEM_ROOT=0 off)", (unsigned long long)e->key, calls, roots, roots == 1 ? "" : "s", k);
+            } else if (e2[0]) { static _Atomic int nerr; if (atomic_fetch_add(&nerr, 1) < 8) VRED("shader %016llx: its raw global memory loads keep a pool lookup each: %s", (unsigned long long)e->key, e2); }
+        }
+    }
+    // PEANUTS end
     if (w && V.memu && e && e->stage == DMSH_VK_STAGE_FS && (e->flags & DMSH_VK_F_MESH_PRIM)) {
         size_t on = 0; char e2[160]; uint32_t *o = vka_memu_fs_flat(w, *nb / 4, &on, e2, sizeof e2);
         if (o) { free(w); w = o; *nb = on * 4; }

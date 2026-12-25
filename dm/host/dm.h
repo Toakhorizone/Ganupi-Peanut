@@ -134,7 +134,7 @@ enum { OBS_UE_MALLOC = 21,                                       // Unreal's FMa
        OBS_STDALLOC_INIT = 25,                                         // StandardAllocator::Initialize's entry, the same way: its callback writes the size (hle_svc.c)
        OBS_UE_REGION = 26,                                             // the store of Unreal's engine region size before nninitStartup reserves it: the register its upper bits name (dm/tools/ue_region.py, hle_svc.c)
        OBS_SEAD_RATE = 27,                                             // sead's frame-rate controller's sdiv of 60 by its interval: dividend, divisor and controller registers in its upper bits (dm/tools/nso_code.py sead_find, hle_fpslock.c)
-       OBS_OOT_WIDE = 31,                                              // Ocarina of Time (Switch 2, main v131072): 3D camera projections about to be read (register in the parameter bits 0-4) and the 2D layer sites (kind in bits 5 up: HUD, movie, save picture) (android/oot_wide.c)
+       OBS_OOT_WIDE = 31,                                              // Ocarina of Time (Switch 2, main v131072): 3D camera projections about to be read (register in the parameter bits 0-4) and the 2D layer sites (kind in bits 5 up: HUD, movie, save picture) and the model LOD distance (kind 4) (android/oot_wide.c)
        OBS_DKB_WIDE = 32,                                               // Donkey Kong Bananza (main v458752): the scene camera's updater about to be read (register in the parameter bits 0-4) and, by the kind in bits 5 up, the UI projection copies, a pane just sized and a layout just built (android/dkb_wide.c)
        OBS_MKW_WIDE = 33,                                               // Mario Kart World (main 1.0.0): camera aspect stores (register in the parameter bits 0-4) and the 2D layer's projection reads (kind in bits 5 up) (android/mkw_wide.c)
        OBS_FFN_WIDE = 34,                                               // GANUPI: Fast Fusion (main v262144): the camera component's projection, before it uses s0 (field of view) and s14 (aspect) (android/ffn_wide.c)
@@ -142,7 +142,10 @@ enum { OBS_UE_MALLOC = 21,                                       // Unreal's FMa
        // their profiles and host files (peanuts/scripts/dropped.py). The numbers stay taken: a rewritten module may still name them
        // 35, 36 and 37 are mod libraries' (dm/mods/ctgp, dm/mods/dbfz; peanuts/obs-gates.tsv): each registers its callbacks by name and number when the host opens it (hle_mod.c, dm_mod.h)
        OBS_GUEST_LOCK = 38,                                            // PEANUTS: a lock the game's own code lacks, around a function two of its threads run at once (hle_thread.c guest_lock): bit 8 = leave (0 = enter), bits 9-12 the lock
-       OBS_MAX = 39 };   // PEANUTS: 28-30 have no callback here (the Switch 2 games' gates, above)
+       OBS_OOT_SHADOW = 39,                                             // GANUPI: Ocarina of Time (main v131072): the shadow cascade fit's entry, the depth shadow in the register of the parameter bits 0-4 (android/oot_shadow.c)
+       OBS_OOT_FOLIAGE = 40,                                            // GANUPI: Ocarina of Time (main v131072): the foliage update's loads of a LodSetting distance (field offset in the parameter bits) (android/oot_foliage.c)
+       OBS_OOT_FOG = 41,                                                // GANUPI: Ocarina of Time (main v131072): the scene manager about to load its sky (register in the parameter bits 0-4), the fog pulled in to the draw distance (android/oot_fog.c)
+       OBS_MAX = 42 };   // PEANUTS: 28-30 have no callback here (the Switch 2 games' gates, above)
 // A gate number's bits from 8 up are a parameter for its callback (OBS_REGION_GOT: the register that holds the address). Callbacks read the registers; a write to x0–x29 takes
 // effect when the gate returns (entry.S restores them from the frame), which OBS_STDALLOC_INIT and OBS_UE_REGION do
 void gate_obs_set(int id, void (*fn)(uint64_t *regs, int param));

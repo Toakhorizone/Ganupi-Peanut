@@ -251,12 +251,15 @@ static void step_check(void) {
     setenv("DM_FPS_TARGET", "60", 1); setenv("DM_FPS_LIMIT", "30", 1);
     dm_fps_step_fold();
     assert(step_page(page) == 30 && dm_fps_limit_step() == 30 && nxhost_fps_limit_get() == 30);   // 2 vsyncs a frame; the limiter does not wait as well
-    nxhost_fps_limit_set(45); assert(step_page(page) == 30 && dm_fps_limit_step() == 30 && nxhost_fps_limit_get() == 30);   // between whole-vsync rates: the one below
-    nxhost_fps_limit_set(40); assert(step_page(page) == 30 && dm_fps_limit_step() == 30);
+    nxhost_fps_limit_set(45); assert(step_page(page) == 60 && dm_fps_limit_step() == 60 && dm_fps_limit_free() == 45 && nxhost_fps_limit_get() == 45);   // GANUPI: between 30 and 60 the limiter paces, the step at 1 vsync
+    nxhost_fps_limit_set(40); assert(step_page(page) == 60 && dm_fps_limit_step() == 60 && dm_fps_limit_free() == 40 && nxhost_fps_limit_get() == 40 && dm_fps_cap_get() == 40);
+    g_hot = 1; assert(!dm_fps_limit_free() && dm_fps_limit_step() == 30 && nxhost_fps_limit_get() == 30); g_hot = 0; assert(dm_fps_limit_free() == 40);   // the thermal cap's 30 is the step's
+    nxhost_fps_limit_set(30); assert(step_page(page) == 30 && !dm_fps_limit_free()); nxhost_fps_limit_set(60); assert(!dm_fps_limit_free() && nxhost_fps_limit_get() == 60);
     nxhost_fps_limit_set(20); assert(step_page(page) == 30 && dm_fps_limit_step() == 20 && nxhost_fps_limit_get() == 20);   // the stubs see 30; the host holds 3 vsyncs
     nxhost_fps_limit_set(15); assert(step_page(page) == 60 && dm_fps_limit_step() == 0 && nxhost_fps_limit_get() == 15);   // below 20: the limiter waits, the step keeps the cap
     nxhost_fps_limit_set(0); assert(step_page(page) == 60 && dm_fps_limit_step() == 0 && nxhost_fps_limit_get() == 0);   // no limit: the cap
     dm_fps_target_set(30, "test"); assert(step_page(page) == 30);
+    nxhost_fps_limit_set(40); assert(step_page(page) == 30 && dm_fps_cap_get() == 30); nxhost_fps_limit_set(0);   // a cap of 30 below a limit of 40 stays the step's
     dm_fps_target_set(0, "test"); assert(step_page(page) == 0);   // the game's own logic
     nxhost_fps_limit_set(30); assert(step_page(page) == 30 && dm_fps_limit_step() == 30);   // the limit alone drives the step
     nxhost_fps_limit_set(60); assert(step_page(page) == 60 && dm_fps_limit_step() == 60);
@@ -334,7 +337,7 @@ static void steps_check(int which) {
     // The frame limit (DM_FPS_LIMIT, the panel's limit) is held the same way, in whole vsyncs, and the limiter does not wait as well
     *mode = 0; *count = 1;
     nxhost_fps_limit_set(30); assert(dm_fps_limit_step() == 30 && nxhost_fps_limit_get() == 30); dm_fps_lock_tick(); assert(*mode == 2 && writes == 10);
-    nxhost_fps_limit_set(45); assert(dm_fps_limit_step() == 30); dm_fps_lock_tick(); assert(*mode == 2 && writes == 10);
+    nxhost_fps_limit_set(45); assert(dm_fps_limit_step() == 30 && !dm_fps_limit_free()); dm_fps_lock_tick(); assert(*mode == 2 && writes == 10);
     dm_fps_target_set(20, "test"); dm_fps_lock_tick(); assert(*mode == STEPS_HOLD && *count == 3);   // the lower of the cap and the limit
     nxhost_fps_limit_set(0); dm_fps_target_set(0, "test"); dm_fps_lock_tick(); assert(*mode == 0 && dm_fps_limit_step() == 0);
     // Hold 60 fps: one step a frame where the game's own mode is 0 (it would drop to 2 steps after a long frame); the game's own 30 fps form (2) stays; off gives 0 back

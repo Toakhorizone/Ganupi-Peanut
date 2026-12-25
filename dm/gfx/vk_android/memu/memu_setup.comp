@@ -11,7 +11,8 @@ void main() {
     if (j >= pc.n) return;
     uint R = (pc.first + j) * VKA_MEMU_REC_WORDS;
     uint count = r[R + VKA_MEMU_R_COUNT];
-    if ((r[R + VKA_MEMU_R_FLAGS] & VKA_MEMU_F_TASK) != 0u) {
+    if ((r[R + VKA_MEMU_R_FLAGS] & VKA_MEMU_F_REUSE) != 0u) place(R, r[R + VKA_MEMU_R_WANT]);   // GANUPI: its tasks ran for an earlier draw, their offsets are made
+    else if ((r[R + VKA_MEMU_R_FLAGS] & VKA_MEMU_F_TASK) != 0u) {
         uint nt = min(count, max(min(r[R + VKA_MEMU_R_MAXG], 65535u), 1u)), wt = r[R + VKA_MEMU_R_WT];
         uint o = nt != 0u ? alloc(nt * (wt + 1u), 1u) : 0u;
         if (o == 0xffffffffu) { nt = 0u; o = 0u; }

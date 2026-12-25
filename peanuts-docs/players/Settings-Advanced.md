@@ -44,6 +44,7 @@ These are in the Advanced group, collapsed. None is measured on every game.
 | **Soft textures** | the game runs out of memory; large textures lose their finest level | the game's profile |
 | **Soft texture levels** | the game still runs out of memory with Soft textures on | 1 level |
 | **Frame generation floor** | generated frames look bad when the game runs slowly | 30 fps |
+| **Draw distance**, **Fog at the cut**, **Foliage distance**, **Shadow range**, **Model detail distance** | The Legend of Zelda: Ocarina of Time is slow (each draws less of the far picture). Game options › **Picture detail** sets them together | the game's own |
 | **Skipped-work notice** | the notice "Part of the picture is not drawn" appears and you want it off (0) or only for larger gaps | 5 % |
 
 Rows that a launcher control sets (**Frame rate cap**, **Instanced draws**, **Classic render passes**, **Background pipelines**, **RAM saver**, **Motion sensitivity**, **Full vegetation**, **Game language**, **GPU timing**, **GPU driver**, **Rumble**) are described on [Settings: Performance](Settings-Performance.md), [Settings: Game](Settings-Game.md) and [Settings: Controls](Settings-Controls.md).

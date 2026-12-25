@@ -45,8 +45,14 @@
 #define VKA_MEMU_F_INDEXED 2      // indexed triangles: the vertex and index regions apart, the indices the arena's vertex numbers (VBASE / VW + workgroup x MAXV + v)
 #define VKA_MEMU_F_INTERLEAVED 4  // one slot of VSTRIDE words per mesh workgroup (vertices, then primitives), its base a multiple of the slot: the vertex shader finds it from VertexIndex
 
+#define VKA_MEMU_F_REUSE 8        // GANUPI: with F_TASK: the task work of an earlier draw of this submission is taken (NTASK, PAYLOAD, COUNTS and WANT copied from its record): none here
+
 #define VKA_MEMU_CTL_COUNTER 0    // control buffer words: the arena words handed out in this submission
 #define VKA_MEMU_CTL_ASKED 1      // the most the counter would have reached (the room asked for)
+#define VKA_MEMU_CTL_TASKS 4      // GANUPI: VKA_MEMU_SLOTS times {NTASK, PAYLOAD, COUNTS, WANT} of a task draw whose work a later one may take (F_REUSE)
+#define VKA_MEMU_SLOTS 32
+#define VKA_MEMU_CTL_CHECK 132    // GANUPI: and {NTASK, WANT} of the later one, where both ran to be compared
+#define VKA_MEMU_CTL_WORDS 256    // the control buffer
 
 // Set 0 bindings of the converted modules and of the generated vertex shaders: past every stage range the library uses (compute takes range 0, task 1, mesh 0)
 #define VKA_MEMU_ARENA_BINDING 382

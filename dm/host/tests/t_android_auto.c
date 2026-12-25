@@ -35,7 +35,8 @@ int main(void) {
     CHECK(!val(r, n, "DM_VK_DESC_LOCK"), "Turnip: descriptor writes not serialized");   // PEANUTS: DM_VK_DESC_LOCK
     CHECK(!val(r, n, "DM_VK_MEMU_FIRST_PASS"), "Turnip: the first pass after a mesh batch stays whole");   // GANUPI
     CHECK(!val(r, n, "DM_VK_PUSH_SPLIT"), "Turnip: no empty pushes");   // PEANUTS: DM_VK_PUSH_SPLIT
-    CHECK(n == 9, "Turnip: 9 rules, got %d", n);   // PEANUTS: 9 (DM_VK_QUAD_SHFL, DM_VK_CS_WARM, DM_VK_PUSH_DELTA)
+    CHECK((v = val(r, n, "DM_VK_GMEM_ROOT")) && !strcmp(v, "1") && (v = val(r, n, "DM_VK_GPL_OPT_THREADS")) && !strcmp(v, "1"), "Turnip: one pool lookup a pointer, one thread for optimized pipelines");   // GANUPI
+    CHECK(n == 11, "Turnip: 11 rules, got %d", n);   // PEANUTS: 9 (DM_VK_QUAD_SHFL, DM_VK_CS_WARM, DM_VK_PUSH_DELTA); GANUPI: 11
 
     // Qualcomm's driver (512.800 or later), mesh draws through compute, profile with every key
     n = vka_auto_rules(&(vka_auto_in){.driver_id = VKA_DRV_QCOM, .mesh_ext = 1, .memu = 1, .vin_dyn_ext = 1, .prof_one_lane = 2, .prof_prepass_cut = 3, .prof_push_desc_off = 1}, r, 16);   // PEANUTS: push_desc_qcom_old

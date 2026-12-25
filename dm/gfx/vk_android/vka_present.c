@@ -472,10 +472,10 @@ static void onepass_draw(VkCommandBuffer cb, uint32_t idx, VkPipeline pipe, VkPi
 // GANUPI: a scaler's pass into frame k's intermediate image (fsr_mid: RGBA8, the letterbox's size, no turn) in place of the swapchain image, for the CRT look over an
 // upscaler (crt_up_copy): nis_copy and sgsr_copy take PRES_MID as their swapchain image. The image is left ready to sample
 #define PRES_MID UINT32_MAX
-static void mid_draw(VkCommandBuffer cb, unsigned k, VkPipeline pipe, VkPipelineLayout lay, VkDescriptorSet set, const void *pc, uint32_t pcsize) {
-    VkViewport v = {0, 0, (float)g_fsr.mw[k], (float)g_fsr.mh[k], 0, 1}; VkRect2D sc = {{0, 0}, {g_fsr.mw[k], g_fsr.mh[k]}};
-    vka_img_barrier(cb, g_fsr.mid[k], VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
-    VkRenderingAttachmentInfo ca = {VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO, .imageView = g_fsr.view[k], .imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+static void pass_draw(VkCommandBuffer cb, VkImage img, VkImageView view, uint32_t w, uint32_t h, VkImageLayout after, VkPipeline pipe, VkPipelineLayout lay, VkDescriptorSet set, const void *pc, uint32_t pcsize) {
+    VkViewport v = {0, 0, (float)w, (float)h, 0, 1}; VkRect2D sc = {{0, 0}, {w, h}};
+    vka_img_barrier(cb, img, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+    VkRenderingAttachmentInfo ca = {VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO, .imageView = view, .imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
         .loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE, .storeOp = VK_ATTACHMENT_STORE_OP_STORE};
     VkRenderingInfo ri = {VK_STRUCTURE_TYPE_RENDERING_INFO, .renderArea = sc, .layerCount = 1, .colorAttachmentCount = 1, .pColorAttachments = &ca};
     vk.vkCmdBeginRendering(cb, &ri);
@@ -486,7 +486,10 @@ static void mid_draw(VkCommandBuffer cb, unsigned k, VkPipeline pipe, VkPipeline
     rk.vkCmdSetScissor(cb, 0, 1, &sc);
     rk.vkCmdDraw(cb, 3, 1, 0, 0);
     vk.vkCmdEndRendering(cb);
-    vka_img_barrier(cb, g_fsr.mid[k], VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    vka_img_barrier(cb, img, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, after);
+}
+static void mid_draw(VkCommandBuffer cb, unsigned k, VkPipeline pipe, VkPipelineLayout lay, VkDescriptorSet set, const void *pc, uint32_t pcsize) {
+    pass_draw(cb, g_fsr.mid[k], g_fsr.view[k], g_fsr.mw[k], g_fsr.mh[k], VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, pipe, lay, set, pc, pcsize);
 }
 
 // ---------- The CRT look: the picture drawn into the letterbox as a CRT shows it (vka_present_crt.h, crt/crt.frag) ---------- PEANUTS
@@ -622,7 +625,8 @@ static int sgsr_copy(VkCommandBuffer cb, unsigned k, uint32_t idx, vka_img *im, 
 // up by at most 2x on each side (NIS_Config.h NVScalerUpdateConfig refuses more). Beyond that, or when its pipeline cannot be made, SGSR 1 scales as before. One
 // full-screen pass as SGSR 1's, with its push constants: 27 gathers make the 6x6 luma support, and a 4 KB uniform buffer holds NVIDIA's filter banks. MIT (the notice
 // in the source and in android/NOTICE.md)
-static struct { int state; VkFormat fmt; VkPipeline pipe; VkPipelineLayout lay; VkDescriptorSetLayout dsl; VkDescriptorPool pool; VkDescriptorSet set[NFRAME]; VkSampler samp;
+enum { NIS_SETS = 2 * NFRAME };   // a set per present in flight, then one per command buffer of the frame generation (vka_present_up)
+static struct { int state; VkFormat fmt; VkPipeline pipe; VkPipelineLayout lay; VkDescriptorSetLayout dsl; VkDescriptorPool pool; VkDescriptorSet set[NIS_SETS]; VkSampler samp;
                 VkBuffer ubo; VkDeviceMemory umem; } g_nis;
 static int nis_wanted(void) { return VKA_ENV("DM_VK_PRESENT_NIS", 0) != 0; }
 // The layout, sets, sampler and the banks' buffer once, the pipeline per swapchain format: 1 = ready. A failure is logged once and leaves SGSR 1 to scale
@@ -635,16 +639,16 @@ static int nis_ready(VkFormat fmt) {
                                              {1, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, NULL}};
         VkDescriptorSetLayoutCreateInfo dl = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, .bindingCount = 2, .pBindings = b};
         VkPushConstantRange pc = {VK_SHADER_STAGE_FRAGMENT_BIT, 0, 20 * sizeof(uint32_t)};   // nis_present.frag's P: m, t, size, uv, ViewportInfo (as SGSR 1's)
-        VkDescriptorPoolSize ps[2] = {{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, NFRAME}, {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, NFRAME}};
-        VkDescriptorPoolCreateInfo pi = {VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, .maxSets = NFRAME, .poolSizeCount = 2, .pPoolSizes = ps};
+        VkDescriptorPoolSize ps[2] = {{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, NIS_SETS}, {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, NIS_SETS}};
+        VkDescriptorPoolCreateInfo pi = {VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, .maxSets = NIS_SETS, .poolSizeCount = 2, .pPoolSizes = ps};
         VkSamplerCreateInfo si = {VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO, .magFilter = VK_FILTER_LINEAR, .minFilter = VK_FILTER_LINEAR, .addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
                                   .addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, .addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, .maxLod = 0.25f};
         VkResult r = vk.vkCreateDescriptorSetLayout(V.dev, &dl, NULL, &g_nis.dsl);
         VkPipelineLayoutCreateInfo li = {VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, .setLayoutCount = 1, .pSetLayouts = &g_nis.dsl, .pushConstantRangeCount = 1, .pPushConstantRanges = &pc};
         if (!r) r = rk.vkCreatePipelineLayout(V.dev, &li, NULL, &g_nis.lay);
         if (!r) r = vk.vkCreateDescriptorPool(V.dev, &pi, NULL, &g_nis.pool);
-        VkDescriptorSetLayout dsls[NFRAME]; for (int i = 0; i < NFRAME; i++) dsls[i] = g_nis.dsl;
-        VkDescriptorSetAllocateInfo ai = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO, .descriptorPool = g_nis.pool, .descriptorSetCount = NFRAME, .pSetLayouts = dsls};
+        VkDescriptorSetLayout dsls[NIS_SETS]; for (int i = 0; i < NIS_SETS; i++) dsls[i] = g_nis.dsl;
+        VkDescriptorSetAllocateInfo ai = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO, .descriptorPool = g_nis.pool, .descriptorSetCount = NIS_SETS, .pSetLayouts = dsls};
         if (!r) r = vk.vkAllocateDescriptorSets(V.dev, &ai, g_nis.set);
         if (!r) r = vk.vkCreateSampler(V.dev, &si, NULL, &g_nis.samp);
         // the banks: written once into host-visible memory, read by every pass
@@ -661,7 +665,7 @@ static int nis_ready(VkFormat fmt) {
         if (!r) { memcpy(map, vka_nis_coef, sizeof vka_nis_coef); vk.vkUnmapMemory(V.dev, g_nis.umem); }
         if (r) { VRED("NIS: descriptor set, layout, sampler or filter banks: %d; SGSR 1 instead", r); g_nis.state = -1; return 0; }
         VkDescriptorBufferInfo bu = {g_nis.ubo, 0, sizeof vka_nis_coef};
-        for (int i = 0; i < NFRAME; i++) {
+        for (int i = 0; i < NIS_SETS; i++) {
             VkWriteDescriptorSet w = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstSet = g_nis.set[i], .dstBinding = 1, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, .pBufferInfo = &bu};
             vk.vkUpdateDescriptorSets(V.dev, 1, &w, 0, NULL);
         }
@@ -992,7 +996,8 @@ static void window_take(void) {   // g_pmu held
 }
 
 // ---------- The present queue ----------
-typedef struct { tex_t t; double period; int crop[4], has_crop; uint64_t ticket, fence; vka_img *src; double hold; vka_img *pin; } pq_item;   // pin: PEANUTS(upstream-candidate), vka_present_fill;   // src, hold: a generated frame (vka_framegen.c)
+typedef struct { tex_t t; double period; int crop[4], has_crop; uint64_t ticket, fence; vka_img *src; double hold; vka_img *pin; int up, pw, ph; } pq_item;   // pin: PEANUTS(upstream-candidate), vka_present_fill;   // src, hold: a generated frame (vka_framegen.c)
+// GANUPI: up: src (generated or the game's own frame) is scaled to the letterbox already (vka_present_up); pw x ph: the picture it was made from, which the letterbox is for
 static pq_item g_pq[PQ];
 static uint64_t g_pq_in, g_pq_read, g_pq_done, g_pq_fill;   // tickets: reserved, taken by the present thread, shown; filled (a ticket is reserved by the game's present, filled when the replay reaches it: vka_worker.c)
 
@@ -1056,6 +1061,7 @@ static void frame_rate(double period) {
     g_fps_set = fps; g_refresh_n = 1;   // the panel may switch within a few frames
 }
 void vka_present_rates(int *fps, double *hz) { if (fps) *fps = g_fps_set; if (hz) *hz = g_refresh_ns ? 1e9 / (double)g_refresh_ns : 0; }   // the pace line (vka_perf.c)
+static int g_fg_n;    // GANUPI: the frames generated for the game frame being shown (present thread)
 static int g_fg_on;   // frame generation on (present thread): its generated frames follow the panel's refresh (vka_framegen.c), so the refresh is read on while it runs
 static void refresh_poll(void) {
     if (!V.display_timing || !vk.vkGetRefreshCycleDurationGOOGLE) return;
@@ -1082,6 +1088,39 @@ static VkFormat present_fmt(const pq_item *it, const vka_img *im) {
     static int told; if (!told++) VLOG("present: window texture serial %llu (NVN format %#x, VkFormat %d) shares an image of VkFormat %d: presented through a view in its own format",
                                       (unsigned long long)it->t.serial, it->t.d.format, wf.vk, im->f.vk);
     return w;
+}
+// GANUPI: (present_one's own lines) the letterbox fr of the crop cw x ch on a display of ew x eh, as the user sees it; Zoom to fill narrows the crop
+static void picture_fit(int ew, int eh, int *cx, int *cy, int *cw, int *ch, int fr[4]) {
+    int fw = *cw; { const char *pa = getenv("DM_VK_PICTURE_ASPECT"); int aw = 0, ah = 0; if (pa && sscanf(pa, "%d:%d", &aw, &ah) == 2 && aw > 0 && ah > 0) fw = (int)((long)*ch * aw / ah); }
+    if (!stretch_wanted() && VKA_ENV("DM_VK_ZOOM", 0)) vka_zoom_crop(ew, eh, cx, cy, cw, ch, &fw);   // GANUPI: Zoom to fill (vka_present_fit.h)
+    vka_fit_rect(ew, eh, fw, *ch, stretch_wanted(), picture_size(), g_place_x, g_place_y, fr);
+}
+// GANUPI: DM_VK_FG_UP (live, default 1): with frame generation and Upscaler NIS, NIS runs once for a game frame, before the generated frames are made: they are made from the
+// sharpened picture at the letterbox's size, and every image shown is then a plain copy. NIS after them ran for each image shown, about 1.7 ms of an Adreno 840 at 1200p each,
+// more than making a generated frame costs. Not where the letterbox has over 1.5 times the crop's pixels: the generated frames' own cost grows with them and eats the gain.
+// A swapchain about to be made anew does not count (its size still stands: saying no for that frame would rebuild the chain twice). vka_present_up_want: is it to be done for this crop of im, and at which size (u); vka_present_up: the pass itself, into dst
+int vka_present_up_want(vka_img *im, int cx, int cy, int cw, int ch, vka_up *u) {
+    if (!VKA_ENV("DM_VK_FG_UP", 1) || !g_swap || crt_mode() || !sgsr_wanted() || !nis_wanted() || vka_swap_rb()) return 0;
+    if (!im->inited || im->aspect != VK_IMAGE_ASPECT_COLOR_BIT || im->f.kind || im->samples != 1 || !(im->usage & VK_IMAGE_USAGE_SAMPLED_BIT)) return 0;
+    VkFormatProperties fp; vk.vkGetPhysicalDeviceFormatProperties(V.pd, im->f.vk, &fp);
+    if (!(fp.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT)) return 0;
+    int q = rot_quarter(g_pre), fr[4]; *u = (vka_up){cx, cy, cw, ch, 0, 0};
+    picture_fit((int)(q ? g_ext.height : g_ext.width), (int)(q ? g_ext.width : g_ext.height), &u->cx, &u->cy, &u->cw, &u->ch, fr);
+    u->w = fr[2]; u->h = fr[3];
+    if (!((u->w > u->cw || u->h > u->ch) && u->w <= 2 * u->cw && u->h <= 2 * u->ch && u->w > 0 && u->h > 0)) return 0;   // where present_one would take NIS
+    if (2 * (int64_t)u->w * u->h > 3 * (int64_t)u->cw * u->ch) return 0;
+    return crt_up_ready(1) && vka_view(im, raw_unorm_twin(im->f.vk), VK_IMAGE_VIEW_TYPE_2D, VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1, NULL) != VK_NULL_HANDLE;
+}
+void vka_present_up(VkCommandBuffer cb, unsigned slot, vka_img *im, const vka_up *u, VkImage dst, VkImageView view) {
+    VkDescriptorImageInfo ii = {g_nis.samp, vka_view(im, raw_unorm_twin(im->f.vk), VK_IMAGE_VIEW_TYPE_2D, VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1, NULL), VK_IMAGE_LAYOUT_GENERAL};
+    VkDescriptorSet set = g_nis.set[NFRAME + slot % NFRAME];
+    VkWriteDescriptorSet w = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstSet = set, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &ii};
+    vk.vkUpdateDescriptorSets(V.dev, 1, &w, 0, NULL);
+    float tw = (float)im->w, th = (float)im->h;   // no turn and no flip: dst is stored as the window texture is, the present turns it
+    uint32_t pc[20]; memcpy(&pc[0], (int[6]){1, 0, 0, 1, 0, 0}, 6 * sizeof(int));
+    float f[14] = {(float)u->w, (float)u->h, u->cx / tw, u->cy / th, u->cw / tw, u->ch / th, 1.0f / tw, 1.0f / th, tw, th, 0, 0, 0, 0};
+    memcpy(&pc[6], f, sizeof f);
+    pass_draw(cb, dst, view, (uint32_t)u->w, (uint32_t)u->h, VK_IMAGE_LAYOUT_GENERAL, mid_pipe(1), g_nis.lay, set, pc, sizeof pc);
 }
 static int present_one(const pq_item *it) {
     if (!g_surf || vka_hung()) return 0;
@@ -1135,9 +1174,9 @@ static int present_one(const pq_item *it) {
     // sends the switches through DM_CTL and gives the launcher's touch mapping the same rectangle, PictureFit.rect)
     // DM_VK_PICTURE_ASPECT=<w>:<h> (live; the launcher's Aspect ratio 4:3 sets 4:3): the picture's shape on screen when it is fitted, in place of the crop's own (a native 4:3
     // mod lays its 4:3 picture out in the game's 16:9 frame: shown at 4:3 it fills a 4:3 screen and gets side bars on a 16:9 one). Stretch still fills the screen
-    int fw = cw; { const char *pa = getenv("DM_VK_PICTURE_ASPECT"); int aw = 0, ah = 0; if (pa && sscanf(pa, "%d:%d", &aw, &ah) == 2 && aw > 0 && ah > 0) fw = (int)((long)ch * aw / ah); }
-    if (!stretch_wanted() && VKA_ENV("DM_VK_ZOOM", 0)) vka_zoom_crop(ew, eh, &cx, &cy, &cw, &ch, &fw);   // GANUPI: Zoom to fill (vka_present_fit.h)
-    int fr[4]; vka_fit_rect(ew, eh, fw, ch, stretch_wanted(), picture_size(), g_place_x, g_place_y, fr);
+    if (it->up) { cx = cy = 0; cw = it->pw; ch = it->ph; }   // GANUPI
+    int fr[4]; picture_fit(ew, eh, &cx, &cy, &cw, &ch, fr);
+    if (it->up) { cx = cy = 0; cw = im ? (int)im->w : 1; ch = im ? (int)im->h : 1; }
     int dx = fr[0], dy = fr[1], dw = fr[2], dh = fr[3];
     static VkFormat s_last_fmt; static VkFormatProperties s_last_fp;
     VkFormatProperties fp = {0};
@@ -1200,7 +1239,7 @@ static int present_one(const pq_item *it) {
     } else if (im && !blit) VRED_ONCE("window texture serial %llu (format %#x) cannot be blitted to the swapchain: presented black", (unsigned long long)im->serial, im->d.format);
     if (blit >= 0) vka_img_barrier(cb, g_simg[idx], VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
     ovl_draw(cb, k, idx);   // the launcher's overlay over the picture (generated frames too)
-    if (!it->src) vka_ctl_shot_record(cb, im, g_pfmt, cx, cy, cw, ch);   // the game's own frames only
+    if (!it->src || (it->up && it->ticket)) vka_ctl_shot_record(cb, im, g_pfmt, cx, cy, cw, ch);   // the game's own frames only
     if (rb) vka_rb_record(cb);   // PEANUTS: texture readback: a companion's queued copies ride in this command buffer (above)
     vk.vkEndCommandBuffer(cb);
     if (rs_lock) pthread_mutex_unlock(&vka_rs_mu);   // PEANUTS: (above)
@@ -1259,8 +1298,26 @@ static int present_one(const pq_item *it) {
           VRED("DM_VK_TEST_HANG=%d: present ticket %llu waits for fence %llu (%llu handed to the queue)", mode, (unsigned long long)it->ticket, (unsigned long long)wv[1], (unsigned long long)V.tl_queued); } }
     void vka_qhold_add(int k, uint64_t ns); uint64_t th0 = now_ns();
     r = vka_hung() ? VK_ERROR_DEVICE_LOST : vk.vkQueueSubmit(V.q, 1, &si, g_fr[k].fence);
-    uint64_t th1 = now_ns();
+    uint64_t th1 = now_ns(), ths = th1 - th0;
     VkResult pr = r;
+    // GANUPI: Android's queueBuffer, inside vkQueuePresentKHR, waits for the copy of the image queued before this one ("Throttling EGL Production"; the Vulkan loader connects
+    // as EGL). With frame generation that copy went to the queue just now, behind what the replay had already handed over of the next frame, so the wait took 13 ms a frame with
+    // the queue lock held: no part of the next frame reached the GPU meanwhile, and Ocarina of Time ran at 28.5 fps with frame generation and 33 without. So: wait for it here,
+    // off the lock (this copy is in the queue already, right behind the other), then take the lock again, with no gate pending as above, and present.
+    // DM_VK_PRESENT_OFFLOCK=0 (live): under the lock, as before
+    static int last_k = -1;
+    int lk = last_k; last_k = r ? -1 : (int)k;
+    if (!r && lk >= 0 && lk != (int)k && VKA_ENV("DM_VK_PRESENT_OFFLOCK", 1) && vk.vkGetFenceStatus(V.dev, g_fr[lk].fence) == VK_NOT_READY) {
+        pthread_mutex_unlock(&V.qmu);
+        for (uint64_t w0 = now_ns(), max = vka_hang_ns(); !vka_hung() && now_ns() - w0 < max && vk.vkWaitForFences(V.dev, 1, &g_fr[lk].fence, VK_TRUE, 100000000ull) == VK_TIMEOUT;) {}
+        for (uint64_t w0 = now_ns();;) {
+            pthread_mutex_lock(&V.qmu);
+            if (vka_hung() || !gw_ns || !vka_gate_pending() || now_ns() - w0 >= gw_ns) break;
+            pthread_mutex_unlock(&V.qmu); vka_gate_drain(gw_ns - (now_ns() - w0));
+        }
+        if (vka_hung()) pr = r = VK_ERROR_DEVICE_LOST;
+        th1 = now_ns();
+    }
     if (!r) {
         // PEANUTS: choose the deadline after GPU/gate/queue waits and submission. A time chosen before them could already be past at QueuePresent,
         // while grid_late still reported an on-time frame. This samples readiness without adding a wait or changing the queue's submission order.
@@ -1278,8 +1335,12 @@ static int present_one(const pq_item *it) {
         uint64_t lead = VKA_ENV("DM_VK_PRESENT_DEADLINE", 1) ? atomic_load_explicit(&g_presentation_deadline, memory_order_relaxed) : 0;
         // GANUPI: DM_VK_FG_GRID (live, default 1): with frame generation, images held for two refreshes or more (30 to 60 fps on a 120 Hz panel) go on the grid too. A generated
         // frame's time was "now", which the compositor cannot show for another 11 ms or so: the game's frame, one hold after that "now", came one refresh behind it instead of
-        // two (8 and 25 ms in turn), or in the same one, and one of the two was dropped. Images held for one refresh (60 to 120) follow each other in the queue as before
-        int fgg = g_fg_on && g_refresh_ns && period > g_refresh_ns * 3 / 2 && VKA_ENV("DM_VK_FG_GRID", 1);
+        // two (8 and 25 ms in turn), or in the same one, and one of the two was dropped. Images held for one refresh had the same fault (Ocarina of Time at 36 fps, three images a
+        // game frame: the first one's time was "now", the second's 8 ms later, both before the first refresh the compositor could still reach, and 34 of 107 a second were
+        // dropped), so since 2026-12-25 they go on the grid too when two or more frames are generated for each of the game's (2: only those held for two refreshes or more). Their
+        // copies wait on the GPU behind what the game's next frame has already handed over, 4 to 12 ms by chance, so they are asked for DM_VK_FG_MARGIN_MS later still (live, 14)
+        int fgv = g_fg_on && g_refresh_ns ? VKA_ENV("DM_VK_FG_GRID", 1) : 0, fgg = fgv && (period > g_refresh_ns * 3 / 2 || (fgv != 2 && g_fg_n >= 2));
+        if (fgg && period <= g_refresh_ns * 3 / 2) lead += (uint64_t)(VKA_ENVF("DM_VK_FG_MARGIN_MS", 14.0) * 1e6);
         if ((g_fg_on ? fgg : it->ticket != 0) && g_panel.period && VKA_ENV("DM_VK_PRESENT_GRID", 1)) {
             int nxhost_fps_limit_get(void) __attribute__((weak));
             int lim = &nxhost_fps_limit_get ? nxhost_fps_limit_get() : 0, late = 0; uint64_t per = period;
@@ -1302,12 +1363,12 @@ static int present_one(const pq_item *it) {
         int trace = VKA_ENV("DM_VK_PRESENT_TRACE", 0);
         if (trace) VLOG("present trace queue id=%u at=%llu want=%llu grid=%llu panel=%llu period=%llu submit=%llu lead=%llu",
                         pt.presentID, (unsigned long long)now_ns(), (unsigned long long)want, (unsigned long long)grid,
-                        (unsigned long long)g_panel.period, (unsigned long long)period, (unsigned long long)(th1 - th0),
+                        (unsigned long long)g_panel.period, (unsigned long long)period, (unsigned long long)ths,
                         (unsigned long long)atomic_load_explicit(&g_presentation_deadline, memory_order_relaxed));
         pr = vk.vkQueuePresentKHR(V.q, &pi);
         if (trace) VLOG("present trace return id=%u at=%llu result=%d", pt.presentID, (unsigned long long)now_ns(), pr);
     }
-    vka_qhold_add(0, th1 - th0); vka_qhold_add(1, now_ns() - th1);
+    vka_qhold_add(0, ths); vka_qhold_add(1, now_ns() - th1);
     pthread_mutex_unlock(&V.qmu);
     g_fr[k].held = im;
     if (!r) vka_ctl_shot_done(g_fr[k].fence);
@@ -1335,16 +1396,18 @@ static void *present_main(void *arg) {
         pthread_mutex_unlock(&g_pmu);
         vka_img *gen[VKA_FG_MAX]; double hold = 0, out_period = 0;   // frame generation: the images shown before this frame, each for hold seconds
         if (vka_rs_on()) pthread_mutex_lock(&vka_rs_mu);   // PEANUTS: DM_RES_SCALE: frame generation reads the window texture's size and handle too (present_one)
+        vka_fg_own own = {0};   // GANUPI: the game's frame as the upscaler left it (vka_present_up)
         int ng = g_surf ? vka_fg_frame(it.t.serial, it.has_crop ? it.crop : NULL, it.period, it.fence, (int)it.t.d.format,
-                                       (double)prev_acq_ns / 1e9, (double)(pq_wait_ns + prev_gpu_ns) / 1e9, gen, &hold, &out_period) : 0;   // PEANUTS(upstream-candidate)
+                                       (double)prev_acq_ns / 1e9, (double)(pq_wait_ns + prev_gpu_ns) / 1e9, gen, &hold, &out_period, &own) : 0;   // PEANUTS(upstream-candidate)
         if (vka_rs_on()) pthread_mutex_unlock(&vka_rs_mu);   // PEANUTS
         double game_period = it.period;
-        g_fg_on = out_period > 0;
+        g_fg_on = out_period > 0; g_fg_n = ng;
         if (out_period > 0) it.period = out_period;
         g_fg_acq_ns = 0; g_fg_gpu_ns = 0;   // PEANUTS(upstream-candidate)
         // PEANUTS: DM_LSFG_GEN_PREWAIT (live, default 1): a generated frame's copy carries the game frame's fence, so present_one gives it the CPU pre-wait (DM_VK_PRESENT_PREWAIT)
         // and its submission waits for that timeline value as the game frame's does. With fence 0 the copy went to the queue at once, and with host-signalled timelines the
         // driver could hold it back while Android already showed the image (black bands on the AYN Thor, gone with DM_VK_TL_HOST=0). 0: fence 0, as before
+        if (own.img) { it.src = own.img; it.has_crop = 0; it.up = 1; it.pw = own.pw; it.ph = own.ph; }   // GANUPI: (the generated frames too, below)
         int gen_pw = ng ? VKA_ENV("DM_LSFG_GEN_PREWAIT", 1) : 0;   // PEANUTS
         for (int g = 0; g < ng; g++) { pq_item gi = it; gi.src = gen[g]; gi.has_crop = 0; gi.ticket = 0; gi.fence = gen_pw ? it.fence : 0; gi.hold = hold; vka_fps_note(present_one(&gi), 1); }   // PEANUTS: gi.fence (DM_LSFG_GEN_PREWAIT)
         it.hold = ng ? hold : game_period;

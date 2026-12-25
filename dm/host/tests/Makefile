@@ -42,6 +42,10 @@ run: $(B)/t_language $(B)/t_motion $(B)/t_heap_size $(B)/t_touch $(B)/t_gesture 
 	$(MAKE) -C ../../mods/ctgp/tests B="$(abspath $(B))/mod_ctgp" SAN="$(SAN)" run   # the CTGP mod library's own tests (they moved with it)
 	$(MAKE) -C ../../mods/dbfz/tests B="$(abspath $(B))/mod_dbfz" SAN="$(SAN)" run   # the DRAGON BALL FighterZ mod library's own tests
 	$(B)/t_oot_wide
+	$(B)/t_oot_shadow
+	$(B)/t_oot_foliage
+	$(B)/t_oot_fog
+	$(B)/t_oot_light
 	$(B)/t_dkb_wide
 	$(B)/t_mkw_wide
 	$(B)/t_ffn_wide   # GANUPI
@@ -1054,8 +1058,20 @@ coop-sec-hash: $(B)/t_coop_sec_hash
 
 # PEANUTS: the Switch 2 games' gate tests (t_mtf_size, t_pkp_aspect) are gone with their host files (peanuts/scripts/dropped.py)
 run: $(B)/t_oot_wide
-$(B)/t_oot_wide: t_oot_wide.c ../android/oot_wide.c ../android/wide_shape.h ../hle.h ../dm.h $(GAME_H) | $(B)
+$(B)/t_oot_wide: t_oot_wide.c ../android/oot_wide.c ../android/oot_build.h ../android/oot_light.h ../android/wide_shape.h ../hle.h ../dm.h $(GAME_H) | $(B)
 	$(CLANG) -O1 -g -Wno-unused-function -I.. $(GINC) -o $@ t_oot_wide.c -lm -pthread
+run: $(B)/t_oot_shadow
+$(B)/t_oot_shadow: t_oot_shadow.c ../android/oot_shadow.c ../android/oot_build.h ../android/oot_light.h ../hle.h ../dm.h $(GAME_H) | $(B)
+	$(CLANG) -O1 -g -Wno-unused-function -I.. $(GINC) -o $@ t_oot_shadow.c -lm -pthread
+run: $(B)/t_oot_foliage
+$(B)/t_oot_foliage: t_oot_foliage.c ../android/oot_foliage.c ../android/oot_build.h ../android/oot_light.h ../hle.h ../dm.h $(GAME_H) | $(B)
+	$(CLANG) -O1 -g -Wno-unused-function -I.. $(GINC) -o $@ t_oot_foliage.c -lm -pthread
+run: $(B)/t_oot_fog
+$(B)/t_oot_fog: t_oot_fog.c ../android/oot_fog.c ../android/oot_build.h ../android/oot_light.h ../hle.h ../dm.h $(GAME_H) | $(B)
+	$(CLANG) -O1 -g -Wno-unused-function -I.. $(GINC) -o $@ t_oot_fog.c -lm -pthread
+run: $(B)/t_oot_light
+$(B)/t_oot_light: t_oot_light.c ../android/oot_light.h | $(B)
+	$(CLANG) -O1 -g -Wno-unused-function -o $@ t_oot_light.c
 run: $(B)/t_dkb_wide
 $(B)/t_dkb_wide: t_dkb_wide.c ../android/dkb_wide.c ../android/wide_shape.h ../hle.h ../dm.h $(GAME_H) | $(B)
 	$(CLANG) -O1 -g -Wno-unused-function -I.. $(GINC) -o $@ t_dkb_wide.c -lm -pthread

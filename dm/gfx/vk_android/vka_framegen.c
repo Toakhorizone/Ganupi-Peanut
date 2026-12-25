@@ -62,8 +62,8 @@ int nxhost_framegen_status(char *buf, int n) {
 
 #ifndef NX_LSFG
 int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence, int format,
-                 double acq_s, double game_wait_s, vka_img **gen, double *hold, double *out_period) {   // PEANUTS(upstream-candidate)
-    (void)serial; (void)crop; (void)period; (void)fence; (void)format; (void)acq_s; (void)game_wait_s; (void)gen;
+                 double acq_s, double game_wait_s, vka_img **gen, double *hold, double *out_period, vka_fg_own *own) {   // PEANUTS(upstream-candidate); GANUPI: own
+    (void)serial; (void)crop; (void)period; (void)fence; (void)format; (void)acq_s; (void)game_wait_s; (void)gen; (void)own;
     settings_init(); *hold = 0; *out_period = 0;
     if (atomic_load(&g_on) > 0) { atomic_store(&g_state, -1); reason("%s", "not in this build (built without NX_LSFG)"); vka_fps_fg(-1, 1); }
     return 0;
@@ -76,6 +76,7 @@ static struct {
     lsfg_chain *chain; VkExtent2D ext; int flow;
     int engine, qbad; qfg_chain *q; struct { VkCommandBuffer cb; VkFence fence; int submitted; } qr[NFG];   // GANUPI: the engine the chain is of; q in chain's place, its second submissions; qbad: not available in this run
     vka_img *out[LSFG_MAX_GENERATIONS]; VkImageView out_view[LSFG_MAX_GENERATIONS];
+    vka_img *up; VkImageView up_view;   // GANUPI: DM_VK_FG_UP: the game's frame after the upscaler (vka_present_up): the chain's input is a copy of it, and the present shows it
     VkCommandPool pool; struct { VkCommandBuffer cb; VkFence fence; vka_img *held; int submitted; } fr[NFG]; unsigned fi;
     lsfg_pacer pacer; uint64_t count; uint32_t warm_streak; size_t prev_ng;   // PEANUTS(upstream-candidate): prev_ng
     double out_period, longer_since;   // the output period the window's frame rate is set for, and since when a longer one is wanted
@@ -130,17 +131,21 @@ static void teardown(void) {
         if (F.out[i]) vka_tex_drop(F.out[i]);   // the last reference: destroyed by vka_tex.c (with the views the present made of it)
         F.out[i] = NULL;
     }
+    if (F.up_view) vk.vkDestroyImageView(V.dev, F.up_view, NULL);   // GANUPI
+    if (F.up) vka_tex_drop(F.up);
+    F.up = NULL; F.up_view = VK_NULL_HANDLE;
     lsfg_pacer_reset(&F.pacer); F.count = 0; F.warm_streak = 0; F.prev_ng = 0; F.out_period = 0; F.longer_since = 0;   // PEANUTS(upstream-candidate)
 }
 
 // An output as a vka_img, so the present shows it as it shows the window texture (blit or the rotated copy) and keeps it alive while it reads it
+enum { UP_IMAGE = LSFG_MAX_GENERATIONS };   // GANUPI: out_new's i for F.up
 static vka_img *out_new(VkExtent2D e, int i, VkImageView *view) {
     vka_img *im = calloc(1, sizeof *im);
     if (!im) return NULL;
     im->serial = 0xF6000000ull + (uint64_t)i; im->refs = 1; im->inited = 1; im->gpu_owned = 1;
     im->f = (vka_fmt){VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_R8G8B8A8_UNORM, 0, 0, 4, 1, 1};
     im->d.target = NVN_TEXTURE_TARGET_2D; im->d.width = e.width; im->d.height = e.height;
-    im->usage = VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+    im->usage = (i == UP_IMAGE ? VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT : VK_IMAGE_USAGE_STORAGE_BIT) | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
     im->aspect = VK_IMAGE_ASPECT_COLOR_BIT; im->w = e.width; im->h = e.height; im->depth = im->layers = im->levels = im->samples = 1;
     VkImageCreateInfo ci = {VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, .imageType = VK_IMAGE_TYPE_2D, .format = im->f.vk, .extent = {e.width, e.height, 1}, .mipLevels = 1, .arrayLayers = 1,
         .samples = VK_SAMPLE_COUNT_1_BIT, .tiling = VK_IMAGE_TILING_OPTIMAL, .usage = im->usage};
@@ -175,14 +180,15 @@ static VkFormat own_fmt(const vka_img *im, int format) {
     return w;
 }
 
-static int rebuild_now(VkExtent2D e, int flow);
+static int rebuild_now(VkExtent2D e, int flow, int up);
 // On the present thread, which the game's thread waits for: the gates' time stands still meanwhile (vka_gate_host_stall), or a GPU wait for the game's next signal
 // ran out during the chain's 327 ms and banned its event for the rest of the run
-static int rebuild(VkExtent2D e, int flow) { vka_gate_host_stall(1); int ok = rebuild_now(e, flow); vka_gate_host_stall(0); return ok; }
-static int rebuild_now(VkExtent2D e, int flow) {
+static int rebuild(VkExtent2D e, int flow, int up) { vka_gate_host_stall(1); int ok = rebuild_now(e, flow, up); vka_gate_host_stall(0); return ok; }   // GANUPI: up
+static int rebuild_now(VkExtent2D e, int flow, int up) {
     teardown();
     VkImage imgs[LSFG_MAX_GENERATIONS];
     for (int i = 0; i < LSFG_MAX_GENERATIONS; i++) { if (!(F.out[i] = out_new(e, i, &F.out_view[i]))) { teardown(); return 0; } imgs[i] = F.out[i]->img; }
+    if (up && !(F.up = out_new(e, UP_IMAGE, &F.up_view))) { teardown(); return 0; }   // GANUPI
     uint64_t t0 = now_ns();
     if (F.engine == 1) {   // GANUPI
         F.q = qfg_new(e, flow, F.out_view);
@@ -290,7 +296,7 @@ static size_t qfg_second(unsigned k, uint64_t count, size_t ng) {
 }
 
 int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence, int format,
-                 double acq_s, double game_wait_s, vka_img **gen, double *hold, double *out_period) {   // PEANUTS(upstream-candidate)
+                 double acq_s, double game_wait_s, vka_img **gen, double *hold, double *out_period, vka_fg_own *own) {   // PEANUTS(upstream-candidate); GANUPI: own
     settings_init();
     *hold = 0; *out_period = 0;
     if (vka_hung()) return 0;
@@ -336,8 +342,10 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
     if (wv) { static int told; if (!told++) VLOG("frame generation: window texture serial %llu (NVN format %#x, VkFormat %d) shares an image of VkFormat %d (owner serial %llu): copied in its own format",
                                                 (unsigned long long)serial, format, wv, im->f.vk, (unsigned long long)im->serial); }
     VkExtent2D e = {(uint32_t)cw, (uint32_t)ch};
-    if ((!F.chain && !F.q) || F.ext.width != e.width || F.ext.height != e.height || F.flow != flow) {
-        if (!rebuild(e, flow) && F.engine == 1) { vka_tex_drop(im); F.qbad = 1; reason("%s", qfg_why()); atomic_store(&g_state, -1); vka_fps_fg(-1, 1); return 0; }   // GANUPI
+    vka_up u; int up = !wv && vka_present_up_want(im, cx, cy, cw, ch, &u);   // GANUPI: the upscaler once, before the generated frames (vka_present.c)
+    if (up) e = (VkExtent2D){(uint32_t)u.w, (uint32_t)u.h};
+    if ((!F.chain && !F.q) || F.ext.width != e.width || F.ext.height != e.height || F.flow != flow || up != !!F.up) {
+        if (!rebuild(e, flow, up) && F.engine == 1) { vka_tex_drop(im); F.qbad = 1; reason("%s", qfg_why()); atomic_store(&g_state, -1); vka_fps_fg(-1, 1); return 0; }   // GANUPI
         if (!F.q && !F.chain) { vka_tex_drop(im); unavailable("%s", "the frame generation chain could not be made (see the [RED] lines)"); vka_fps_fg(-1, 1); return 0; }
     }
     F.pacer.decoupled = &nxhost_fps_decoupled && nxhost_fps_decoupled();   // the game's speed follows its measured rate (hle_fpslock.c sead_rate), not only held by the limiter
@@ -381,7 +389,11 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
     VkImage input = F.q ? qfg_input(F.q, count) : lsfg_chain_input(F.chain, count);   // GANUPI: q
     if (F.q) qfg_first(F.q, cb);   // GANUPI
     vka_barrier(cb);   // the replay's writes to the window texture, and the presents still reading the outputs (earlier submissions)
-    if (wv) {   // the same rectangle as the blit (1:1, no flip), without the read in the image's format
+    if (up) {   // GANUPI
+        vka_present_up(cb, k, im, &u, F.up->img, F.up_view);
+        VkImageBlit b = {{VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {{0, 0, 0}, {u.w, u.h, 1}}, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {{0, 0, 0}, {u.w, u.h, 1}}};
+        vk.vkCmdBlitImage(cb, F.up->img, VK_IMAGE_LAYOUT_GENERAL, input, VK_IMAGE_LAYOUT_GENERAL, 1, &b, VK_FILTER_NEAREST);
+    } else if (wv) {   // the same rectangle as the blit (1:1, no flip), without the read in the image's format
         VkImageCopy c = {{VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {cx, cy, 0}, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {0, 0, 0}, {(uint32_t)cw, (uint32_t)ch, 1}};
         vk.vkCmdCopyImage(cb, im->img, VK_IMAGE_LAYOUT_GENERAL, input, VK_IMAGE_LAYOUT_GENERAL, 1, &c);
     } else {
@@ -406,7 +418,7 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
         // No work will signal the reset fence or fill this input. Leave the slot idle and retry the same input index on the next game frame.
         vka_tex_drop(im); F.fr[k].held = NULL;
         F.count = count; F.warm_streak = 0; F.pacer.issued = 0; ng = 0;
-    }
+    } else if (up) *own = (vka_fg_own){F.up, cw, ch};   // GANUPI
     { static int last, left; int d = VKA_ENV("DM_LSFG_DUMP", 0);   // (see fg_dump)
       if (d != last) { last = d; left = d > 0 ? d : 0; }
       if (F.q && ng) ng = qfg_second(k, count, ng);   // GANUPI

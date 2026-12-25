@@ -57,6 +57,7 @@ static inline int vka_auto_rules(const vka_auto_in *in, vka_auto_rule *o, int ma
     VKA_AUTO_ADD(t, "DM_VK_SUBGROUP_GS", 0, NULL);                                                           // vka_shader.c sg_plan
     VKA_AUTO_ADD(t, "DM_VK_SHUFFLE_LDS", 1, NULL);                                                           // vka_shader.c shuffle_plan
     VKA_AUTO_ADD(t, "DM_VK_QUAD_SHFL", 1, NULL);                                                             // vka_shader.c quad shuffles (PEANUTS)
+    VKA_AUTO_ADD(t, "DM_VK_GMEM_ROOT", 1, NULL);                                                             // vka_shader.c lib_words, vka_gmem_root.c (GANUPI)
     VKA_AUTO_ADD(t, "DM_VK_CS_WARM", 1, NULL);                                                               // vka_pso.c cw_start (PEANUTS)
     VKA_AUTO_ADD(t || q, "DM_VK_PUSH_DELTA", 1, NULL);                                                    // vka_draw.c partial pushes (PEANUTS: #503)
     VKA_AUTO_ADD(q, "DM_VK_PUSH_SPLIT", 1, NULL);                                                            // vka_dev.c push_split_install, vka_pushsplit.h (PEANUTS)

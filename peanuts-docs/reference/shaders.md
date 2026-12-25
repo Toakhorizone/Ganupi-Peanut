@@ -1638,6 +1638,14 @@ Finding, keying and translating shaders (`dm/gfx/tools/shader_split.py`, `dmsh_b
 - **Found on:** [The Legend of Zelda: Ocarina of Time](../../dm/games/0400486024DEC000/README.md#found-on-this-game): 2,218 of its 42,848 shaders change (527,697 calls; 801 vertex, 716 compute, 605 pixel, 86 mesh, 10 task shaders), among them the large mesh shaders that took 7-19 s to compile on Qualcomm's driver. Donkey Kong Bananza, Pokémon Pokopia, Mario Kart World and Splatoon Raiders: none (their raw loads are agl's one compute shader with two calls).
 - **Open:** not yet measured in the game on a phone; the vertex shader `03bf1d88a318e3be` of `06391f2e8fb464d4`'s draws has no raw loads (18 registers, no spills on Turnip without a pixel shader), so what those draws cost on Turnip is not explained by this.
 
+### Raw global memory loads each looked their address up in the pool table (Android, Turnip)
+
+- **Symptom:** (GANUPI, Android, Turnip) a few draws of one material take milliseconds each at any distance: six draws of Ocarina of Time's rocks 8.8 ms, 14.2 ms with the camera close to them.
+- **Cause:** a shader that reads its parameters through raw pointers calls a helper for every load, and each call searches the pool table for the address. Turnip inlines every call: dozens of searches with their branches and loops in one pixel shader, and registers spilled around them.
+- **Fix:** `vka_gmem_root.c`, at the module's creation: loads whose address is one loaded 64-bit pointer plus an offset share one lookup of that pointer (at least 4 of them). A pointer in no pool still reads zeros; an offset that leaves the found pool reads that pool's last words, where the helper gave another pool's or 0. The rocks took 0.6 to 0.9 ms afterwards. The first form of it looked at the entry function only. The translator puts a task or a mesh shader's code into a function `main` calls, so none of those was touched: the game's short grass makes 73 such loads in its mesh shader. Since the same day every function is rewritten, and a pointer's word that passes through a Function variable stored once is followed there: 25 of the 134 shaders of update 1.1.3, 1,332 loads through 74 lookups. `DM_VK_GMEM_ROOT` (restart): on by itself on Turnip only; `0` off.
+- **Check:** `dm/gfx/tests/test_vk_gmem_root.py`; the log's `raw global memory loads read through` lines.
+- **Found on:** [The Legend of Zelda: Ocarina of Time](../../dm/games/0400486024DEC000/README.md#turnip-at-40-fps), Turnip v27.0.0-R4, 2026-12-25.
+
 ### Geometry shader memory writes repeated by the Adreno driver
 
 - **Symptom:** (Android) jagged black polygons on terrain, in the same places every run, right after a level loads: Donkey Kong Bananza's far cave wall. The depth prepass draws those triangles (their depth hides what is behind) and the colour pass does not. No `[RED]` line.

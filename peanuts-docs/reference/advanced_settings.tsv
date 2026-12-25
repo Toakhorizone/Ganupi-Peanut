@@ -209,6 +209,16 @@ DM_OODLE_OOZ	internal	Diagnostics			text			both						Mac or iOS only
 DM_OODLE_OOZ_LIB	developer	Diagnostics			text			both						
 DM_OODLE_OOZ_USED	internal	Diagnostics			text			both						set by the shader split for its own workers
 DM_OODLE_SERVE	developer	Game			text			both						
+DM_OOT_DRAW_DISTANCE	advanced	Graphics	Draw distance	the game is slow in a field or town (a shorter distance draws less)	choice	Full (the game's own)=0;Long (300)=300;Medium (150)=150;Short (100)=100;Very short (50)=50	Game options > Picture detail decides, else the game's own	game	Far scenery is cut off and appears as you walk. Fog at the cut hides the edge.			0400486024DEC000	slow;fps;lag	
+DM_OOT_FOG_ATTEN	developer	Diagnostics			text			both						
+DM_OOT_FOG_AT_CUT	advanced	Graphics	Fog at the cut	a short Draw distance leaves a hard horizon where scenery is cut off (haze hides it)	choice	Off (the game's own fog)=0;Light=1;Medium=2;Strong=3	Game options > Picture detail decides, else the game's own	game	Works only with a Draw distance set. Medium and Strong also make near hills hazy.			0400486024DEC000	slow;fps;lag	
+DM_OOT_FOG_DENSITY	developer	Diagnostics			text			both						
+DM_OOT_FOG_START_PCT	developer	Diagnostics			text			both						
+DM_OOT_FOLIAGE_DISTANCE	advanced	Graphics	Foliage distance	the game is slow where there is grass, bushes or trees (a shorter distance draws less)	choice	Full (the game's own)=100;Long (75 %)=75;Medium (50 %)=50;Short (35 %)=35;Very short (25 %)=25	Game options > Picture detail decides, else the game's own	game	Grass, bushes and small trees end nearer and appear as you walk.			0400486024DEC000	slow;fps;lag	
+DM_OOT_LIGHT	developer	Game			text			both						
+DM_OOT_LIGHTEST	developer	Game			text			both						
+DM_OOT_LOD_SCALE	advanced	Graphics	Model detail distance	the game is slow in a town or field (models switch to simpler versions nearer)	choice	Full (the game's own)=1;A little nearer (0.75)=0.75;Nearer (0.5)=0.5;Much nearer (0.3)=0.3	Game options > Picture detail decides, else the game's own	game	Distant people, buildings and props look simpler and may change as you walk closer.			0400486024DEC000	slow;fps;lag	
+DM_OOT_SHADOW_RANGE	advanced	Graphics	Shadow range	the game is slow in a field or town (a shorter range draws fewer shadows)	choice	Full (the game's own)=0;Long (500)=500;Medium (200)=200;Short (100)=100;Very short (50)=50	Game options > Picture detail decides, else the game's own	game	Shadows end nearer to Link; below 200 their end can be seen as a line.			0400486024DEC000	slow;fps;lag	
 DM_OOT_WIDE_KEEP	developer	Diagnostics			text			both						
 DM_OPMODE	developer	Game			text			both						
 DM_OPTION_PATCHES	developer	Game			text			both						
@@ -411,7 +421,10 @@ DM_VK_FB_LOOP	developer	Diagnostics			text			both
 DM_VK_FD_ALIAS	developer	Graphics			text			both						
 DM_VK_FG	internal	Graphics			text			both						prefix in a skip list, not a switch
 DM_VK_FG_GRID	developer	Graphics			text			both						
+DM_VK_FG_MARGIN_MS	developer	Graphics			text			both						
 DM_VK_FG_REFRESH_CAP	developer	Graphics			text			both						
+DM_VK_FG_SHARE	developer	Performance			text			both						
+DM_VK_FG_UP	developer	Performance			text			both						
 DM_VK_FOUT_COMPS	developer	Graphics			text			both						
 DM_VK_FRAME_RATE	developer	Memory			text			both						
 DM_VK_FRAME_RATE_HOLD	developer	Memory			text			both						
@@ -425,6 +438,7 @@ DM_VK_GATE_EVENT	developer	Graphics			text			both
 DM_VK_GIVEBACK_ASYNC	developer	Graphics			text			both						
 DM_VK_GMEM_BYPASS	developer	Graphics			text		On	both						
 DM_VK_GMEM_REACH	developer	Diagnostics			text			both						
+DM_VK_GMEM_ROOT	developer	Performance			text		1 with Turnip, 0 with other drivers	both						
 DM_VK_GPL	developer	Graphics			text			both						
 DM_VK_GPL_GIVEUP	developer	Graphics			text			both						
 DM_VK_GPL_OPT	developer	Performance			text			both						
@@ -485,6 +499,8 @@ DM_VK_MEMLOG	developer	Diagnostics			text			both
 DM_VK_MEMU_FIRST_PASS	developer	Diagnostics			text		1 on Qualcomm, 0 on other drivers	both						
 DM_VK_MEMU_LIB	internal	Diagnostics			text			both						test harness
 DM_VK_MEMU_OUT	internal	Diagnostics			text			both						test harness
+DM_VK_MEMU_REUSE	developer	Performance			text			both						
+DM_VK_MEMU_REUSE_KEYS	developer	Performance			text			both						
 DM_VK_MESH	developer	Graphics			text		On; off with Qualcomm's driver, where mesh draws go through compute	both						
 DM_VK_MESH_EMU	developer	Graphics			text			both						
 DM_VK_MESH_EMU_BAR	developer	Graphics			text			both						
@@ -539,6 +555,7 @@ DM_VK_PRESENT_GATE_WAIT	developer	Performance			text		30 ms with Turnip, 0 (off)
 DM_VK_PRESENT_GRID	developer	Performance			text			both						
 DM_VK_PRESENT_NEAREST	developer	Performance			text			both						
 DM_VK_PRESENT_NIS	developer	Graphics			text			both						
+DM_VK_PRESENT_OFFLOCK	developer	Performance			text			both						
 DM_VK_PRESENT_PREWAIT	developer	Diagnostics			text			both						
 DM_VK_PRESENT_SGSR	developer	Graphics			text			both						
 DM_VK_PRESENT_TL_NO_PREWAIT	developer	Performance			text			both						

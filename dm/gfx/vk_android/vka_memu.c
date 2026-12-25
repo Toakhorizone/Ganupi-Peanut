@@ -126,7 +126,7 @@ int vka_memu_vs_feeds(vka_shader *vs, vka_shader *fs) {
 // arena with too little room for the most the last few hundred submissions asked for is replaced by a larger one, one with far too much by a smaller one (vka_memu_ahead.h
 // vka_memu_room; to DM_VK_MESH_EMU_MB, default 256 MiB; it starts at 16 MiB). The new one is allocated before the old one goes: without memory for it the old one stays
 enum { NARENA = 6 };
-typedef struct { VkBuffer buf, ctl; VkDeviceMemory mem, cmem; volatile uint32_t *cp; uint32_t words, asked; uint64_t fence; int used, read; } arena;   // asked: what its last submission asked for, once read
+typedef struct { VkBuffer buf, ctl; VkDeviceMemory mem, cmem; volatile uint32_t *cp; uint32_t words, asked, chk; uint64_t fence; int used, read; } arena;   // asked: what its last submission asked for, once read
 static arena g_ar[NARENA]; static int g_cur = -1; static vka_memu_room g_room;
 static void arena_free(arena *a) {
     if (a->buf) { vk.vkDestroyBuffer(V.dev, a->buf, NULL); vk.vkFreeMemory(V.dev, a->mem, NULL); }
@@ -142,7 +142,7 @@ static VkResult arena_make(arena *a, uint32_t words) {   // 0: made, in the plac
     if (r) { if (mem) vk.vkFreeMemory(V.dev, mem, NULL); vk.vkDestroyBuffer(V.dev, buf, NULL); return r; }
     arena_free(a); a->buf = buf; a->mem = mem; a->words = words; vka_mem_grew(mr.size);
     if (!a->ctl) {
-        VkBufferCreateInfo ci = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = 64, .usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT};
+        VkBufferCreateInfo ci = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = VKA_MEMU_CTL_WORDS * 4, .usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT};
         if ((r = vk.vkCreateBuffer(V.dev, &ci, NULL, &a->ctl))) { a->ctl = VK_NULL_HANDLE; arena_free(a); return r; }
         vk.vkGetBufferMemoryRequirements(V.dev, a->ctl, &mr);
         t = vka_mem_type(mr.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, 0);
@@ -185,6 +185,19 @@ static int arena_fit(int k, uint64_t done) {
     }
     return got != 0;
 }
+uint32_t vka_memu_serial;   // GANUPI
+static int g_hold, g_held;   // GANUPI: submissions the arena stays for, submissions it has had
+void vka_memu_hold(int n) { g_hold = n; }
+void vka_memu_check(int slot) { if (g_cur >= 0 && slot >= 0 && slot < VKA_MEMU_SLOTS) g_ar[g_cur].chk |= 1u << slot; }
+// GANUPI: DM_VK_MEMU_REUSE=2: the counts of two runs of the same task work, read when their submission is done
+static void reuse_check(arena *a) {
+    static uint32_t same, other, tasks, meshes;
+    for (int i = 0; a->cp && i < VKA_MEMU_SLOTS; i++) if (a->chk >> i & 1) {
+        const volatile uint32_t *x = a->cp + VKA_MEMU_CTL_TASKS + 4 * i, *y = a->cp + VKA_MEMU_CTL_CHECK + 2 * i; uint32_t t = x[0], w = x[3], t2 = y[0], w2 = y[1];
+        if (t == t2 && w == w2) { same++; tasks = t; meshes = w; } else if (other++ < 32) VRED("task work twice with the same input came out different: %u and %u mesh workgroups of %u and %u tasks (slot %d)", w, w2, t, t2, i);
+        if (!((same + other) % 256)) VLOG("task work twice with the same input: %u pairs the same, %u different (the last: %u mesh workgroups of %u tasks)", same, other, meshes, tasks); }
+    a->chk = 0;
+}
 int vka_memu_arena(VkCommandBuffer cb, VkBuffer *buf, VkBuffer *ctl, uint32_t *cap) {
     if (g_cur < 0) {
         uint64_t done = vka_done(); int k = -1;
@@ -192,13 +205,19 @@ int vka_memu_arena(VkCommandBuffer cb, VkBuffer *buf, VkBuffer *ctl, uint32_t *c
         for (int i = 0; i < NARENA && k < 0; i++) if (!g_ar[i].buf) k = i;
         if (k < 0) { VRED_ONCE("mesh draws through compute: more than %d submissions in flight with them; the draws of this one are skipped", NARENA); return 0; }
         if (!arena_fit(k, done)) { VRED_ONCE("mesh draws through compute: no memory for an arena; the mesh draws are skipped"); return 0; }
-        arena *a = &g_ar[k]; a->used = 1; a->read = 0; a->asked = 0; g_cur = k;
-        vk.vkCmdFillBuffer(cb, a->ctl, 0, 64, 0);   // (outside a pass; the batch's barrier after it)
+        arena *a = &g_ar[k]; a->used = 1; a->read = 0; a->asked = 0; g_cur = k; vka_memu_serial++; g_hold = g_held = 0;
+        reuse_check(a);   // GANUPI
+        vk.vkCmdFillBuffer(cb, a->ctl, 0, VKA_MEMU_CTL_WORDS * 4, 0);   // (outside a pass; the batch's barrier after it)
     }
     arena *a = &g_ar[g_cur]; *buf = a->buf; *ctl = a->ctl; *cap = a->words;
     return 1;
 }
-void vka_memu_retire(uint64_t fence) { if (g_cur >= 0) { g_ar[g_cur].fence = fence; g_ar[g_cur].used = 0; g_cur = -1; } }
+void vka_memu_retire(uint64_t fence) {
+    if (g_cur < 0) return;
+    g_ar[g_cur].fence = fence;
+    if (g_hold > 0 && ++g_held < 4) { g_hold--; return; }   // GANUPI: the next submission goes on in it, for the task work it may take (vka_memu_draw.inc); four at most
+    g_ar[g_cur].used = 0; g_cur = -1;
+}
 
 // ---------- The helper passes ----------
 int vka_memu_helpers(VkPipeline *setup, VkPipeline *dist, VkPipelineLayout *layout) {
@@ -228,9 +247,10 @@ void vka_memu_stats(char *b, size_t n) {
     uint64_t nb = vka_memu_n_batches - b0, nd = vka_memu_n_draws - d0, ns = vka_memu_n_splits - s0, nk = vka_memu_n_skip - k0, nc = vka_memu_n_cross - c0, nx = vka_memu_n_dropped - x0;
     uint64_t nr = vka_memu_n_nbar - r0;
     b0 = vka_memu_n_batches; d0 = vka_memu_n_draws; s0 = vka_memu_n_splits; k0 = vka_memu_n_skip; c0 = vka_memu_n_cross; x0 = vka_memu_n_dropped; r0 = vka_memu_n_nbar;
+    static uint64_t u0; uint64_t nu = vka_memu_n_reuse - u0; u0 = vka_memu_n_reuse;   // GANUPI
     if (!nb && !nd) { if (n) b[0] = 0; return; }
     snprintf(b, n, "mesh draws through compute: %llu draws in %llu batches (%.1f a batch), %llu render passes split for one, %llu not prepared; %llu draws prepared past a game barrier "
-             "(DM_VK_MESH_EMU_BAR), %llu of them dropped at a barrier that ended the pass; %llu compute barriers besides one full barrier a batch", (unsigned long long)nd, (unsigned long long)nb,
-             nb ? (double)nd / (double)nb : 0.0, (unsigned long long)ns, (unsigned long long)nk, (unsigned long long)nc, (unsigned long long)nx, (unsigned long long)nr);
+             "(DM_VK_MESH_EMU_BAR), %llu of them dropped at a barrier that ended the pass; %llu compute barriers besides one full barrier a batch; %llu draws with the task work of an earlier one", (unsigned long long)nd, (unsigned long long)nb,
+             nb ? (double)nd / (double)nb : 0.0, (unsigned long long)ns, (unsigned long long)nk, (unsigned long long)nc, (unsigned long long)nx, (unsigned long long)nr, (unsigned long long)nu);
 }
 #endif

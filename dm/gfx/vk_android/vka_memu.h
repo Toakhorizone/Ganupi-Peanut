@@ -28,7 +28,10 @@ struct vka_shader *vka_memu_by_key(uint64_t key);                // a compute fo
 int vka_memu_vs_feeds(struct vka_shader *vs, struct vka_shader *fs);
 // The arena of the submission being recorded (acquired at its first emulated draw: its control words cleared in cb), the records of a batch, the helper passes
 int vka_memu_arena(VkCommandBuffer cb, VkBuffer *buf, VkBuffer *ctl, uint32_t *cap_words);   // 0 = none (logged)
+extern uint32_t vka_memu_serial;                                 // GANUPI: counts the arenas taken: the same number, the same arena
+void vka_memu_hold(int n);                                       // GANUPI: the arena stays for the next n submissions too (its counter goes on); 0: no longer than this one
+void vka_memu_check(int slot);                                   // GANUPI: slot's two runs (VKA_MEMU_CTL_TASKS, _CHECK) are compared once the arena is free
 void vka_memu_retire(uint64_t fence);                            // the arena used since the last call belongs to the submission of fence
 int vka_memu_helpers(VkPipeline *setup, VkPipeline *dist, VkPipelineLayout *layout);   // the setup and distribution pipelines, their layout (push descriptors: records, control, arena)
 void vka_memu_stats(char *b, size_t n);                          // the replay's statistics line part
-extern uint64_t vka_memu_n_batches, vka_memu_n_draws, vka_memu_n_splits, vka_memu_n_skip;
+extern uint64_t vka_memu_n_batches, vka_memu_n_draws, vka_memu_n_splits, vka_memu_n_skip, vka_memu_n_reuse;

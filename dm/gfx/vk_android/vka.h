@@ -844,7 +844,12 @@ void vka_fps_fg(int state, int mult);
 // to present before it (gen, at most VKA_FG_MAX, the present takes its own references), how long each image of this frame should stay (hold, seconds; 0 = the game's period)
 // and the output period for the window's frame rate (0 = frame generation off). Present thread only
 enum { VKA_FG_MAX = 3 };
+// GANUPI: own: with DM_VK_FG_UP the game's own frame after the upscaler, to be shown in place of the window texture (NULL = that one), and the size of the picture it was made from
+typedef struct { vka_img *img; int pw, ph; } vka_fg_own;
+typedef struct { int cx, cy, cw, ch, w, h; } vka_up;   // the crop read (Zoom to fill narrows it) and the size written
 int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence, int format,
-                 double acq_s, double game_wait_s, vka_img **gen, double *hold, double *out_period);   // PEANUTS(upstream-candidate): acq_s, game_wait_s
+                 double acq_s, double game_wait_s, vka_img **gen, double *hold, double *out_period, vka_fg_own *own);   // PEANUTS(upstream-candidate): acq_s, game_wait_s
+int vka_present_up_want(vka_img *im, int cx, int cy, int cw, int ch, vka_up *u);   // GANUPI: vka_present.c, DM_VK_FG_UP
+void vka_present_up(VkCommandBuffer cb, unsigned slot, vka_img *im, const vka_up *u, VkImage dst, VkImageView view);
 uint64_t vka_refresh_ns(void);   // vka_present.c: the panel's refresh period in ns from display timing, 0 when not known (present thread)
 #include "vka_tf.h"   // PEANUTS: NVN transform feedback (vka_tf.c)

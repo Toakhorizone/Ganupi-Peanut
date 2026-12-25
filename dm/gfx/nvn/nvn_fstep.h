@@ -1,7 +1,7 @@
 // Frame step in whole vsyncs (pure function, shared by Mac / iOS; unit test tests/t_fstep.c). The rewriter's frame-step stubs (patch_nso.py FRAME_STEP: Tears of the Kingdom 1.4.3,
 // Breath of the Wild 1.9.0) step the game by the vsyncs (1/60 s) the host hands them each frame, and the host keeps each frame on screen for k vsyncs (hle_nvn.c present_itv).
 // At a steady rate the step is the time on screen: even motion, and only steps the games' own interval logic uses (60 / 30 / 20 fps). Real time the game falls behind (a late
-// frame, a hitch) is a debt paid back one extra vsync per frame, so over time game time = real time. k follows the frames' cost: three late frames in a row step up to the cost
+// frame, a hitch) is a debt paid back one extra vsync per frame (two where the hold may not grow and the frames take that long), so over time game time = real time. k follows the frames' cost: three late frames in a row step up to the cost
 // (30 fps when 60 does not hold: no 40 fps steps on 120 Hz screens); 30 frames in a row whose cost would fit k − 1 try it, and a trial that fails waits twice as long before
 // the next (1 s → 8 s), so a device on the edge does not flap.
 // A probe is a trial back to kmin that the cost does not justify: while the caller reports the CPU slowed for reasons other than heat (an iPhone's performance controller
@@ -115,8 +115,11 @@ static inline int nvn_fstep_next(nvn_fstep *s, double shown, double cost, int km
     else if ((slow || nvn_fstep_same(s)) && s->k > kmin && s->since >= s->hold && !s->trial) {   // probe: straight to kmin, so the controller sees the whole deadline
         s->k = kmin; s->downs++; s->probes++; s->trial = FSTEP_RUN; s->probe = 1; s->grace = FSTEP_GRACE; s->fit_run = s->late_run = 0;
     }
-    s->step = s->k + (s->debt >= 1 && s->k < FSTEP_MAX);
-    s->paid += s->step > s->k;
+    // GANUPI: a hold that may not grow past one vsync (Hold 60 fps, a limit between 30 and 60) with frames that take two or more each: one extra step a frame is not enough then
+    // (28 fps ran at 0.93 of real time, 25 at 0.83: slow motion), so the second is paid too, down to 20 fps. A single hitch is still paid back one step a frame
+    int two = kmax == 1 && s->debt >= 2 && shown >= 2;
+    s->step = s->k + (s->debt >= 1 && s->k < FSTEP_MAX) + two;
+    s->paid += (uint64_t)(s->step - s->k);
     return s->step;
 }
 

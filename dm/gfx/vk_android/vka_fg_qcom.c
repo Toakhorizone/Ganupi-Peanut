@@ -337,14 +337,16 @@ int qfg_motion(qfg_chain *c, uint64_t count) {
 void qfg_generate(qfg_chain *c, VkCommandBuffer cb, uint64_t count, size_t ngen, size_t gen) {
     int i = (int)(count & 1);
     float t = (float)(gen + 1) / (float)(ngen + 1), sw = c->small[0].ext.width, sh = c->small[0].ext.height;
+    // DM_VK_FG_SHARE=1 (live): the vectors are looked for once, for the middle between the two game frames, and serve every picture generated between them
+    static int share; if (!gen) share = ngen > 1 && VKA_ENV("DM_VK_FG_SHARE", 0);
     if (!gen) made_begin(cb, count);
     mbar(cb, VK_PIPELINE_STAGE_HOST_BIT | CS, VK_ACCESS_HOST_WRITE_BIT | VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT, CS, VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT);
-    struct { float inv[2], scale[2], t; } s = {{1 / sw, 1 / sh}, {sw / c->luma[0].ext.width, sh / c->luma[0].ext.height}, t};
-    run(cb, &c->search, c->s_search[i], &s, sizeof s, c->small[0].ext);
+    struct { float inv[2], scale[2], t; } s = {{1 / sw, 1 / sh}, {sw / c->luma[0].ext.width, sh / c->luma[0].ext.height}, share ? 0.5f : t};
+    if (!share || !gen) run(cb, &c->search, c->s_search[i], &s, sizeof s, c->small[0].ext);
     if (!gen) run(cb, &c->stay, c->s_stay, NULL, 0, c->ext);   // (the same for every frame generated between these two)
     cbar(cb);
     float cut = (float)VKA_ENV("DM_FG_QCOM_CUT", 64);
-    run(cb, &c->smooth, c->s_smooth, &cut, sizeof cut, c->small[0].ext);
+    if (!share || !gen) run(cb, &c->smooth, c->s_smooth, &cut, sizeof cut, c->small[0].ext);
     cbar(cb);
     struct { float inv[2], scale[2], t, cut; } w = {{1.0f / c->ext.width, 1.0f / c->ext.height}, {1 / sw, 1 / sh}, t, cut};
     run(cb, &c->warp, c->s_warp[i][gen], &w, sizeof w, c->ext); cbar(cb);

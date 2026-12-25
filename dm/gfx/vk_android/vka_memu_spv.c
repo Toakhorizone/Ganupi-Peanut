@@ -30,7 +30,7 @@ enum {
     OpAccessChain = 65, OpInBoundsAccessChain = 66, OpPtrAccessChain = 67, OpDecorate = 71, OpMemberDecorate = 72, OpCompositeConstruct = 80, OpCompositeExtract = 81,
     OpImageWrite = 99, OpBitcast = 124, OpIAdd = 128, OpISub = 130, OpIMul = 132, OpUDiv = 134, OpUMod = 137, OpLogicalAnd = 167, OpSelect = 169, OpIEqual = 170,
     OpINotEqual = 171, OpULessThan = 176, OpULessThanEqual = 178, OpShiftRightLogical = 194, OpBitwiseAnd = 199, OpControlBarrier = 224, OpMemoryBarrier = 225,
-    OpAtomicStore = 228, OpLoopMerge = 246, OpSelectionMerge = 247, OpLabel = 248, OpBranch = 249, OpBranchConditional = 250, OpSwitch = 251, OpKill = 252, OpReturn = 253,
+    OpAtomicStore = 228, OpPhi = 245, OpLoopMerge = 246, OpSelectionMerge = 247, OpLabel = 248, OpBranch = 249, OpBranchConditional = 250, OpSwitch = 251, OpKill = 252, OpReturn = 253,
     OpReturnValue = 254, OpUnreachable = 255, OpNoLine = 317, OpModuleProcessed = 330, OpExecutionModeId = 331, OpDecorateId = 332, OpTerminateInvocation = 4416,
     OpEmitMeshTasksEXT = 5294, OpSetMeshOutputsEXT = 5295, OpDemoteToHelperInvocation = 5380, OpDecorateString = 5632, OpMemberDecorateString = 5633,
 };
@@ -505,7 +505,7 @@ uint32_t *vka_memu_cs(const uint32_t *w, size_t nw, size_t *out_nw, char *err, s
             own = op2(&f, OpIAdd, B.t_u32, flat, first);
             INS(&O, OpStore, pv_c, flat);
         } else {
-            // With a task: the task t whose first mesh workgroup is the last one not past this one (a branchless binary search of the offsets; a task without mesh
+            // With a task: the task t whose first mesh workgroup is the last one not past this one (a binary search of the offsets; a task without mesh
             // workgroups shares the next one's offset and loses to it), and this one's index among t's; t's payload into the workgroup's own
             uint32_t flags = ld(&f, B.t_u32, RECW(&f, rb, VKA_MEMU_R_FLAGS));
             uint32_t istask = op2(&f, OpINotEqual, B.t_bool, op2(&f, OpBitwiseAnd, B.t_u32, flags, cu(&B, VKA_MEMU_F_TASK)), c0);
@@ -513,15 +513,21 @@ uint32_t *vka_memu_cs(const uint32_t *w, size_t nw, size_t *out_nw, char *err, s
             nt = sel(&f, B.t_u32, istask, nt, c1);   // (no task: one, at an offset of 0 read at the arena's start: unused)
             cb = sel(&f, B.t_u32, istask, cb, c0);
             uint32_t last = op2(&f, OpISub, B.t_u32, sel(&f, B.t_u32, op2(&f, OpULessThan, B.t_bool, nt, c1), c1, nt), c1);
-            uint32_t t = c0, rem = nt;
-            for (int s = 0; s < 17; s++) {
-                uint32_t half = op2(&f, OpShiftRightLogical, B.t_u32, rem, c1);
+            // GANUPI: a loop that ends when one task is left, not 17 unrolled steps: each step is a load that waits for the one before it, and a step with half = 0 changes
+            // nothing (mid = t). A draw of 60 tasks takes 6 of them, one without a task none
+            uint32_t pre = B.next++, head = B.next++, body = B.next++, cont = B.next++, end = B.next++, t = B.next++, rem = B.next++, t2 = B.next++, rem2 = B.next++;
+            INS(&O, OpBranch, pre); INS(&O, OpLabel, pre); INS(&O, OpBranch, head); INS(&O, OpLabel, head);
+            INS(&O, OpPhi, B.t_u32, t, c0, pre, t2, cont); INS(&O, OpPhi, B.t_u32, rem, nt, pre, rem2, cont);
+            uint32_t half = op2(&f, OpShiftRightLogical, B.t_u32, rem, c1), more = op2(&f, OpINotEqual, B.t_bool, half, c0);
+            INS(&O, OpLoopMerge, end, cont, 0); INS(&O, OpBranchConditional, more, body, end); INS(&O, OpLabel, body);
+            {
                 uint32_t mid = op2(&f, OpIAdd, B.t_u32, t, half);
                 mid = sel(&f, B.t_u32, op2(&f, OpULessThan, B.t_bool, mid, last), mid, last);
                 uint32_t o = ld(&f, B.t_u32, AREA(&f, op2(&f, OpIAdd, B.t_u32, cb, mid)));
-                t = sel(&f, B.t_u32, op2(&f, OpULessThanEqual, B.t_bool, o, flat), mid, t);
-                rem = op2(&f, OpISub, B.t_u32, rem, half);
+                INS(&O, OpSelect, B.t_u32, t2, op2(&f, OpULessThanEqual, B.t_bool, o, flat), mid, t);
+                INS(&O, OpISub, B.t_u32, rem2, rem, half);
             }
+            INS(&O, OpBranch, cont); INS(&O, OpLabel, cont); INS(&O, OpBranch, head); INS(&O, OpLabel, end);
             uint32_t ot = ld(&f, B.t_u32, AREA(&f, op2(&f, OpIAdd, B.t_u32, cb, t)));
             own = sel(&f, B.t_u32, istask, op2(&f, OpISub, B.t_u32, flat, ot), op2(&f, OpIAdd, B.t_u32, flat, first));
             if (payload) {   // words past the task's own (or every word without a task) read 0

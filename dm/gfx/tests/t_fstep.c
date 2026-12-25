@@ -24,9 +24,16 @@ int main(void) {
         sim m = {0}; run(&m, 120, 0.5, 1, 1, 0); run(&m, 600, 1.32, 1, 1, 0);
         snprintf(b, sizeof b, "hold 60: 22 ms frames keep hold 1, game time %.0f against real time %.2f (debt %.2f)", m.game, m.real, m.s.debt);
         check(m.s.k == 1 && m.s.ups == 0 && m.s.paid > 0 && m.real - m.game - m.s.debt > -1.01 && m.real - m.game - m.s.debt < 1.01, b);
-        sim n = {0}; run(&n, 120, 0.5, 1, 1, 0); run(&n, 600, 2.5, 1, 1, 0);   // 42 ms frames: one extra step a frame is not enough, the game falls behind (24 fps, about 0.8 of speed)
-        snprintf(b, sizeof b, "hold 60: 42 ms frames, steps of 2 at most: game time %.0f of real time %.0f", n.game, n.real);
-        check(n.s.k == 1 && n.game < n.real && n.game > 0.75 * n.real, b);
+        sim n = {0}; run(&n, 120, 0.5, 1, 1, 0); run(&n, 600, 2.5, 1, 1, 0);   // 42 ms frames: one extra step a frame is not enough (0.8 of speed), so two are paid
+        snprintf(b, sizeof b, "hold 60: 42 ms frames, steps of 3 at most: game time %.0f of real time %.0f", n.game, n.real);
+        check(n.s.k == 1 && n.s.step <= FSTEP_MAX && n.real - n.game - n.s.debt > -1.01 && n.real - n.game - n.s.debt < 1.01 && n.s.debt < 4, b);
+        sim q = {0}; run(&q, 120, 0.5, 1, 1, 0); run(&q, 600, 4, 1, 1, 0);   // 67 ms frames: three steps a frame are the most (15 fps, 0.75 of speed)
+        snprintf(b, sizeof b, "hold 60: 67 ms frames, three steps a frame at most: game time %.0f of real time %.0f", q.game, q.real);
+        check(q.s.step == FSTEP_MAX && q.game < 0.8 * q.real && q.game > 0.7 * q.real, b);
+        sim h = {0}; run(&h, 120, 0.5, 1, 1, 0); run(&h, 1, 6, 1, 1, 0); uint64_t p0 = h.s.paid; int most = 0;   // one 100 ms hitch: still one extra step a frame after the hitch's own
+        for (int i = 0; i < 20; i++) { run(&h, 1, 0.5, 1, 1, 0); if (i && h.next > most) most = h.next; }
+        snprintf(b, sizeof b, "hold 60: a 100 ms hitch is paid back one extra step a frame (at most %d steps, %llu paid, debt %.0f)", most, (unsigned long long)(h.s.paid - p0), h.s.debt);
+        check(most == 2 && h.s.debt < 1, b);
     }
     {   sim m = {0}; run(&m, 600, 0.5, 1, 3, 0);
         check(m.s.k == 1 && m.s.ups == 0 && m.s.paid == 0 && m.game == m.real, "steady 60: hold 1, step 1, game time = real time");

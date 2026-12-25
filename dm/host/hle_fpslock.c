@@ -600,13 +600,18 @@ static int limit_raw(void) {
 // A game with a frame step (the rewriter's stubs, a state page: loader.c) steps its game time by the vsyncs the host hands it each frame (hle_nvn.c fstep_tick). The limiter
 // alone held such a game's frames to the limit while the game went on stepping by its own interval: Ocarina of Time (0400486024DEC000) kept interval 1 (1/60 s a frame) at
 // the profile's 30 fps limit and ran at half speed, and at 25 fps uncapped at 0.4. So for such a game the limit is the frame step's cap, in whole vsyncs: 60, 30 or 20 fps
-// (the step's 1, 2 or 3 vsyncs; FSTEP_MAX is 3); a limit between them is held at the whole-vsync rate below it (45 and 40: 30 fps, with game time = real time), and the
+// (the step's 1, 2 or 3 vsyncs; FSTEP_MAX is 3), and the
 // frame step paces the presents, so the limiter does not wait as well (its wait would count in the step's cost and look like late frames). Below 20 the limiter waits as
 // before (a step of 4 vsyncs is not one the games' own logic uses). 0 = no limit, or no frame step. A framework's step count (a profile's fps_steps row, steps_tick) holds the limit the
-// same way: its steps a frame and its present interval are the limit's vsyncs
+// same way: its steps a frame and its present interval are the limit's vsyncs; a limit between its rates is held at the whole-vsync rate below it (45 and 40: 30 fps)
+// GANUPI: a limit between 30 and 60 on the host's own frame step (45 and 40, dm_fps_limit_free): the step's cap stays 60 and it holds no frame longer than one vsync (hle_nvn.c
+// fstep_hold), so the limiter can pace the presents at 1/45 or 1/40 s; the step pays the time over one vsync back with an extra step on every second or third frame, as Hold 60 fps
+// does for frames that take 25 ms by themselves, and game time stays real time. Ran at 30 before, though a game whose frames take 23 ms holds 40 (Ocarina of Time on an Adreno 840)
 static int limit_step(int l) { return l >= 60 ? 60 : l >= 30 ? 30 : l >= 20 ? 20 : 0; }
 // PEANUTS: Elapsed-time hooks do not quantize the rate to whole steps.
-int dm_fps_limit_step(void) { return (dm_fps_state && !dm_fps_elapsed_step()) || steps_row() ? limit_step(limit_raw()) : 0; }
+static int limit_free(int l) { return dm_fps_state && !dm_fps_elapsed_step() && !steps_row() && l > 30 && l < 60 ? l : 0; }
+int dm_fps_limit_free(void) { return limit_free(limit_raw()); }   // GANUPI: the limit the limiter paces beside a frame step (31 to 59 fps), 0 = none
+int dm_fps_limit_step(void) { int l; return (dm_fps_state && !dm_fps_elapsed_step()) || steps_row() ? limit_free(l = limit_raw()) ? 60 : limit_step(l) : 0; }
 // The frame step's cap in the state page (+0, float; 0 = the stubs run the game's own logic): the frame rate cap (fps_target, the in-game panel's cap) and the frame limit's
 // step, whichever is lower. The stubs know 30 and 60 (several compare with 30.0): a 20 fps limit writes 30 there, and hle_nvn.c fps_step_cap takes the 20 from dm_fps_limit_step
 void dm_fps_step_fold(void) {
@@ -633,12 +638,13 @@ void dm_fps_step_fold(void) {
     if (f != was || l) {
         static int n; if (n++ < 16) {
             int raw = limit_raw();
-            if (l) LOG("main: frame limit %d fps held by the frame step at %d fps (%d vsync%s a frame%s; frame rate cap %d)", raw, l, 60 / l, l == 60 ? "" : "s", raw != l ? ", the whole-vsync rate below the limit" : "", t);
+            if (l && limit_free(raw)) LOG("main: frame limit %d fps held by the limiter, the frame step at 1 vsync a frame with the time over it paid back (frame rate cap %d)", raw, t);
+            else if (l) LOG("main: frame limit %d fps held by the frame step at %d fps (%d vsync%s a frame%s; frame rate cap %d)", raw, l, 60 / l, l == 60 ? "" : "s", raw != l ? ", the whole-vsync rate below the limit" : "", t);
             else LOG("main: frame step cap %g (%s)", f, f ? "fps" : "the game's own");
         }
     }
 }
-int nxhost_fps_limit_get(void) { int s = dm_fps_limit_step(); return s ? s : limit_raw(); }   // the rate the limit holds (0: none; a frame-step game's whole-vsync rate); probe.c aims the dynamic resolution at it, frame generation fits its frames to it
+int nxhost_fps_limit_get(void) { int l = limit_raw(), s = limit_free(l) ? 0 : dm_fps_limit_step(); return s ? s : l; }   // the rate the limit holds (0: none; a frame-step game's whole-vsync rate); probe.c aims the dynamic resolution at it, frame generation fits its frames to it
 // GANUPI: whether the cap in effect is the player's (the launcher's setting, the in-game panel, a line of their own) and not the game profile's: the Vulkan replay lets the clocks
 // give back what such a cap leaves (vka_dev.c vka_cap_holds); measured with a player's cap only, so a profile's own (30 fps games) keeps the reports it had
 int dm_fps_cap_chosen(void) {
@@ -670,7 +676,7 @@ static void fps_limit_wait(void) {
     static uint64_t next; static uint32_t last_gen;   // PEANUTS(upstream-candidate): reset pacer phase immediately on live panel cap changes
     uint32_t gen = atomic_load(&g_fps_limit_gen);
     if (gen != last_gen) { last_gen = gen; next = 0; }
-    if (!lim || dm_fps_limit_step()) { next = 0; return; }   // none, or the frame step holds it (dm_fps_limit_step)
+    if (!lim || (!limit_free(lim) && dm_fps_limit_step())) { next = 0; return; }   // none, or the frame step holds it (dm_fps_limit_step)
     uint64_t now = plat_abs_time(), period = 1000000000ull / (uint64_t)lim;   // the platform's monotonic clock and sleep (plat.h): clock_nanosleep is Linux only
     // PEANUTS: DM_VK_PACE_PANEL: a limit that is the panel's rate or a whole division of it ticks in the panel's measured refreshes (60 on a 59.83 Hz panel: 16.71 ms)
     { uint64_t vka_panel_tick(uint64_t) __attribute__((weak)); if (!fixed && &vka_panel_tick) period = vka_panel_tick(period); }
@@ -697,7 +703,7 @@ static int hold60_on(void) {
     return atomic_load(&g_hold60);
 }
 // The host's frame step (hle_nvn.c fstep_hold, a game with FRAME_STEP stubs: Ocarina of Time) takes Hold 60 fps as fps_hold off: frames are not held longer than the cap's
-// vsyncs, each shown as soon as it is ready, and a late frame's time is paid back one extra step a frame (game time = real time down to 30 fps) instead of the hold going to 2
+// vsyncs, each shown as soon as it is ready, and a late frame's time is paid back one extra step a frame, two where the frames take two vsyncs or more (game time = real time down to 20 fps) instead of the hold going to 2
 int dm_fps_hold60(void) { return PLAT_ANDROID && hold60_on(); }
 static struct { int32_t game, mine; uint8_t ours; int nlog; } g_st[NROWS];   // ours: the mode in is the host's (mine); game: the game's own, given back
 static int steps_cap(int target) { int c = limit_step(target), l = limit_step(limit_raw()); return l && (!c || l < c) ? l : c; }

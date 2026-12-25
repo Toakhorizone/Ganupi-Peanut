@@ -18,9 +18,10 @@
 // the barriers it meets (vka_memu_bar_met) and drops the entries past one it did not take inside the pass, which a new look-ahead from there then makes again
 #include "vka_memu_order.h"
 enum { MEMU_MAX = VKA_MEMU_ORDER_MAX };
-typedef struct { int ok, rec, indexed, points; vka_shader *vs, *ts, *ms, *tcs, *mcs; vka_layout tl, ml; VkPipeline tp, mp; } memu_ent;
+typedef struct { int ok, rec, indexed, points, reuse; vka_shader *vs, *ts, *ms, *tcs, *mcs; vka_layout tl, ml; VkPipeline tp, mp; } memu_ent;
 static struct { int live, ntask, bars; vka_memu_order o; memu_ent e[MEMU_MAX]; uint16_t bar[MEMU_MAX]; vka_span rec; VkBuffer arena, ctl; uint32_t cap; } MB;
 static memu_ent *g_memu_cur;
+uint64_t vka_memu_n_reuse;   // GANUPI: draws that took another's task work
 uint64_t vka_memu_n_cross, vka_memu_n_dropped, vka_memu_n_nbar;   // entries made past a game barrier, entries dropped at a barrier not taken in the pass, the batches' own barriers
 // A task or mesh shader whose compute may run before draws that came before a game barrier in the pass: it writes no memory (those draws may read what it overwrites)
 // and samples no texture or image (one may be what they draw into). Reads of buffers are fine: those draws write none (a draw that writes memory makes the next game
@@ -53,6 +54,7 @@ static void memu_write(uint32_t binding, VkBuffer b, VkDeviceSize off, VkDeviceS
     g_w.w[k] = (VkWriteDescriptorSet){VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = binding, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, .pBufferInfo = &g_w.bi[k]};
 }
 static void memu_bind_arena(void) { memu_write(VKA_MEMU_ARENA_BINDING, MB.arena, 0, VK_WHOLE_SIZE); }
+static void memu_bar(int last);
 // A compute form's dispatch: its stage's bindings walked with the replay state of its draw, the arena and the records, its record's index, its indirect arguments
 static void memu_dispatch(const vka_dstate *d, int st, vka_shader *cs, const vka_layout *lay, VkPipeline p, int idx, uint32_t argw) {
     vka_res *r = g_wk.r[5]; int pool = 0; char why[200];
@@ -69,6 +71,7 @@ static void memu_dispatch(const vka_dstate *d, int st, vka_shader *cs, const vka
     vk.vkCmdPushConstants(g_cb, lay->layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, VKA_MEMU_PUSH_BYTES, pc);
     vk.vkCmdBindPipeline(g_cb, VK_PIPELINE_BIND_POINT_COMPUTE, p);
     vk.vkCmdDispatchIndirect(g_cb, MB.rec.buf, MB.rec.off + ((VkDeviceSize)idx * VKA_MEMU_REC_WORDS + argw) * 4);
+    if (vka_gp_active) { vka_gp_note('c', cs->key, 0, 0); if (vka_gp_split()) memu_bar(0); }   // GANUPI: DM_VK_GPUPROF names the shaders; with _SPLIT each dispatch is a step
 }
 // A helper pass over the batch's records (setup: one invocation each; distribution: one workgroup each)
 static void memu_helper(int dist) {
@@ -98,10 +101,78 @@ static void memu_bar(int last) {
     vka_memu_n_nbar++;
     if (vka_gp_active) vka_gp_mark(g_cb, __FILE_NAME__, __LINE__ + last);   // (DM_VK_GPUPROF: a step ends here)
 }
+// GANUPI: task work done once for the draws that ask for the same. Ocarina of Time draws its short grass twice, for the depth and for the colour, with one task shader (it culls
+// and picks the detail) and the same input: 1.0 ms of GPU each time. A draw whose task shader, workgroup record and bindings are those of an earlier draw, its uniform buffers
+// with the same bytes, takes that draw's payloads and offsets out of the arena; its mesh shader runs as ever. The two are often in two submissions, one after the other, so
+// the arena stays for the next one (vka_memu_hold) and the earlier draw's four words are kept beside its counter (VKA_MEMU_CTL_TASKS). Not for a task shader that writes
+// memory or samples a texture. What storage buffers hold is not compared: that nothing on the GPU writes them between the two draws is the profile's word
+// (mesh_task_reuse). DM_VK_MEMU_REUSE (live): unset the profile's, 0 off, 1 for every task shader, 2 for every one too, but both run and their counts are compared (vka_memu.c reuse_check)
+static struct { uint32_t serial, batch; uint64_t sig; } g_mtask[VKA_MEMU_SLOTS]; static uint32_t g_mbatch, g_mt_serial, g_mt_open; static int g_nmtask;
+static struct { int n; struct { int rec, slot, chk; } e[VKA_MEMU_SLOTS]; } g_mkeep;   // this batch's draws whose words go to a slot (chk: to be compared with it)
+static int memu_task_listed(uint64_t key) {   // DM_VK_MEMU_REUSE_KEYS (read once): <task shader key>[,...], the profile's mesh_task_reuse rows as the launcher passes them
+    static uint64_t k[8]; static int n = -1;   // (the replay thread's only)
+    if (n < 0) {
+        n = 0;
+        for (const char *q = getenv("DM_VK_MEMU_REUSE_KEYS"); q && *q && n < 8;) { char *e; uint64_t v = strtoull(q, &e, 16); if (e == q) break; if (v) k[n++] = v; q = *e ? e + 1 : e; }
+        if (n) VLOG("mesh_task_reuse: the work of %d task shader%s is done once for draws with the same input (DM_VK_MEMU_REUSE=0: off)", n, n == 1 ? "" : "s");
+    }
+    for (int i = 0; i < n; i++) if (k[i] == key) return 1;
+    return 0;
+}
+static int memu_task_sig(const vka_dstate *d, const p_draw *dw, vka_shader *cs, uint64_t *sig) {
+    vka_res *r = g_wk.r[5]; int pool = 0; char why[200]; static uint64_t w[DMSH_DRV_SIZE / 8];
+#define MIX(x) (h = (h ^ (uint64_t)(x)) * 0x9E3779B97F4A7C15ull, h ^= h >> 29)
+    int n = vka_walk(&d->b, 6, cs->e, cs->b, cs->lib->h->ssbo_align, V.sb_align, rd_cb, NULL, r, 512, &pool, why, sizeof why); if (n < 0) return 0;
+    uint64_t h = cs->key; MIX(dw->ind); MIX(dw->ind ? 0 : dw->count); MIX(dw->ind ? 0 : dw->first); MIX(d->b.base_instance);
+    for (int i = 0; i < n; i++) {
+        if (r[i].what == VKA_R_TEX || r[i].what == VKA_R_IMG || r[i].what == VKA_R_TBUF || r[i].what == VKA_R_GMEM_LOG || r[i].what == VKA_R_SHARED_SPILL || (r[i].flags & DMSH_VK_BF_RW)) return 0;
+        MIX(r[i].what | r[i].desc << 8 | (uint32_t)r[i].binding << 16); MIX(r[i].elem); MIX(r[i].bank); MIX(r[i].addr); MIX(r[i].size);
+        if (r[i].what == VKA_R_DRV) { memset(w, 0, sizeof w); vka_drv_fill(&d->b, 6, r[i].bank, pool, (uint8_t *)w); for (size_t k = 0; k < sizeof w / 8; k++) MIX(w[k]); }
+        if (r[i].what != VKA_R_BUF || r[i].desc != VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER) continue;
+        if (!r[i].size || r[i].size > 65536) return 0;
+        for (uint64_t o = 0; o < r[i].size; o += sizeof w) {
+            size_t m = r[i].size - o < sizeof w ? (size_t)(r[i].size - o) : sizeof w; w[(m - 1) / 8] = 0;
+            if (!rd_cb(NULL, r[i].addr + o, w, m)) return 0;
+            for (size_t k = 0; k < (m + 7) / 8; k++) MIX(w[k]);
+        }
+    }
+#undef MIX
+    *sig = h; return 1;
+}
+static void memu_task_reuse(const vka_dstate *d, const p_draw *dw, memu_ent *E, uint32_t *r) {
+    int m = VKA_ENV("DM_VK_MEMU_REUSE", -1); uint64_t sig; if (!m || (m < 0 && !memu_task_listed(E->ts->key)) || !memu_task_sig(d, dw, E->tcs, &sig)) return;
+    if (g_mt_serial != vka_memu_serial) { g_mt_serial = vka_memu_serial; g_nmtask = 0; g_mt_open = 0; }   // (another arena)
+    for (int k = 0; k < g_nmtask; k++) {
+        if (g_mtask[k].sig != sig || g_mtask[k].batch == g_mbatch) continue;
+        if (g_mt_open >> k & 1) { g_mt_open &= ~(1u << k); if (!g_mt_open) vka_memu_hold(0); }
+        if (m == 2) { if (g_mkeep.n < VKA_MEMU_SLOTS) { g_mkeep.e[g_mkeep.n].rec = E->rec; g_mkeep.e[g_mkeep.n].chk = 1; g_mkeep.e[g_mkeep.n++].slot = k; } return; }
+        VkDeviceSize s = (VKA_MEMU_CTL_TASKS + 4 * (VkDeviceSize)k) * 4, t = MB.rec.off + (VkDeviceSize)E->rec * VKA_MEMU_REC_WORDS * 4;
+        VkBufferCopy c[2] = {{s, t + VKA_MEMU_R_NTASK * 4, 12}, {s + 12, t + VKA_MEMU_R_WANT * 4, 4}};
+        vk.vkCmdCopyBuffer(g_cb, MB.ctl, MB.rec.buf, 2, c);   // (memu_keep's barrier made the slot readable; this batch's first barrier comes after)
+        r[VKA_MEMU_R_FLAGS] |= VKA_MEMU_F_REUSE; E->reuse = 1; vka_memu_n_reuse++;
+        return;
+    }
+    if (g_nmtask == VKA_MEMU_SLOTS || g_mkeep.n == VKA_MEMU_SLOTS) return;
+    int k = g_nmtask++; g_mtask[k].batch = g_mbatch; g_mtask[k].sig = sig; g_mt_open |= 1u << k; vka_memu_hold(2);
+    g_mkeep.e[g_mkeep.n].rec = E->rec; g_mkeep.e[g_mkeep.n].chk = 0; g_mkeep.e[g_mkeep.n++].slot = k;
+}
+static void memu_keep(void) {   // after a batch's last barrier: its records' words to their slots
+    if (!g_mkeep.n) return;
+    for (int i = 0; i < g_mkeep.n; i++) {
+        VkDeviceSize s = MB.rec.off + (VkDeviceSize)g_mkeep.e[i].rec * VKA_MEMU_REC_WORDS * 4; int k = g_mkeep.e[i].slot, chk = g_mkeep.e[i].chk;
+        VkDeviceSize t = (chk ? VKA_MEMU_CTL_CHECK + 2 * k : VKA_MEMU_CTL_TASKS + 4 * k) * 4;
+        VkBufferCopy c[2] = {{s + VKA_MEMU_R_NTASK * 4, t, chk ? 4 : 12}, {s + VKA_MEMU_R_WANT * 4, t + (chk ? 4 : 12), 4}};
+        vk.vkCmdCopyBuffer(g_cb, MB.rec.buf, MB.ctl, 2, c);
+        if (chk) vka_memu_check(k);
+    }
+    VkMemoryBarrier mb = {VK_STRUCTURE_TYPE_MEMORY_BARRIER, .srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT, .dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_HOST_READ_BIT};
+    vk.vkCmdPipelineBarrier(g_cb, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &mb, 0, NULL, 0, NULL);
+    g_mkeep.n = 0;
+}
 enum { MEMU_BEGIN, MEMU_ADD, MEMU_SETUP, MEMU_TASK, MEMU_DIST, MEMU_MESH, MEMU_END };
 // Phase MEMU_ADD returns 0 when the look-ahead stops before this draw (bars: the game barriers the look-ahead crossed before it; its shaders are not hoistable), else 1
 int vka_memu_batch(int phase, const vka_dstate *d, const p_draw *dw, const uint8_t *p, int idx, int bars) {
-    if (phase == MEMU_BEGIN) { vka_memu_order_reset(&MB.o); MB.live = 0; MB.ntask = 0; MB.bars = 0; g_memu_cur = NULL; return 1; }
+    if (phase == MEMU_BEGIN) { vka_memu_order_reset(&MB.o); MB.live = 0; MB.ntask = 0; MB.bars = 0; g_memu_cur = NULL; g_mbatch++; g_mkeep.n = 0; return 1; }
     if (phase == MEMU_ADD) {
         if (MB.o.n == MEMU_MAX || !g_cb) return 1;
         vka_shader *ts = NULL, *ms = NULL; unsigned bad = 0;
@@ -137,16 +208,20 @@ int vka_memu_batch(int phase, const vka_dstate *d, const p_draw *dw, const uint8
             if (!vka_gpu_addr(dw->ind, 8, &b, &o) || (o & 3)) { static _Atomic int k; if (atomic_fetch_add(&k, 1) < 4) VRED("indirect mesh draw record at %#llx not in placed guest RAM: skipped", (unsigned long long)dw->ind); return 1; }   // PEANUTS: resolve virtual pool buffers
             VkBufferCopy c = {o, MB.rec.off + ((VkDeviceSize)E->rec * VKA_MEMU_REC_WORDS + VKA_MEMU_R_COUNT) * 4, 8}; vk.vkCmdCopyBuffer(g_cb, b, MB.rec.buf, 1, &c);
         } else { r[VKA_MEMU_R_COUNT] = dw->count > 0 ? (uint32_t)dw->count : 0; r[VKA_MEMU_R_FIRST] = dw->first > 0 ? (uint32_t)dw->first : 0; }
-        E->indexed = mi->L.indexed; E->points = mi->L.points; E->ok = 1; MB.ntask += ts != NULL;
+        E->indexed = mi->L.indexed; E->points = mi->L.points; E->ok = 1;
+        if (ts) memu_task_reuse(d, dw, E, r);   // GANUPI
+        MB.ntask += ts != NULL && !E->reuse;
         return 1;
     }
     if (MB.live <= 0 || !MB.o.n) return 1;
     switch (phase) {
     case MEMU_SETUP: vka_barrier(g_cb); memu_helper(0); memu_bar(0); break;
-    case MEMU_TASK: if (idx < MB.o.n && MB.e[idx].ok && MB.e[idx].tcs) memu_dispatch(d, 6, MB.e[idx].tcs, &MB.e[idx].tl, MB.e[idx].tp, idx, VKA_MEMU_R_TASK_X); break;
+    case MEMU_TASK: if (idx < MB.o.n && MB.e[idx].ok && MB.e[idx].tcs && !MB.e[idx].reuse) memu_dispatch(d, 6, MB.e[idx].tcs, &MB.e[idx].tl, MB.e[idx].tp, idx, VKA_MEMU_R_TASK_X); break;
     case MEMU_DIST: if (MB.ntask) { memu_bar(0); memu_helper(1); memu_bar(0); } break;
     case MEMU_MESH: if (idx < MB.o.n && MB.e[idx].ok) memu_dispatch(d, 7, MB.e[idx].mcs, &MB.e[idx].ml, MB.e[idx].mp, idx, VKA_MEMU_R_MESH_X); break;
-    case MEMU_END: memu_bar(1); vka_memu_n_batches++; vka_memu_n_draws += (uint64_t)MB.o.n; break;
+    case MEMU_END: memu_bar(1);
+        memu_keep();   // GANUPI
+        vka_memu_n_batches++; vka_memu_n_draws += (uint64_t)MB.o.n; break;
     }
     return 1;
 }
