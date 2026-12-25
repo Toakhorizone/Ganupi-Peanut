@@ -25,3 +25,14 @@ static inline int vkp_step(vkp_state *s, uint64_t f, uint64_t per, const uint64_
     }
     return s->whole;
 }
+
+// Is a pass cut in the middle now (DM_VK_CHUNK_PASS's default, DM_VK_CHUNK_IDLE)? A cut stores the pass's targets and loads them again, and buys only an earlier start on the GPU: worth
+// it while the GPU has nothing to run, not while it is still busy with what it was given. n: draws in the part, size: the draws a cut waits for, next: the draw to ask at (0 at a
+// part's start; the caller asks for busy only then). A pass of 8 parts' draws is cut in any case. Donkey Kong Bananza's mine (8,100 draws, Lenovo TB323FU, Adreno 840, Turnip,
+// 2026-12-25): the GPU busy 79.7 % of the time with a cut every 150 draws, 75.7 % with none, the frame done as soon in both
+enum { VKP_ASK = 32, VKP_CUT_MAX = 8 };
+static inline int vkp_cut(uint64_t n, uint64_t size, int busy, uint64_t *next) {
+    if (n < size) return 0;
+    if (busy && n < size * VKP_CUT_MAX) { *next = n + VKP_ASK; return 0; }
+    return 1;
+}

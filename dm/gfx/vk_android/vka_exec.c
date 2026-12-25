@@ -35,8 +35,9 @@ enum { NSLOT = 8 };
 enum { NCHUNK = 32 };
 static struct { VkCommandBuffer cb; uint64_t fence; VkCommandBuffer x[NCHUNK]; VkFence vf; int vf_on; } g_slot[NSLOT];   // vf: set when its commit had no timeline signal (vf_on)   // x: the command buffers a submission goes on in once it hands its first part to the queue (chunk)
 static unsigned g_slot_i;
+#include "vka_parts.h"   // GANUPI: vkp_cut
 static int g_whole; int vka_parts_whole(uint64_t f);   // GANUPI: this submission goes to the queue whole (DM_VK_CHUNK_AUTO; vka_dev.c, vka_parts.h)
-static int g_chunk_draws = -1, g_nx; static uint64_t g_chunk_d0;   // chunk(): draws a part, parts this submission, draws at its part's start
+static int g_chunk_draws = -1, g_nx; static uint64_t g_chunk_d0, g_cut_next; static int g_chunk_idle;   // chunk(): draws a part, parts this submission, draws at its part's start
 static VkCommandPool g_pool;
 static VkCommandBuffer g_cb;   // the submission being recorded (NULL without a device)
 VkCommandBuffer vka_rp_cb(void) { return g_cb; }
@@ -477,6 +478,7 @@ static VkQueryPool g_qp; static int g_ts_ok = -1; static double g_ts_ns;   // na
 enum { GRING = 64 };
 static struct { _Atomic uint64_t frame, ns, t0, t1, span; _Atomic int pending; } g_gpu[GRING];
 static uint64_t g_slot_frame[8]; static uint8_t g_slot_ts[8]; static uint32_t g_slot_parts[8]; static uint32_t g_part_seen;
+static uint64_t g_slot_end[8];   // GANUPI: the slot's last bottom timestamp of its use before: until the GPU runs the reset at a submission's start, its queries still hold that use's
 enum { QPS = 2 * (NCHUNK + 1) };   // queries a slot: a top and a bottom per part
 static int ts_init(void) {
     if (g_ts_ok >= 0) return g_ts_ok;
@@ -503,6 +505,7 @@ static void gpu_slot_done(unsigned slot) {   // the slot's fence is done: its tw
     uint32_t np = g_slot_parts[slot] ? g_slot_parts[slot] : 1; if (np > NCHUNK + 1) np = NCHUNK + 1;
     uint64_t f = g_slot_frame[slot], t[QPS]; unsigned k = f % GRING;
     int ok = !qf.get(V.dev, g_qp, slot * QPS, 2 * np, sizeof t, t, 8, VK_QUERY_RESULT_64_BIT);
+    if (ok && t[2 * np - 1] > g_slot_end[slot]) g_slot_end[slot] = t[2 * np - 1];
     if (atomic_load(&g_gpu[k].frame) != f) return;
     if (ok && t[2 * np - 1] > t[0]) {
         // Busy: each part from its top (or the previous part's bottom, when the part's top was written while the previous part still ran) to its bottom
@@ -676,8 +679,9 @@ void vka_rp_sub_begin(uint64_t reserved) {   // PEANUTS: known before texture pr
     // GANUPI: DM_VK_CHUNK_AUTO (live, default 1; 0 = always in parts): whole while the frames have room (vka_parts.h). A size that is set stays
     g_whole = VKA_ENV("DM_VK_CHUNK_AUTO", 1) && vka_parts_whole(g_job_frame_set ? g_job_frame : g_frame);
     g_chunk_draws = VKA_ENV("DM_VK_CHUNK", -1);   // live: from the next submission
+    g_chunk_idle = g_chunk_draws < 0 ? VKA_ENV("DM_VK_CHUNK_IDLE", 1) : 0;
     if (g_chunk_draws < 0) g_chunk_draws = g_whole ? 0 : 150;
-    g_nx = 0; g_chunk_d0 = g_stat_draws;
+    g_nx = 0; g_chunk_d0 = g_stat_draws; g_cut_next = 0;
     g_t_begin += now_ns() - tb0;
 }
 
@@ -711,6 +715,7 @@ static void parts_peek(unsigned k) {
     while (g_slot_ts[k] && g_part_seen + 1 < np) {
         uint64_t t[2];
         if (qf.get(V.dev, g_qp, k * QPS + 2 * g_part_seen, 2, sizeof t, t, 8, VK_QUERY_RESULT_64_BIT)) break;   // (VK_NOT_READY: not run yet)
+        if (t[0] <= g_slot_end[k]) break;   // GANUPI: the use before's: not run yet
         double ms = t[1] > t[0] ? (t[1] - t[0]) * g_ts_ns / 1e6 : 0;
         static uint64_t t00; if (!g_part_seen) t00 = t[0];
         if (ms >= 200 || VKA_ENV("DM_VK_PARTLOG", 0)) VLOG("GPU time: part %u of the submission of frame %llu being recorded ran %.1f ms (top to bottom; its top %.3f s after the first part's; read at %.3f s)",
@@ -745,7 +750,15 @@ static void chunk(void) {
     vka_qtrace(QT_PART, S.serial, g_cur_fence, 0, part, 0, 0, 0, NULL);
     g_cb = next; vka_gbar_cb(g_cb);
     vka_draw_cb_switch(g_cb); vka_gp_part(g_cb);
-    g_chunk_d0 = g_stat_draws; g_n_chunks++;
+    g_chunk_d0 = g_stat_draws; g_n_chunks++; g_cut_next = 0;
+}
+// GANUPI: has the GPU still something of ours to run? The parts of this submission by their timestamps (parts_peek), before the first of them the submissions before. Unknown
+// counts as no
+static int gpu_behind(void) {
+    unsigned k = (g_slot_i - 1) % NSLOT;
+    if (!g_slot_ts[k]) return 0;
+    parts_peek(k);
+    return g_slot_parts[k] > 1 ? g_slot_parts[k] - 1 > g_part_seen : vka_fence_queued() > vka_done();
 }
 // PEANUTS: DM_VK_CHUNK_PASS's default, on its own line to change after a wider comparison: 150 since 2026-11-21 (was 600), measured only on Breath of the Wild with
 // Turnip (see DM_VK_CHUNK above). Each in-pass split ends the pass and opens it again with loadOp LOAD, a store and a load of its targets on a tiler, in every game
@@ -765,11 +778,14 @@ static inline void chunk_check(void) {
     }
     if (!g_cb || g_nx >= NCHUNK) return;   // no part left: chunk() would do nothing and leave the draw count, so every later draw would end its pass
     uint64_t in = g_stat_draws - g_chunk_d0;
-    if (g_chunk_draws > 0 && in >= (uint64_t)g_chunk_draws && vka_rp_split_ok(&S.rt, S.has_rt)) { vka_rp_end(); chunk(); return; }
-    int cp = VKA_ENV("DM_VK_CHUNK_PASS", -1); if (cp < 0) cp = g_whole ? 0 : VKA_CHUNK_PASS_DEFAULT;   // PEANUTS: the default above; GANUPI: (vka_parts.h)
+    if (g_chunk_draws > 0 && in >= (uint64_t)g_chunk_draws && vka_rp_split_ok(&S.rt, S.has_rt)
+        && (g_chunk_idle != 1 || vkp_cut(in, (uint64_t)g_chunk_draws, gpu_behind(), &g_cut_next))) { vka_rp_end(); chunk(); return; }   // GANUPI: DM_VK_CHUNK_IDLE (below)
+    int cp = VKA_ENV("DM_VK_CHUNK_PASS", -1), idle = cp < 0 && VKA_ENV("DM_VK_CHUNK_IDLE", 1); if (cp < 0) cp = g_whole ? 0 : VKA_CHUNK_PASS_DEFAULT;   // PEANUTS: the default above; GANUPI: (vka_parts.h)
     if (cp > 0 && in >= (uint64_t)cp && vka_rp_open_for(&S.rt, S.has_rt)) {
         uint32_t w = 0, h = 0; int dep = vka_rp_depth(&w, &h);
         if ((uint64_t)w * h >= (16ull << 20)) return;   // a 6400x6400 ink map costs ~400 MB to store and load on a tiler: never split it mid-pass for chunking
+        // GANUPI: DM_VK_CHUNK_IDLE (live, default 1; 2 = here only, 0 = every n draws): with the default sizes, only when the GPU would otherwise run dry (vka_parts.h vkp_cut)
+        if (idle && (in < g_cut_next || !vkp_cut(in, (uint64_t)cp, gpu_behind(), &g_cut_next))) return;
         if (VKA_ENV("DM_VK_PARTLOG", 0)) VLOG("part split inside a pass of %ux%u%s", w, h, dep ? " with depth" : "");
         vka_rp_end(); chunk();
     }

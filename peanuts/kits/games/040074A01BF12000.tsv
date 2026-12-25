@@ -1,4 +1,5 @@
 # kit notes	format 1
-known	The title screen keeps thin strips at the top and bottom when Display is set to Fill.	Toakhorizone
 version	1.0.0	2026-12-24	0.2.2.1
 new	Builds update v458752.	Toakhorizone
+new	Dynamic resolution is on by default, so heavy scenes at 1080p stay near 60 fps.	Toakhorizone
+new	New choice in Game options: Picture detail (Lighter, Lightest) draws less, for a cooler device and more battery.	Toakhorizone

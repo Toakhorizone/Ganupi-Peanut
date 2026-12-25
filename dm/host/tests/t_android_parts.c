@@ -48,6 +48,14 @@ int main(void) {
     CHECK(!s.whole, "whole with no GPU time known");
     for (uint64_t g = 2000; g < 4000; g++) vkp_step(&s, g, P30, b, VKP_N, b, 19);
     CHECK(!s.whole, "whole with 19 frames known");
+    // Cuts in a pass: a GPU with nothing to run gets its part at the size, a busy one is asked about again every VKP_ASK draws, and a pass of 8 sizes is cut in any case
+    { uint64_t next = 0; int cut = 0, asked = 0;
+      for (uint64_t n = 1; n <= 150 && !cut; n++) cut = vkp_cut(n, 150, 0, &next) ? (int)n : 0;
+      CHECK(cut == 150, "an idle GPU: cut at %d", cut);
+      next = 0; cut = 0; for (uint64_t n = 1; n <= 2000 && !cut; n++) if (n >= next) { asked += n >= 150; cut = vkp_cut(n, 150, n < 700, &next) ? (int)n : 0; }
+      CHECK(cut >= 700 && cut < 700 + VKP_ASK && asked < 24, "a GPU busy until draw 700: cut at %d, asked %d times", cut, asked);
+      next = 0; cut = 0; for (uint64_t n = 1; n <= 2000 && !cut; n++) if (n >= next) cut = vkp_cut(n, 150, 1, &next) ? (int)n : 0;
+      CHECK(cut >= 150 * VKP_CUT_MAX && cut < 150 * VKP_CUT_MAX + VKP_ASK, "a GPU always busy: cut at %d", cut); }
     printf(fails ? "t_android_parts: %d FAILED\n" : "t_android_parts: ok\n", fails);
     return fails != 0;
 }

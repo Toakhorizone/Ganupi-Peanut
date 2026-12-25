@@ -56,6 +56,27 @@ fps_decouple	sead
 # range's parameter object (ldr x8, [x10, #0x5d0]), where every path's pick meets before it is stored (ldr x9, [x19, #0xf0]), the GPU budget load (ldr s2, [x19, #0xe8])
 # and a preset's automatic flag (ldrb w8, [x20, #0x29]). The row also tells the launcher the game has the setting
 drs_ctl	e25c90c1c136638885659fd55bf8a03b	0x38e100	0x38de2c	0x38dcbc	0x38dbc8
+# GANUPI: on by default, down to 50 % (NdsrUpscaleMaxRate 2.0, the smallest the game itself uses): the mine at 1080p runs 48 to 50 fps at the full size on an Adreno 840 (README.md
+# "Ganupi's own runs"); a scene that holds the cap keeps the full size, as at 720p there
+recommend	any	drs=50
+# GANUPI: Android: the game gives memory pools back while it plays, on its main thread, which then waited for the GPU: 15 to 21 ms each, a frame of 24 to 36 ms (13 of the 46
+# late frames of a six-minute session at 60 fps, Lenovo TB323FU, Turnip 27.0.0-R4, 2026-12-24)
+pool_giveback	async
+
+# GANUPI: Game settings > Game options > Picture detail: less to draw on the game's own paths, after Ounce2NX's finds for this build (https://github.com/traumzip/Ounce2NX,
+# games/bananza/asm/70-shadow.s and 75-terrain-lod.s, MIT, "Copyright (c) 2026 Ounce2NX contributors"; android/NOTICE.md). Terrain: +0x1731d8 (strb wzr, [x19, #0xe2]) left out keeps
+# the voxel terrain's distance LOD on, whose two distances the host halves or quarters (probe.c dkb_terrain). Models: +0x1908138 is the step of their distance LOD, 50 units
+# made 25 or 12.5. Shadows: the loop at +0x892c4 sets up a pass for each layer of the sun's shadow map: Lighter ends it after the first (+0x892e0, b.lt), Lightest never enters it
+# (+0x892bc, b.lt made b +0x28). A layer without its pass is still cleared to depth 1.0, which reads as lit. Measured in the mine (README.md "Ganupi's own runs")
+option_group	light	Picture detail	Donkey Kong Bananza with less to draw, for a cooler device and more battery. Restart the game to apply.
+option	DM_DKB_LIGHT	Lighter	Shadows only near the camera, and simpler terrain and models from half the distance.	restart group=light
+option	DM_DKB_LIGHTEST	Lightest	No sun shadows, and simpler terrain and models from a quarter of the distance.	restart group=light
+option_patch	DM_DKB_LIGHT	e25c90c1c136638885659fd55bf8a03b	0x1731d8	7f8a0339	1f2003d5
+option_patch	DM_DKB_LIGHT	e25c90c1c136638885659fd55bf8a03b	0x1908138	0949a852	0939a852
+option_patch	DM_DKB_LIGHT	e25c90c1c136638885659fd55bf8a03b	0x892e0	2bffff54	1f2003d5
+option_patch	DM_DKB_LIGHTEST	e25c90c1c136638885659fd55bf8a03b	0x1731d8	7f8a0339	1f2003d5
+option_patch	DM_DKB_LIGHTEST	e25c90c1c136638885659fd55bf8a03b	0x1908138	0949a852	0929a852
+option_patch	DM_DKB_LIGHTEST	e25c90c1c136638885659fd55bf8a03b	0x892bc	4b010054	0a000014
 
 # Game settings > Aspect ratio (dm/games/README.md "Aspect ratio without a variant"): the picture shapes the 3D camera follows (dm/host/android/dkb_wide.c, patches.tsv OBS rows). The picture is fitted
 # at that shape (DM_VK_PICTURE_ASPECT) and the scene camera takes the same ratio; the full-screen UI projection stays in the middle 16:9. 16:9 stays the default
@@ -63,6 +84,12 @@ aspect	21:9
 aspect	4:3
 aspect	10:9
 aspect	1:1
+# GANUPI: the title's backdrop (the rock wall with its cracks and glow) is three 2D effect sheets of the static effect set, sized for 16:9 with 8.5 % to spare, so a taller
+# picture showed the 3D sky above and below them. These rows have the host draw the sheets with the viewport zoomed about its centre by the picture's extra height (or width) (vka_draw.c)
+aspect_plan	e25c90c1c136638885659fd55bf8a03b	drawzoom_1e36fa02e33fd761	m0x0	a8916dd6
+aspect_plan	e25c90c1c136638885659fd55bf8a03b	drawzoom_86446115f26d17c1	m0x0	7b9981b4
+aspect_plan	e25c90c1c136638885659fd55bf8a03b	drawzoom_6b5cddfcb2eb16d3	m0x0	4b57a9e5
+# GANUPI end
 
 # ---- Test runs ----
 # DM_FASTBOOT=1: A every 12 presented frames (0.1 s held) from the first present through the boot screen, the title, Continue and the file, a [mark] once 5 frames in a row

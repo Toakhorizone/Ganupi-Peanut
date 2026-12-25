@@ -1,5 +1,6 @@
 // Probes DM_PROBE: when the debugger needs a system authorization prompt on the Mac, use this to print registers and a backtrace at a guest address.
 #include "dm.h"
+#include "drs_pace.h"   // GANUPI
 #include <math.h>
 #include <signal.h>
 #include <dlfcn.h>
@@ -484,41 +485,23 @@ static void drs_clamp(ucontext_t *uc) {
     if (&vka_env_gen) { static uint32_t gen; uint32_t g = atomic_load_explicit(&vka_env_gen, memory_order_relaxed);
         if (g != gen) { gen = g; const char *e = getenv("DM_DRS"); int a = 0, b = 0; if (e) sscanf(e, "%d,%d", &a, &b);
             if (a < 10 || b < a) a = b = 0; if (b > 100) b = 100; uint32_t w = a > 0 ? (uint32_t)a << 16 | (uint32_t)b : 0;
-            if (e && w != atomic_load(&g_drs_want)) atomic_store(&g_drs_want, w); } }   // the range chosen, else the game's own (its picks went to rate 1.0 for 0.6 s every few seconds: full size the GPU could not hold)
+            if (e && w != atomic_load(&g_drs_want)) { atomic_store(&g_drs_want, w); drs_apply(); } } }   // the range chosen, else the game's own (its picks went to rate 1.0 for 0.6 s every few seconds: full size the GPU could not hold)
     uint32_t w = atomic_load(&g_drs_want); float lo, hi;
     if (w) { lo = 100.0f / (float)(w & 0xffff); hi = 100.0f / (float)(w >> 16); }   // rates: lo the full size end
     else if (g_drs_have_orig) { lo = g_drs_orig[0]; hi = g_drs_orig[1]; }
     else return;
     float *s8 = uc_sreg(uc, 8), *s9 = uc_sreg(uc, 9); if (!s8 || !s9) return;
-    float pick = *s8, cur = *s9, out = pick;   // s9: the rate in use (the controller loads it first, [[ctrl+0xf0]+0x270]+0xc)
-    if (out < lo) out = lo; else if (out > hi) out = hi;
-    // A step to a larger size only after a wait: every change of the rate in use cost the GPU several slow frames (Donkey Kong Bananza at 1080p, a light area: the
-    // controller flipped 2.0 / 1.833 every few frames, five frames at three times their GPU time about once a second, the hitching gone with a fixed size). A smaller size
-    // at once; a larger one only when the last step down is 1 s behind, a wait that doubles (to 30 s) each time a step up is taken back within
-    // 2 s and halves after 10 s without one
-    // Slack: a smaller size only once the game's measured frame rate (nxhost_fps, a 1 s window) is 15 % under the cap chosen: at 60, below 51 fps; the
-    // game's own GPU budget alone stepped down at frame rates the player could not tell from 60 (2026-11-06)
-    {   const int slack = 15;
-        float v[1]; int cap = drs_cap();
-        if (out > cur + 0.001f && &nxhost_fps && nxhost_fps(v, 1) && v[0] >= cap * (100 - slack) / 100.0f) out = cur;
-    }
-    static float base = -1, wait_s; static double last_down, last_up, calm_since;
-    if (base < 0) { base = 1.0f; wait_s = base; }
+    float pick = *s8, cur = *s9;   // s9: the rate in use (the controller loads it first, [[ctrl+0xf0]+0x270]+0xc)
+    // Every change of the rate in use cost the GPU several slow frames (Donkey Kong Bananza at 1080p, a light area: the controller flipped 2.0 / 1.833 every few frames,
+    // five frames at three times their GPU time about once a second, the hitching gone with a fixed size), and the game's own GPU budget alone stepped down at frame rates
+    // the player could not tell from 60 (2026-11-06): both ways only by the frame rate measured at the size in use, and with waits (GANUPI: drs_pace.h)
     struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); double now = (double)ts.tv_sec + ts.tv_nsec / 1e9;
-    if (cur >= lo && cur <= hi + 0.001f) {
-        if (out > cur + 0.001f) {   // smaller: at once; a step up taken back soon doubles the wait
-            if (now - last_up < 2.0) { wait_s = wait_s * 2 > 30 ? 30 : wait_s * 2; calm_since = now; }
-            last_down = now;
-        } else if (out < cur - 0.001f) {   // larger: only after the wait
-            if (now - last_down < wait_s) out = cur; else last_up = now;
-        }
-        if (now - calm_since > 10 && wait_s > base) { wait_s = wait_s / 2 < base ? base : wait_s / 2; calm_since = now; }
-    }
+    static drs_pace_t pace; float fps = pace.cur == cur ? pace.fps : -1, out = drs_step(&pace, cur, pick, lo, hi, drs_cap(), now); if (pace.fps > 0) fps = pace.fps;
     *s8 = out;
     static float last_out; static _Atomic int nlog;
     if (out != last_out && atomic_fetch_add(&nlog, 1) < 300)
         { float v[1] = {0}; if (&nxhost_fps) nxhost_fps(v, 1);
-          LOG("dynamic resolution: rate %.3f at %.2f s (controller picked %.3f, in use %.3f, range %.3f-%.3f, step-up wait %.0f s, %.1f fps)", out, now, pick, cur, lo, hi, wait_s, v[0]); }
+          LOG("dynamic resolution: rate %.3f at %.2f s (controller picked %.3f, in use %.3f, range %.3f-%.3f, step-up wait %.0f s, next try %.0f s, %.1f fps, %.1f at this size)", out, now, pick, cur, lo, hi, pace.wait, pace.tries, v[0], fps); }
     last_out = out;
 }
 // The controller holds the GPU time under a budget, [x1+8] minus a margin [ctrl+0xe8] (main+0x38dcb8: ldr s1, [x20, #8]), the game's 60 fps frame whatever the frame
@@ -569,8 +552,25 @@ static void drs_install(void) {
     const char *e = getenv("DM_DRS"); int lo = 0, hi = 0; if (e) sscanf(e, "%d,%d", &lo, &hi);
     nxhost_drs_set(lo, hi);   // (also the game's own: its range clamps the controller's own picks)
 }
+// PEANUTS begin: Donkey Kong Bananza's Picture detail (game.tsv option_group light): the voxel terrain's two coarser meshes from half (DM_DKB_LIGHT) or a quarter (DM_DKB_LIGHTEST) of
+// the distance. The place and what it means are Ounce2NX's finding (games/bananza/asm/75-terrain-lod.s, https://github.com/traumzip/Ounce2NX, MIT: android/NOTICE.md); its code cave is
+// this handler here. The choice's other words (the distance LOD switched on, the models' steps, the shadow passes left out) are plain option_patch rows
+static float g_dkb_lod;
+static void dkb_terrain(ucontext_t *uc) {   // main+0x1730dc: a terrain mesh object (x19) has just got its two distances, from its file or the constants: +0x100 the first coarser mesh, +0x11c the second
+    float *d = (float *)(uintptr_t)PLAT_UC_X(uc, 19); d[0x100 / 4] *= g_dkb_lod; d[0x11c / 4] *= g_dkb_lod;   // (999999, a mesh that is off, stays past the world)
+    static _Atomic int n; if (atomic_fetch_add(&n, 1) < 3) LOG("terrain detail: coarser meshes from %.0f and %.0f voxels", d[0x100 / 4], d[0x11c / 4]);
+}
+static void dkb_light_install(void) {
+    const char *l = getenv("DM_DKB_LIGHT"), *q = getenv("DM_DKB_LIGHTEST"); g_dkb_lod = q && *q == '1' ? 0.25f : l && *l == '1' ? 0.5f : 1; if (g_dkb_lod == 1) return;
+    module_t *m = NULL; for (int i = 0; i < g_nmod; i++) if (!strcmp(g_mod[i].name, "main")) m = &g_mod[i];
+    if (!m || strcmp(m->build_id, "e25c90c1c136638885659fd55bf8a03b")) return;
+    if (*(uint32_t *)(m->base + 0x1730dc) == 0x294b2668u) probe_add(m, 0x1730dc, -1, dkb_terrain);
+    else LOG("[RED] terrain detail: main+0x1730dc is not ldp w8, w9, [x19, #0x58]: the game's own distances stay");
+}
+// PEANUTS end
 void probe_install(void) {
     drs_install();
+    dkb_light_install();   // PEANUTS
     crash_set_trap_hook(probe_hit);
     const char *every = getenv("DM_PROBE_EVERY");
     if (every) g_probe_every = (unsigned)strtoul(every, NULL, 10);
