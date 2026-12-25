@@ -68,7 +68,8 @@ public final class ResPresetsJvmTest {
         List<ResPresets.Preset> fx = ResPresets.parse("quality|Quality|1920x1080|default|0|1920|1080|measured;medium|Balanced|1920x1080|fixed|720|1920|1080|measured;performance|Performance|1280x720|fixed|540|1280|720|measured");
         check(ResPresets.current(fx, p, scenes, "", true, "1280x720", "").equals("medium"), "720p set: the preset that draws the scene at 1280x720");
         check(ResPresets.current(fx, p, scenes, "", true, "960x540", "").equals("performance"), "540p set: the preset that draws the scene at 960x540");
-        check(ResPresets.current(fx, p, scenes, "", true, "1920x1080", "").equals("quality"), "1080p set: the window's own preset, none is fixed at that size");
+        check(ResPresets.current(fx, p, scenes, "", true, "1920x1080", "").equals("medium"), "1080p set: the largest scene fixed in that window, not the one the game lowers");
+        check(ResPresets.current(fx, p, scenes, "quality", true, "1920x1080", "").equals("quality"), "Quality chosen by the player stays");
         check(ResPresets.current(fx, p, scenes, "advanced", true, "1280x720", "").equals(ResPresets.ADVANCED), "Advanced chosen by the player stays");
         check(ResPresets.current(fx, p, scenes, "", false, "1280x720", "").equals("quality"), "no size set by the player: the default");
 

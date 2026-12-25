@@ -110,7 +110,7 @@ final class ResPresets {
      * The choice in force: a stored preset id or Advanced as stored; else (nothing stored, or an id the profile no longer has) the default preset when the player made no
      * older choice (legacy false), or the preset that the older choices match: the same window row (Profile.windowRow) and the game's own palette, or a Scene resolution
      * choice of the same mode whose scale lies within MATCH of the preset's (the nearest); Advanced when none matches, so the older choices apply as they are.
-     * Without a Scene resolution choice a preset with its scene fixed at exactly the set size comes first (GANUPI).
+     * Without a Scene resolution choice a preset with its scene fixed at exactly the set size comes first, then the largest fixed one in that window (GANUPI).
      * legacyWindow: Prefs.gameWindow (the game's own choice, else the default); legacyScene: Prefs.sceneRes ("" for the game's own palette); scenes: the profile's
      * scene_scale rows (SceneRes.presets). → a preset id or ADVANCED; "" for a game without presets
      */
@@ -125,6 +125,12 @@ final class ResPresets {
         // GANUPI: Game resolution is the size the game draws at (GAME_NOTE), so a set size takes the preset whose 3D scene is fixed at that size. As a window alone it left the
         // scene to the game's own controller, which went down to 569x320 with 1280x720 set
         if (sc == null) for (Preset p : ps) if (p.measured && p.mode.equals("fixed") && p.sceneSize().equals(legacyWindow)) return p.id;
+        // GANUPI: no 3D scene of that size: the largest fixed one in that window, not the window's own preset. 1920x1080 set in Settings gave Ocarina of Time's controller the
+        // scene, which held it at 854x480: a softer picture than 1280x720 set (fixed 1280x720), whatever the Upscaler. Quality picked in the game's own Resolution stays
+        Preset fixed = null;
+        if (sc == null && row != null) for (Preset p : ps)
+            if (p.measured && p.mode.equals("fixed") && row.equals(prof != null ? prof.windowRow(p.window) : p.window) && (fixed == null || p.height > fixed.height)) fixed = p;
+        if (fixed != null) return fixed.id;
         Preset best = null;
         double bestD = Double.MAX_VALUE;
         for (Preset p : ps) {
