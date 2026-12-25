@@ -27,7 +27,7 @@ void place(uint R, uint want) {
         pb = vb + r[R + VKA_MEMU_R_MAXV] * vw;
         if (vb == 0xffffffffu) { total = 0u; vb = pb = 0u; }
     } else {
-        vb = total != 0u ? alloc(total * vs, vw) : 0u;
+        vb = total != 0u ? alloc(total * vs, vs) : 0u;   // GANUPI: a multiple of a workgroup's region (and so of VW): the vertex shader finds the region from VertexIndex
         pb = total != 0u ? alloc(total * ps, 1u) : 0u;
         if (vb == 0xffffffffu || pb == 0xffffffffu) { total = 0u; vb = pb = 0u; }
     }

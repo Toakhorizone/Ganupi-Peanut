@@ -37,7 +37,7 @@
 #define VKA_MEMU_R_PAYLOAD 22     // out: arena word of the task payloads (WT words each)
 #define VKA_MEMU_R_COUNTS 23      // out: arena word of the tasks' mesh workgroup counts, which the distribution pass turns into exclusive offsets
 #define VKA_MEMU_R_TOTAL 24       // out: mesh workgroups dispatched
-#define VKA_MEMU_R_VBASE 25       // out: arena word of the vertex region (a multiple of VW; of VSTRIDE for an interleaved draw)
+#define VKA_MEMU_R_VBASE 25       // out: arena word of the vertex region (a multiple of VSTRIDE)
 #define VKA_MEMU_R_PBASE 26       // out: arena word of the primitive region (an indexed draw's index buffer: firstIndex)
 #define VKA_MEMU_R_WANT 27        // out: mesh workgroups asked for, before the arena's room cut them
 

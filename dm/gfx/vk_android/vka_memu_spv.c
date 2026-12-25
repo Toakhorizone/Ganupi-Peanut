@@ -45,6 +45,12 @@ enum { EMVertex = 0, EMFragment = 4, EMGLCompute = 5, EMTask = 5364, EMMesh = 53
 enum { XMOutputVertices = 26, XMOutputPoints = 27, XMLocalSize = 17, XMOutputLines = 5269, XMOutputPrimitives = 5270, XMOutputTriangles = 5298 };
 enum { CapShader = 1, CapMeshShading = 5283 };
 
+// GANUPI: where a vertex's words lie in its workgroup's region. By attribute (1): every vertex's position, then every vertex's first location, and so on, the word at
+// START x MAXV + v x WIDTH + component (START, WIDTH: the attribute's place and size in a vertex of VW words); by vertex (0), as before: v x VW + START + component. A mesh
+// program's threads store one attribute each at the same time, and by attribute those stores lie side by side: on an Adreno 840 (Turnip) 3.9 ms for what took 7.0 ms by
+// vertex in a test of the stores alone; in Ocarina of Time (Lost Woods) no gain: 43.0 and 42.8 fps, GPU 21.5 ms both, one run each. So off by default. The region of a workgroup is VSTRIDE words either way, its start a multiple of VSTRIDE. Set before the first shader is made (vka_memu.c DM_VK_MEMU_SOA)
+int vka_memu_soa = 0;
+
 #define FAIL(...) do { snprintf(err, errn, __VA_ARGS__); goto fail; } while (0)
 
 // ---------- Words out ----------
@@ -446,7 +452,7 @@ uint32_t *vka_memu_cs(const uint32_t *w, size_t nw, size_t *out_nw, char *err, s
             if (!c.var || c.n < 1) FAIL("a store into a whole output");
             fn_t f = {&B, &O};
             int prim = o->kind == K_PLOC || o->kind == K_IDX || o->kind == K_CULL;
-            uint32_t stride = prim ? (L.indexed ? 3 : L.pw) : L.vw, off = 0;
+            uint32_t stride = prim ? (L.indexed ? 3 : L.pw) : L.vw, off = 0, width = 4;
             uint32_t pidx = c.idx[0];
             int isg = scalar_kind(&m, m.rtype[pidx]) == 'i';
             if (isg) pidx = op1(&f, OpBitcast, B.t_u32, pidx);
@@ -455,12 +461,13 @@ uint32_t *vka_memu_cs(const uint32_t *w, size_t nw, size_t *out_nw, char *err, s
             switch (o->kind) {
             case K_POS: {
                 if (c.n < 2 || !m.isc[c.idx[1]] || m.cval[c.idx[1]] >= 8) FAIL("a per-vertex block store without a constant member");
-                int32_t b = o->mb[m.cval[c.idx[1]]]; off = b == BIPosition ? 0 : 4; k = 2; break; }
+                int32_t b = o->mb[m.cval[c.idx[1]]]; off = b == BIPosition ? 0 : 4; width = b == BIPosition ? 4 : 1; k = 2; break; }
             case K_VLOC: off = 4 + (uint32_t)L.point_size + 4 * (uint32_t)o->k; break;
             case K_PLOC: off = (L.points ? 1u : 3u) + (uint32_t)L.cull + 4 * (uint32_t)o->k; break;
             case K_IDX: off = 0; break;
             case K_CULL: off = L.points ? 1 : 3; break;
             }
+            if (!prim && vka_memu_soa) { off *= L.max_v; stride = width; }   // GANUPI
             if (k < c.n) {   // a component
                 if (c.n > k + 1) FAIL("an output chain past a component");
                 uint32_t ci = c.idx[k];
@@ -615,7 +622,10 @@ uint32_t *vka_memu_vs(const vka_memu_layout *L, size_t *out_nw, char *err, size_
     #define FWORD(a) op1(&f, OpBitcast, B.t_f32, WORD(a))
     uint32_t n = op1(&f, OpBitcast, B.t_u32, ld(&f, t_i32, vid));
     uint32_t vb, pb = 0, culled = 0;
-    if (L->indexed) vb = op2(&f, OpIMul, B.t_u32, n, cu(&B, L->vw));
+    uint32_t vn = 0;   // GANUPI: by attribute: the vertex in its workgroup, vb the workgroup's region
+    if (L->indexed && vka_memu_soa) {
+        vb = op2(&f, OpIMul, B.t_u32, op2(&f, OpUDiv, B.t_u32, n, cu(&B, L->max_v)), cu(&B, L->max_v * L->vw)); vn = op2(&f, OpUMod, B.t_u32, n, cu(&B, L->max_v));
+    } else if (L->indexed) vb = op2(&f, OpIMul, B.t_u32, n, cu(&B, L->vw));
     else {
         uint32_t vpp = L->points ? 1 : 3, dv = L->max_p * vpp, sw = L->max_v * L->vw + L->max_p * L->pw;
         uint32_t slot = op2(&f, OpUDiv, B.t_u32, n, cu(&B, dv)), r = op2(&f, OpUMod, B.t_u32, n, cu(&B, dv));
@@ -624,9 +634,13 @@ uint32_t *vka_memu_vs(const vka_memu_layout *L, size_t *out_nw, char *err, size_
         pb = op2(&f, OpIAdd, B.t_u32, op2(&f, OpIAdd, B.t_u32, sb, cu(&B, L->max_v * L->vw)), op2(&f, OpIMul, B.t_u32, p, cu(&B, L->pw)));
         uint32_t vi = WORD(op2(&f, OpIAdd, B.t_u32, pb, corner)), lastv = cu(&B, L->max_v - 1);
         vi = sel(&f, B.t_u32, op2(&f, OpULessThan, B.t_bool, vi, lastv), vi, lastv);
-        vb = op2(&f, OpIAdd, B.t_u32, sb, op2(&f, OpIMul, B.t_u32, vi, cu(&B, L->vw)));
+        if (vka_memu_soa) { vb = sb; vn = vi; }   // GANUPI
+        else vb = op2(&f, OpIAdd, B.t_u32, sb, op2(&f, OpIMul, B.t_u32, vi, cu(&B, L->vw)));
         if (L->cull) culled = op2(&f, OpINotEqual, B.t_bool, WORD(op2(&f, OpIAdd, B.t_u32, pb, cu(&B, L->points ? 1 : 3))), c0);
     }
+    uint32_t vb1 = vn ? op2(&f, OpIAdd, B.t_u32, vb, vn) : vb;   // (the point size's word, without its place)
+    if (vn) vb = op2(&f, OpIAdd, B.t_u32, vb, op2(&f, OpIMul, B.t_u32, vn, cu(&B, 4)));
+    #define VPLACE(o) (vn ? (o) * L->max_v : (o))
     uint32_t pc_[4];
     for (uint32_t c = 0; c < 4; c++) pc_[c] = FWORD(c ? op2(&f, OpIAdd, B.t_u32, vb, cu(&B, c)) : vb);
     if (culled) {   // a culled point: outside the clip volume (x = y = 2w), which drops it
@@ -634,14 +648,15 @@ uint32_t *vka_memu_vs(const vka_memu_layout *L, size_t *out_nw, char *err, size_
         pc_[2] = sel(&f, B.t_f32, culled, fh, pc_[2]); pc_[3] = sel(&f, B.t_f32, culled, f1, pc_[3]);
     }
     { uint32_t v = B.next++; INS(&F, OpCompositeConstruct, B.t_v4f, v, pc_[0], pc_[1], pc_[2], pc_[3]); INS(&F, OpStore, pos, v); }
-    if (psz) INS(&F, OpStore, psz, L->point_size ? FWORD(op2(&f, OpIAdd, B.t_u32, vb, cu(&B, 4))) : f1);
+    if (psz) INS(&F, OpStore, psz, L->point_size ? FWORD(op2(&f, OpIAdd, B.t_u32, vb1, cu(&B, VPLACE(4)))) : f1);
     for (int k = 0; k < L->nvloc + L->nploc; k++) {
-        int prim = k >= L->nvloc; uint32_t base = prim ? pb : vb, o = prim ? (L->points ? 1u : 3u) + (uint32_t)L->cull + 4u * (uint32_t)(k - L->nvloc) : 4u + (uint32_t)L->point_size + 4u * (uint32_t)k;
+        int prim = k >= L->nvloc; uint32_t base = prim ? pb : vb, o = prim ? (L->points ? 1u : 3u) + (uint32_t)L->cull + 4u * (uint32_t)(k - L->nvloc) : VPLACE(4u + (uint32_t)L->point_size + 4u * (uint32_t)k);
         uint32_t c4[4]; for (uint32_t c = 0; c < 4; c++) c4[c] = FWORD(op2(&f, OpIAdd, B.t_u32, base, cu(&B, o + c)));
         uint32_t v = B.next++; INS(&F, OpCompositeConstruct, B.t_v4f, v, c4[0], c4[1], c4[2], c4[3]); INS(&F, OpStore, prim ? po[k - L->nvloc] : vo[k], v);
     }
     #undef WORD
     #undef FWORD
+    #undef VPLACE
     INS(&F, OpReturn); INS(&F, OpFunctionEnd);
     // The module: SPIR-V 1.3 (the interface lists the inputs and outputs only)
     uint32_t hdr[5] = {0x07230203, 0x00010300, 0, 0, 0}; sb_raw(&O, hdr, 5);
