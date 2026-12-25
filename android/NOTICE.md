@@ -67,6 +67,15 @@ The Legend of Zelda: Ocarina of Time's cheat file (`dm/games/0400486024DEC000/ch
 rupees, the ammunition and the tokens) from [NX2navi-Trainer](https://github.com/Miragui/NX2navi-Trainer) by Miragui (MIT); no code of it is used: the pointer chain,
 the record layout and the key function were found again in the game's code (the game note's "Cheats"). Thanks to them.
 
+Donkey Kong Bananza's Picture detail choice (`dm/games/040074A01BF12000/game.tsv` `option_group light`, `dkb_terrain` in `dm/host/probe.c`) uses the places in the game's code, and what they do,
+found by [Ounce2NX](https://github.com/traumzip/Ounce2NX) (`games/bananza/asm/70-shadow.s` and `75-terrain-lod.s`; MIT: "Copyright (c) 2026 Ounce2NX contributors" and the MIT permission
+notice in [LICENSE](../LICENSE)). The end of the shadow loop after its first layer and the host's handler in place of the code cave are ours. Fast Fusion's Picture detail choice
+(`dm/games/040041E0212AE000/game.tsv` `option_group light` and `patches.tsv`, `ffn_light` in `dm/host/android/ffn_wide.c`) uses the places of the same project's
+`games/fast-fusion/game.ini` (its `shadow`, `ao`, `refl`, `mblur`, `lod`, `vfog` and `gi` options; MIT as above), with handlers of ours in place of its cave's words. Thanks to them. <!-- PEANUTS -->
+
+The packed RomFS folders of the same project (`romfs.o2n-pack` and `romfs.img.o2n-parts`: `include/o2n/romfs.h` and `tools/host/o2n_romfs_pack.py`, MIT as above) are read by `dm/host/o2n_pack.h`,
+`O2nPack` in `dm/tools/romfs.py` and `O2nPack.java`: the format is theirs, the readers are written here and hold no code of it. <!-- PEANUTS -->
+
 The launcher's gate on adb control commands (`AdbControl.java`, Settings › ADB control in `MainActivity.java` and `Prefs.java`) is ported from
 [Anka Native](https://github.com/EddizEge/AnkaNative) 0.2.2 by EddizEge (MIT: "Copyright (c) 2026 seedds", "Copyright (c) 2026 EddizEge" and the MIT permission notice
 in [LICENSE](../LICENSE)). Thanks to them.

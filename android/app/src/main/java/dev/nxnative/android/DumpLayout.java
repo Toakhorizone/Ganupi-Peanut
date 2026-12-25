@@ -217,12 +217,14 @@ public final class DumpLayout {   // PEANUTS: the library previews the same snap
         if (Nup.isNup(dump)) { String sel = selector(dump, v, romfs); return Nup.spec(Nup.holder(dump, sel), sel, sub); }
         if (romfs && Direct.is(dump)) return Direct.pythonRomfsPath(dump) + (sub.length() > 5 ? sub.substring(5) : "");   // PEANUTS: direct NSP/XCI RomFS
         File own = dir(dump, v), base = dir(dump, 0);
-        if (v != 0 && own.isDirectory() && !has(own, romfs, sub) && has(base, romfs, sub)) return new File(base, sub).getPath();   // a version the dump does not have: its own path (missing)
+        if (v != 0 && own.isDirectory() && !has(own, romfs, sub) && has(base, romfs, sub)) own = base;   // a version the dump does not have: its own path (missing)
+        File packed = romfs ? O2nPack.romfs(own) : null;   // GANUPI: a packed RomFS of Ounce2NX in romfs/'s place
+        if (packed != null) return packed.getPath() + sub.substring(5);
         return new File(own, sub).getPath();
     }
 
     private static boolean has(File verDir, boolean romfs, String sub) {
-        return romfs ? nonEmpty(new File(verDir, "romfs")) : new File(verDir, sub).exists();
+        return romfs ? O2nPack.romfs(verDir) != null : new File(verDir, sub).exists();   // GANUPI: romfs/, or a packed one (O2nPack)
     }
 
     /** The .nup package of a version's code (romfs false) or RomFS: the version's own when it has that part, else the base's */
@@ -436,6 +438,14 @@ public final class DumpLayout {   // PEANUTS: the library previews the same snap
                 return "One of the game's original NSP/XCI files is missing. Put it back where it was, or build the game again.";
             }
             // PEANUTS end
+            // GANUPI begin: Ounce2NX's folder, whose packed RomFS is only complete once its index is there
+            for (File at : new File[] {dir(dump, v), dir(dump, 0)}) {
+                File packed = O2nPack.in(at);
+                if (packed == null) continue;
+                f.detail = packed + ": " + O2nPack.problem(packed);
+                return "The game's folder in switch is not complete: unpacking or copying it did not finish. Unpack it again, keep that app open until it is done, then try again.";
+            }
+            // GANUPI end
             f.detail = name(v) + " of " + fn + " has no RomFS with files, neither its own nor the base's.";
             return "The game data is missing from these game files. Dump the game again.";
         }

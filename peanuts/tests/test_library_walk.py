@@ -13,7 +13,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 UI = REPO / 'android/app/src/main/java/dev/peanuts/ui'
-SRC = [UI / 'LibraryWalk.java']
+SRC = [UI / 'LibraryWalk.java', UI / 'OunceGames.java']   # GANUPI: OunceGames
 
 RUNNER = r'''package dev.peanuts.ui;
 import java.io.File;
@@ -27,8 +27,8 @@ public final class LibraryWalkTest {
         for (int i = 1; i < a.length; i++) { String[] kv = a[i].split("=", 2); builds.put(Long.parseLong(kv[0]), Collections.singletonMap("main", kv[1])); }
         int cut = root.getPath().length() + 1;
         LibraryWalk.walk(root, 0, new LibraryWalk.Sink() {
-            public void dump(File d) { System.out.println("dump " + LibraryWalk.versionOf(LibraryWalk.mainBuildId(d), builds) + " " + d.getPath().substring(cut).replace('\\', '/')); }
-            public void file(File f) { System.out.println("file " + f.getPath().substring(cut).replace('\\', '/')); }
+            public void dump(File d) { if (OunceGames.is(d)) System.out.println("ounce " + OunceGames.launcherId(d) + " " + d.getPath().substring(cut).replace('\\', '/') + " " + OunceGames.name(d)); System.out.println("dump " + LibraryWalk.versionOf(LibraryWalk.mainBuildId(d), builds) + " " + d.getPath().substring(cut).replace('\\', '/')); }
+            public void file(File f) { if (OunceGames.small(f)) System.out.println("small " + f.getPath().substring(cut).replace('\\', '/')); System.out.println("file " + f.getPath().substring(cut).replace('\\', '/')); }
         });
     }
 }
@@ -111,6 +111,32 @@ TREE = [
     'Update Only/updates/196608/romfs/data.bin',
 ]
 
+# GANUPI: Ounce2NX's games (owner 2026-12-25): a small NSP, and beside it the memory card's folder switch with the game's files. Beside an NSP at the top, and
+# one in a folder at the walk's last level; a folder switch that holds other games is walked as before
+OUNCE = {
+    'Donkey Kong Bananza [01001CD475D56000].nsp': b'PFS0',
+    'switch/ounce2nx/card-id': b'',
+    'switch/ounce2nx/games/bananza/game.ini': b'# Written by a tool\nname = Donkey Kong Bananza\ntitle_id = 0x01001cd475d56000\noption = up:fsr1 off Upscaling: FSR 1\n',
+    'switch/ounce2nx/games/bananza/updates/458752/exefs/main': b'',
+    'switch/ounce2nx/games/bananza/updates/458752/exefs/main.npdm': b'',
+    'switch/ounce2nx/games/bananza/updates/458752/romfs.o2n-pack/0': b'',
+    'switch/ounce2nx/games/no code yet/game.ini': b'name = Half copied\n',
+    'switch/other/Some Game [0100000000010000].nsp': b'PFS0',
+    # another port, which keeps its games under a name of its own: in its place, and its whole folder put among Ounce2NX's games (as the owner did)
+    'Mario Kart World [01001CE75E3C2000][Base].nsp': b'PFS0',
+    'switch/kart_port/Config.nro': b'',
+    'switch/kart_port/games/mkw/base/exefs/main': b'',
+    'switch/kart_port/games/mkw/base/exefs/main.npdm': b'',
+    'switch/kart_port/games/mkw/base/romfs/romfs.img.o2n-parts-hybrid/0': b'',
+    'switch/ounce2nx/games/kart_port/games/mkw/base/exefs/main': b'',
+    'switch/ounce2nx/games/kart_port/games/mkw/base/exefs/main.npdm': b'',
+    'Switch 2/Racing/Fast Fusion.nsp': b'PFS0',
+    'Switch 2/Racing/switch/ounce2nx/games/fast-fusion/updates/262144/exefs/main': b'',
+    'Switch 2/Racing/switch/ounce2nx/games/fast-fusion/updates/262144/exefs/main.npdm': b'',
+}
+OUNCE_DUMPS = {'switch/ounce2nx/games/bananza': ('01001CD475D56000', 'Donkey Kong Bananza'), 'Switch 2/Racing/switch/ounce2nx/games/fast-fusion': ('null', ''),
+               'switch/kart_port/games/mkw': ('null', ''), 'switch/ounce2nx/games/kart_port/games/mkw': ('null', '')}
+
 DUMPS = ['Kart', 'One Version', 'One Version No Sdk', 'Ounce', 'Ounce Data', 'Update Only']
 
 # The mains with an NSO header (the others are empty files): the issue's layout, one version's folder updated to 1.9.0 on a PC; an OunceCake base of the
@@ -135,11 +161,18 @@ class Walk(unittest.TestCase):
             f = cls.root / p
             f.parent.mkdir(parents=True, exist_ok=True)
             f.write_bytes(nso(MAINS[p]) if p in MAINS else b'')
+        for p, b in OUNCE.items():
+            f = cls.root / p
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_bytes(b)
         r = subprocess.run(['java', '-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-cp', str(cls.classes), 'dev.peanuts.ui.LibraryWalkTest', str(cls.root),
                             *(f'{v}={m}' for v, m in BUILDS.items())], capture_output=True, text=True, encoding='utf-8', check=True)
         lines = r.stdout.splitlines()
         cls.versions = {l.split(' ', 2)[2]: int(l.split(' ', 2)[1]) for l in lines if l.startswith('dump ')}
+        cls.ounce = {p: cls.versions.pop(p) for p in OUNCE_DUMPS if p in cls.versions}
         cls.dumps = list(cls.versions)
+        cls.small = [l[6:] for l in lines if l.startswith('small ')]
+        cls.lines = lines
         cls.files = [l[5:] for l in lines if l.startswith('file ')]
 
     @classmethod
@@ -153,6 +186,31 @@ class Walk(unittest.TestCase):
         """A dump folder without an updates/<version> folder takes the version of its main's build (GitHub issue #370: one version's folder updated to 1.9.0
         was the base game's version, and the sheet said Wrong version); a main of no listed build, an empty file or none: -1, the base's version stays"""
         self.assertEqual(self.versions, VERSIONS)
+
+    def test_the_folder_switch_beside_an_nsp(self):
+        """GANUPI: each game in switch/ounce2nx/games is a dump folder, wherever the NSP beside the folder is found, with the ID of the small NSP that belongs to
+        it and the name of its game.ini; nothing else of ounce2nx/ is walked, and a game without its code is none"""
+        self.assertEqual(sorted(self.ounce), sorted(OUNCE_DUMPS))
+        for p, (nsp, name) in OUNCE_DUMPS.items(): self.assertIn(f'ounce {nsp} {p} {name}', self.lines)
+        self.assertEqual(len([l for l in self.lines if l.startswith('ounce ')]), len(OUNCE_DUMPS), 'each once')
+        self.assertEqual([f for f in self.files if 'ounce2nx' in f or 'kart_port' in f], [])
+        self.assertIn('switch/other/Some Game [0100000000010000].nsp', self.files)
+        self.assertIn('Donkey Kong Bananza [01001CD475D56000].nsp', self.small)
+        self.assertNotIn('Metroid Dread [010093801237C000][v0].xci', self.small)
+
+    def test_the_folder_switch_as_a_game_folder(self):
+        r = subprocess.run(['java', '-cp', str(self.classes), 'dev.peanuts.ui.LibraryWalkTest', str(self.root / 'switch')], capture_output=True, text=True, encoding='utf-8', check=True)
+        self.assertEqual(sorted(l.split(' ', 2)[2].strip() for l in r.stdout.splitlines() if l.startswith('ounce ')),
+                         ['kart_port/games/mkw', 'ounce2nx/games/bananza Donkey Kong Bananza', 'ounce2nx/games/kart_port/games/mkw'])
+
+    def test_a_small_nsp_by_its_name(self):
+        """A port without a game.ini: its NSPs belong to the game whose name they have, or have in front (the settings' NSP)"""
+        out = Path(self.tmp.name) / 'Named.java'
+        out.write_text('package dev.peanuts.ui; public final class Named { public static void main(String[] a) { for (int i = 1; i < a.length; i++) System.out.println(OunceGames.named(a[i], a[0])); } }')
+        subprocess.run(['javac', '-encoding', 'UTF-8', '-cp', str(self.classes), '-d', str(self.classes), str(out)], check=True)
+        names = ['Mario Kart World', 'Mario Kart World Config', 'Mario Kart World [01001CE75E3C2000][Base].nsp', 'mario kart  world', 'Mario Kart Worldwide', 'Mario Kart 8 Deluxe', '']
+        r = subprocess.run(['java', '-cp', str(self.classes), 'dev.peanuts.ui.Named', 'Mario Kart World', *names], capture_output=True, text=True, check=True)
+        self.assertEqual(r.stdout.split(), ['true', 'true', 'true', 'true', 'false', 'false', 'false'])
 
     def test_nothing_from_a_mods_folder(self):
         self.assertEqual([f for f in self.files if f.lower().startswith(('mods/', 'atmosphere/'))], [])
@@ -191,6 +249,12 @@ class Source(unittest.TestCase):
     def test_the_scanner_walks_with_it(self):
         s = (UI / 'LibraryScanner.java').read_text(encoding='utf-8')
         self.assertIn('LibraryWalk.walk(root, 0,', s)
+        # GANUPI: Ounce2NX's folders after everything else (a .nup of the same game stays the one that is played), their small NSPs no games of their own
+        self.assertIn('if (OunceGames.is(d)) ounce.add(d); else out.addAll(LibraryScanner.this.dump(d));', s)
+        self.assertLess(s.index('walk(root, sources, seen, ounce);'), s.index('ounceSources(ounce, sources);'))
+        self.assertIn('if (s.kind != BASE || !s.needsImport()) return false;', s)
+        self.assertIn('String game = ounceNsps.get(s.titleId);', s)
+        self.assertIn('OunceGames.small(s.file)) for (Map.Entry<String, String> p : portNames.entrySet()) if (OunceGames.named(', s)
         self.assertNotIn('boolean isDump(File', s, 'one dump rule, LibraryWalk\'s')
         self.assertNotIn('listFiles();', s.split('LibraryWalk.walk(')[0].split('// ---- The walk ----')[-1], 'no walk of its own')
         # a dump folder with no updates/<version> takes its main's build's version (GitHub issue #370)

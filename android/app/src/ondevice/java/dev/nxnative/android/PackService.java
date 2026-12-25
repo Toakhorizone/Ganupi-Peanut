@@ -1717,10 +1717,12 @@ public final class PackService extends Service {
         boolean direct = dev.peanuts.build.NspDirect.isDirect(dump);
         Nup n = Nup.isNup(dump) ? Nup.open(dump) : null;
         Nup.Pkg p = n == null ? null : n.find(Nup.parse(romfs).selector);
+        boolean packed = n == null && !direct && O2nPack.is(new File(romfs));   // GANUPI: a packed RomFS of Ounce2NX
         if (n != null && p == null) throw new IOException(dump.getName() + " has no package for " + romfs);
         for (String s = path; !s.isEmpty(); s = s.substring(0, s.lastIndexOf('/'))) {
             if (n != null) { Nup.Node node = n.lookup(p, "romfs" + s); if (node != null) return !node.dir; }
             else if (direct) { if (dev.peanuts.build.NspDirect.readRomfsFile(romfs, s, 1) != null) return true; }
+            else if (packed) { if (O2nPack.find(new File(romfs), s) != null) return true; }
             else { File f = new File(romfs + s); if (f.exists()) return f.isFile(); }
         }
         return false;

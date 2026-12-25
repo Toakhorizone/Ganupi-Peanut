@@ -15,6 +15,7 @@
 #define LOG(...) do { fprintf(stderr, "[peanuts nup] " __VA_ARGS__); fputc('\n', stderr); } while (0)
 #endif
 #include "../host/nup_image.h"
+#include "../host/o2n_pack.h"   // GANUPI: a packed RomFS of Ounce2NX is one layer too
 #include "peanuts_nsp.h"   // a dump spec (DM_ROMFS=nsp:...) is one layer: the image over the dumps, whose RomFS is whole (the update's patch over the base)
 
 enum { LAYERS = 2 };   // the spec's package, then the container's base
@@ -27,7 +28,7 @@ struct pn_nup {
     char what[320];
 };
 
-int pn_nup_is_spec(const char *spec) { return nup_is_spec(spec) || pn_nsp_is_spec(spec); }
+int pn_nup_is_spec(const char *spec) { return nup_is_spec(spec) || pn_nsp_is_spec(spec) || o2n_is_pack(spec); }   // GANUPI: or a packed RomFS (o2n_pack.h)
 
 // The child of directory entry dir named name[0..len) (a binary search of its sorted children: memcmp, then the shorter name first); -1 when there is none
 static int64_t child_find(const romfs_img *m, uint64_t dir, const char *name, size_t len) {
@@ -71,6 +72,15 @@ pn_nup *pn_nup_open_for(const char *spec, uint64_t title_id, const char *main_bu
         if (!(n->layer[0] = pn_nsp_open(spec, title_id, main_build, why, wn))) { pn_nup_close(n); return NULL; }
         n->nlayers = 1;
         snprintf(n->what, sizeof n->what, "dumps: %.240s (%llu entries)", pn_nsp_describe(n->layer[0]), (unsigned long long)n->layer[0]->n);
+        return n;
+    }
+    if (!nup_is_spec(spec) && o2n_is_pack(spec)) {   // GANUPI: a packed RomFS of Ounce2NX
+        pn_nup *n = calloc(1, sizeof *n);
+        if (!n) { snprintf(why, wn, "out of memory"); return NULL; }
+        pthread_mutex_init(&n->lock, NULL);
+        if (!(n->layer[0] = o2n_open(spec, why, wn))) { pn_nup_close(n); return NULL; }
+        n->nlayers = 1;
+        snprintf(n->what, sizeof n->what, "packed RomFS (%llu entries)", (unsigned long long)n->layer[0]->n);
         return n;
     }
     if (!nup_split(spec, file, sizeof file, sel, sizeof sel)) { snprintf(why, wn, "not a .nup spec"); return NULL; }
@@ -148,6 +158,7 @@ int64_t pn_nup_romfs_read(void *user, int handle, uint64_t off, void *buf, uint6
     if (!len) return 0;
     if (x.z) { memcpy(buf, x.z + off, (size_t)len); return (int64_t)len; }
     if (x.e->flags & IMG_ENT_NSP) return pn_nsp_read(x.m, x.e, off, buf, (size_t)len) ? (int64_t)len : -1;   // a file of the dumps: the section reader
+    if (o2n_is_image(x.m)) return o2n_read(x.m, buf, (size_t)len, x.e->a + off) ? (int64_t)len : -1;   // GANUPI
     if (!romfs_image_read(x.m->fd, buf, (size_t)len, (off_t)(x.e->a + off))) return -1;
     return (int64_t)len;
 }

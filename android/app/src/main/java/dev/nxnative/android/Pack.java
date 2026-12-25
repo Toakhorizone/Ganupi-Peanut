@@ -480,22 +480,26 @@ final class Pack {
     File romfs(File game) {
         if (program > 0) {  // PEANUTS: never launch a collection member against the menu's RomFS.
             File member = DumpLayout.programDir(game, program);
-            File romfs = member == null ? null : new File(member, "romfs");
-            return romfs != null && romfs.isDirectory() ? romfs : null;
+            return member == null ? null : romfsIn(member);
         }
         File f = new File(game, romfsRel);
-        if (f.isDirectory()) return f;
-        f = new File(game, "romfs");
-        if (f.isDirectory()) return f;
+        if (f.isDirectory() && (!O2nPack.is(f) || O2nPack.problem(f) == null)) return f;
+        f = romfsIn(game);
+        if (f != null) return f;
         File[] ups = new File(game, "updates").listFiles(File::isDirectory);
         File best = null;
         if (ups != null) for (File u : ups) {
-            if (!u.getName().matches("\\d+") || !new File(DumpLayout.root(u), "romfs").isDirectory()) continue;
+            if (!u.getName().matches("\\d+") || romfsIn(DumpLayout.root(u)) == null) continue;
             if (best == null || Long.parseLong(u.getName()) > Long.parseLong(best.getName())) best = u;
         }
-        if (best != null) return new File(DumpLayout.root(best), "romfs");
-        f = new File(DumpLayout.root(new File(game, "base")), "romfs");   // an update without a RomFS of its own: the base's (DumpLayout)
-        return f.isDirectory() ? f : null;
+        if (best != null) return romfsIn(DumpLayout.root(best));
+        return romfsIn(DumpLayout.root(new File(game, "base")));   // an update without a RomFS of its own: the base's (DumpLayout)
+    }
+
+    /** GANUPI: a package's RomFS folder, romfs/ or a complete packed one of Ounce2NX (O2nPack); null without one */
+    private static File romfsIn(File pkg) {
+        File f = O2nPack.romfs(pkg), plain = new File(pkg, "romfs");
+        return f != null ? f : plain.isDirectory() ? plain : null;
     }
 
     /**

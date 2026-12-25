@@ -30,7 +30,8 @@ The scan did not find it. Check, quickest first:
 5. Is file access allowed? See [Home shows "Allow file access"](#home-shows-allow-file-access).
 6. Are your keys added (Settings › Console › **Keys**)? Without them the app reads an NSP, XCI, NSZ or XCZ file by its name only: a file whose name has no 16-character title ID is not found, and every version reads as the base game. Add the keys, then **Rescan**.
 7. Is it listed after all, as **Not Supported Yet**? A game this app version does not include has that label and a tab of its own (below).
-8. Is it hidden? A built game whose storage is not there is hidden, and a button beside the tabs says how many are (see [the microSD card](#games-are-gone-after-the-microsd-card-was-removed)).
+8. Is it an Ounce2NX game? Its `switch` folder has to be in the same folder as its small NSP ([Your library](../faq/library.md#where-do-i-put-the-switch-folder-of-an-ounce2nx-game)). "The game's folder in switch is not complete" means that unpacking or copying it stopped early, for example because Android paused the unpacking app in the background: unpack it again and keep that app on the screen until it is done.
+9. Is it hidden? A built game whose storage is not there is hidden, and a button beside the tabs says how many are (see [the microSD card](#games-are-gone-after-the-microsd-card-was-removed)).
 
 The game's page can say "These game files are not in your game folders, so the app cannot list them here. Add the folder they are in under Settings › Library › Folders to build the game again from this page." Add that folder, then **Rescan**.
 

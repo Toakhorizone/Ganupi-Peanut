@@ -3,7 +3,8 @@
 Readers opt into Path/open/os/mmap here; the real filesystem is untouched. A path
 like /game/RomFS.img/Data/archive is a bounded view of that image entry, and one like
 /games/game.nup:update/458752/romfs/Data/archive a file of that NUP package (nup.py,
-peanuts-docs/development/android/NUP.md). Ordinary paths retain their normal behavior, including writes to
+peanuts-docs/development/android/NUP.md). A packed RomFS of Ounce2NX is read the same way:
+/switch/ounce2nx/games/<game>/updates/458752/romfs.o2n-pack/Data/archive (O2nPack). Ordinary paths retain their normal behavior, including writes to
 generated outputs.
 """
 import builtins
@@ -100,6 +101,158 @@ class _NupView:
     def ino(self, k): return k + 1 if isinstance(k, int) else 0
 
 
+# GANUPI begin: a packed RomFS of Ounce2NX (<version>/romfs.o2n-pack/)
+class O2nPack:
+    """A packed RomFS of Ounce2NX (github.com/traumzip/Ounce2NX, MIT: tools/host/o2n_romfs_pack.py; the format is described in dm/host/o2n_pack.h, the host's reader) as an
+    Image: find, entry, children, open_raw. The files' data stands uncompressed in the parts "0", "1", ..., a file may cross from one into the next"""
+    MAGIC = b'O2NRPAK1'
+
+    def __init__(self, path):
+        self.path = path
+        index = f'{path}/index'
+        self.stat = _os.stat(index)
+        with builtins.open(index, 'rb') as f: d = f.read()
+        bad = lambda what: ValueError(f'invalid packed RomFS index ({what}): {path}')
+        if len(d) < 0x18 or d[:8] != self.MAGIC: raise bad('header')
+        count, parts, total = struct.unpack_from('<IIQ', d, 8)
+        if not 0 < parts <= 64 or not 0 < count <= 1 << 20 or len(d) < 0x18 + 8 * parts: raise bad('header')
+        self.sizes = struct.unpack_from(f'<{parts}Q', d, 0x18)
+        if sum(self.sizes) != total: raise bad('part sizes')
+        for k, size in enumerate(self.sizes):
+            try: have = _os.stat(f'{path}/{k}').st_size
+            except OSError: have = -1
+            if have != size: raise ValueError(f'incomplete packed RomFS, part {k} has {max(have, 0)} of {size} bytes: {path}')
+        self.nodes = [{}]   # by number: a folder's {name: number}, or a file's (offset, size); 0 is the root
+        at = 0x18 + 8 * parts
+        for i in range(count):
+            at = (at + 7) & ~7
+            if at + 20 > len(d): raise bad(f'entry {i}')
+            off, size, flags, n = struct.unpack_from('<QQHH', d, at); at += 20
+            names = d[at:at + n].split(b'/'); at += n
+            if at > len(d) or flags > 1 or off + size > total or any(x in (b'', b'.', b'..') or b'\0' in x for x in names): raise bad(f'entry {i}')
+            here = self.nodes[0]
+            for name in names if flags else names[:-1]:
+                if name not in here: here[name] = len(self.nodes); self.nodes.append({})
+                here = self.nodes[here[name]]
+                if not isinstance(here, dict): raise bad(f'entry {i}')
+            if flags: continue
+            if names[-1] in here: raise bad(f'entry {i}')
+            here[names[-1]] = len(self.nodes); self.nodes.append((off, size))
+
+    def find(self, relative):
+        k = 0
+        for part in relative.split('/'):
+            if not part or part == '.': continue
+            here = self.nodes[k]
+            if not isinstance(here, dict): raise NotADirectoryError(relative)
+            if (k := here.get(_os.fsencode(part), -1)) < 0: raise FileNotFoundError(relative)
+        return k
+    def entry(self, k):
+        x = self.nodes[k]
+        return (0, 0, 0, 0, 0, 0) if isinstance(x, dict) else (*x, 0, 0, 1, 0)
+    def children(self, k):
+        x = self.nodes[k]
+        if not isinstance(x, dict): raise NotADirectoryError(self.path)
+        return [(_os.fsdecode(name), x[name]) for name in sorted(x)]
+    def ino(self, k): return k + 1
+    def pieces(self, off, size):
+        """[(part, offset in it, bytes)] of a range of the data"""
+        out, start = [], 0
+        for k, n in enumerate(self.sizes):
+            a, b = max(off, start), min(off + size, start + n)
+            if a < b: out.append((k, a - start, b - a))
+            start += n
+        return out
+    def open_raw(self, k):
+        off, size = self.nodes[k]
+        pieces = self.pieces(off, size) or [(0, 0, 0)]
+        if len(pieces) == 1: return _File(self, k, f'{self.path}/{pieces[0][0]}', pieces[0][1:])
+        return _O2nFile(self, off, size)
+
+
+class O2nImage(O2nPack):
+    """The second form: a whole RomFS image cut into parts, <version>/romfs/romfs.img.o2n-parts*/ (Mario Kart World's port for the Switch 1), read by the image's own
+    folder and file tables (dm/host/o2n_pack.h o2n_image_items). It has no index: complete when the parts but the last have one size and the tables are inside"""
+    NAME = 'romfs.img.o2n-parts'
+
+    def __init__(self, path):
+        self.path = path
+        self.stat = _os.stat(f'{path}/0')
+        self.sizes = []
+        while len(self.sizes) <= 64:
+            try: self.sizes.append(_os.stat(f'{path}/{len(self.sizes)}').st_size)
+            except OSError: break
+        total = sum(self.sizes)
+        bad = lambda what: ValueError(f'invalid RomFS image in parts ({what}): {path}')
+        if len(self.sizes) > 64 or any(n != self.sizes[0] for n in self.sizes[:-1]) or self.sizes[-1] > self.sizes[0]: raise bad('part sizes: unpacking or copying it did not finish')
+        head = self.bytes(0, 0x50)
+        if len(head) < 0x50 or struct.unpack_from('<Q', head)[0] != 0x50: raise bad('header')
+        _, _, da, dn, _, _, fa, fn, data = struct.unpack_from('<9Q', head, 8)
+        if max(da + dn, fa + fn, data) > total: raise bad('its tables are behind its end: unpacking or copying it did not finish')
+        if not 24 <= dn <= 512 << 20 or fn > 512 << 20: raise bad('header')
+        folders, files = self.bytes(da, dn), self.bytes(fa, fn)
+        self.nodes, number, at = [{}], {0: 0}, 0   # number: a folder's node by its place in the table
+        while at + 24 <= dn:
+            up, n = struct.unpack_from('<I', folders, at)[0], struct.unpack_from('<I', folders, at + 20)[0]
+            if at:
+                name = folders[at + 24:at + 24 + n]
+                if up not in number or not n or at + 24 + n > dn or b'/' in name or b'\0' in name: raise bad(f'folder at {at:#x}')
+                number[at] = self.nodes[number[up]][name] = len(self.nodes); self.nodes.append({})
+            at += 24 + (n + 3 & ~3)
+        at = 0
+        while at + 32 <= fn:
+            up, _, off, size, _, n = struct.unpack_from('<IIQQII', files, at)
+            name = files[at + 32:at + 32 + n]
+            if up not in number or not n or at + 32 + n > fn or data + off + size > total or b'/' in name or b'\0' in name: raise bad(f'file at {at:#x}')
+            here = self.nodes[number[up]]
+            if name in here: raise bad(f'file at {at:#x}')
+            here[name] = len(self.nodes); self.nodes.append((data + off, size))
+            at += 32 + (n + 3 & ~3)
+
+    def bytes(self, off, size):
+        out = bytearray()
+        for k, a, n in self.pieces(off, size):
+            with builtins.open(f'{self.path}/{k}', 'rb') as f: f.seek(a); out += f.read(n)
+        return bytes(out)
+
+
+class _O2nFile(io.RawIOBase):
+    """A file that crosses parts. It has no one range of a descriptor: fileno() copies it into an unnamed temporary file, which romfs.mmap.whole avoids"""
+    copies_on_fileno = True
+    def __init__(self, pack, off, size): self.pack, self.off, self.length, self.pos, self.tmp = pack, off, size, 0, None
+    def readable(self): return True
+    def seekable(self): return True
+    def tell(self): return self.pos
+    def seek(self, offset, whence=0):
+        pos = offset + (self.pos if whence == 1 else self.length if whence == 2 else 0)
+        if whence not in (0, 1, 2) or pos < 0: raise ValueError('invalid seek')
+        self.pos = pos; return pos
+    def _read(self, off, size):
+        out = bytearray()
+        for k, a, n in self.pack.pieces(self.off + off, min(size, max(0, self.length - off))):
+            with builtins.open(f'{self.pack.path}/{k}', 'rb') as f: f.seek(a); out += f.read(n)
+        return out
+    def readinto(self, buffer):
+        data = self._read(self.pos, len(buffer))
+        buffer[:len(data)] = data; self.pos += len(data)
+        return len(data)
+    def fileno(self):
+        if self.tmp is None:
+            import tempfile
+            self.tmp = tempfile.TemporaryFile()
+            for off in range(0, self.length, 8 << 20): self.tmp.write(self._read(off, 8 << 20))
+            self.tmp.flush()
+        return self.tmp.fileno()
+    def close(self):
+        if self.tmp is not None: self.tmp.close(); self.tmp = None
+        super().close()
+
+
+@functools.lru_cache(maxsize=8)
+def _o2n(path, identity): return (O2nImage if _os.path.basename(path).startswith(O2nImage.NAME) else O2nPack)(path)
+# GANUPI end
+
+
 @functools.lru_cache(maxsize=8)
 def _image(path, identity): return Image(path) if is_image(path) else None
 
@@ -131,6 +284,11 @@ def _resolve(path):
     # PEANUTS end
     parts = p.replace(_os.sep, '/').split('/') if _os.sep != '/' else p.split('/')   # Windows: abspath gives '\\'; the image is opened as 'C:/…/RomFS.img'
     for i, part in enumerate(parts):
+        if part.endswith('.o2n-pack') or part.startswith(O2nImage.NAME):   # GANUPI: a packed RomFS; without its index (an unpacking that did not finish) the folder is a plain one
+            packed = '/'.join(parts[:i + 1])
+            try: st = _os.stat(f'{packed}/index' if part.endswith('.o2n-pack') else f'{packed}/0')
+            except OSError: continue
+            return _o2n(packed, (st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)), '/'.join(parts[i + 1:])
         if not part.endswith('.img'): continue
         image = '/'.join(parts[:i + 1])
         try: st = _os.stat(image)
@@ -150,9 +308,9 @@ _fd_ranges = {}
 
 
 class _File(io.RawIOBase):
-    def __init__(self, image, k):
-        self.fd = _os.open(image.path, _nup.O_RDONLY)   # O_BINARY on Windows (nup.py)
-        self.start, self.length = image.entry(k)[:2]
+    def __init__(self, image, k, path=None, where=None):   # path, where: GANUPI, the part of a packed RomFS (O2nPack) and (offset, size) in it
+        self.fd = _os.open(path or image.path, _nup.O_RDONLY)   # O_BINARY on Windows (nup.py)
+        self.start, self.length = where or image.entry(k)[:2]
         self.pos = 0
         _fd_ranges[self.fd] = (self.start, self.length)
     def readable(self): return True

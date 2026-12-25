@@ -57,6 +57,7 @@ When something goes wrong, start at [Troubleshooting](../troubleshooting/README.
 ## [Your library](library.md)
 
 - [Where does the app look for my games?](library.md#where-does-the-app-look-for-my-games)
+- [Where do I put the `switch` folder of an Ounce2NX game?](library.md#where-do-i-put-the-switch-folder-of-an-ounce2nx-game)
 - [Can I use several game folders?](library.md#can-i-use-several-game-folders)
 - [Can I build from NSZ or XCZ files?](library.md#can-i-build-from-nsz-or-xcz-files)
 - [How do updates and DLC work?](library.md#how-do-updates-and-dlc-work)

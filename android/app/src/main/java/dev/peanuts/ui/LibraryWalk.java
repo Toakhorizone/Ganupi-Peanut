@@ -11,7 +11,8 @@ import java.util.Set;
  * game's code in a layout upstream's DumpLayout reads ({@link #isDump}), and is not walked further. Mods are left out (issue #46): a mod for Eden or Atmosphere is
  * a folder with exefs/ and romfs/ too, but its exefs/ holds patches and at most its own main.npdm and main, never the SDK's module sdk or the dynamic loader rtld ({@link #wholeCode});
  * and the walk does not go into a folder named mods, load (Eden's and yuzu's) or atmosphere below the root. Before, a mod with a main.npdm was taken as a dump
- * of the game, and a dump wins over the game's NSP. Plain Java (no android.*) so peanuts/tests/test_library_walk.py runs it on the JVM.
+ * of the game, and a dump wins over the game's NSP. GANUPI: a folder switch with the games of Ounce2NX or another port in it (OunceGames) is found beside any file the
+ * walk finds, at the walk's last level too, and each game in it is a dump folder; the walk does not go into a port's folder otherwise. Plain Java (no android.*) so peanuts/tests/test_library_walk.py runs it on the JVM.
  */
 final class LibraryWalk {
     private LibraryWalk() {}
@@ -29,11 +30,15 @@ final class LibraryWalk {
         File[] kids = dir.listFiles();
         if (kids == null) return;
         Arrays.sort(kids);
+        if (depth == 0 && OunceGames.holds(dir)) for (File g : OunceGames.in(dir)) out.dump(g);   // GANUPI: the folder switch itself added as a game folder
         for (File f : kids) {
             String n = f.getName();
             if (n.startsWith(".") || n.endsWith("-work")) continue;
             if (f.isDirectory()) {
                 if (MOD_FOLDERS.contains(n.toLowerCase(Locale.ROOT))) continue;
+                if (dir.getName().equalsIgnoreCase("switch") && OunceGames.port(f)) continue;   // GANUPI: a port's folder, whose games switch gave; what else is in switch is walked
+                if (OunceGames.holds(f)) for (File g : OunceGames.in(f)) out.dump(g);
+                if (n.equalsIgnoreCase("ounce2nx")) continue;
                 if (isDump(f)) out.dump(f);
                 else if (depth < 2) walk(f, depth + 1, out);
             } else out.file(f);

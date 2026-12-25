@@ -39,6 +39,7 @@ public final class GameFilesBridge {
         }
         Nup.Ref r = Nup.parse(romfs);
         if (r == null) {
+            if (O2nPack.is(new File(romfs))) return O2nPack.read(new File(romfs), path, Integer.MAX_VALUE - 8);   // GANUPI: a packed RomFS of Ounce2NX
             File f = new File(romfs, path);
             return f.isFile() ? Files.readAllBytes(f.toPath()) : null;
         }

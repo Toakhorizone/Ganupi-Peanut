@@ -82,6 +82,9 @@ final class RomfsCheck {
             b = DumpLayout.Direct.readFile(romfs, path, 1 << 20);
             if (b == null) throw new IOException(romfs + "/" + path + " is not there");
         // PEANUTS end
+        } else if (O2nPack.is(new File(romfs))) {   // GANUPI: a packed RomFS of Ounce2NX
+            b = O2nPack.read(new File(romfs), path, 1 << 20);
+            if (b == null) throw new IOException(romfs + "/" + path + " is not there");
         } else {
             File f = new File(romfs, path);
             if (!f.isFile()) throw new IOException(f + " is not there");

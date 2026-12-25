@@ -96,6 +96,18 @@ def package_root(v):
     return v
 
 
+def romfs_of(v):
+    """A version's (or an add-on's) RomFS folder: its romfs/ with files, else, GANUPI, a packed one of Ounce2NX, romfs.o2n-pack/ (dm/tools/romfs.py O2nPack; its
+    index is written last, so one without it is not complete); None when it has neither. A romfs/ that holds the whole image in parts, romfs.img.o2n-parts*/
+    (O2nImage), is that image: the few files beside it there are copies of the image's own"""
+    own = v / 'romfs' if (v / 'romfs').is_dir() else None
+    if own and not in_nup(v):
+        for p in sorted(own.iterdir()):
+            if p.name.startswith(romfs.O2nImage.NAME) and (p / '0').is_file(): return romfs.Path(p)
+    if in_nup(v) or own and any(True for _ in own.iterdir()) or not (v / 'romfs.o2n-pack/index').is_file(): return own
+    return romfs.Path(v / 'romfs.o2n-pack')
+
+
 def base_dir(dump): return package_root(dump / 'base')   # a folder dump's base package
 
 
@@ -129,7 +141,7 @@ def is_dump(folder):   # whether a folder has the layout above: a main.npdm in b
     # packing the base version itself then fails on its missing romfs)
     ups, base = updates(folder).values(), base_dir(folder)
     return ((base / 'exefs/main.npdm').is_file() or any((v / 'exefs/main.npdm').is_file() for v in ups)) \
-        and (is_direct(folder) or (base / 'romfs').is_dir() or any((v / 'romfs').is_dir() for v in ups))   # PEANUTS: or nsp-direct.tsv (direct NSP/XCI RomFS)
+        and (is_direct(folder) or romfs_of(base) or any(romfs_of(v) for v in ups))   # PEANUTS: or nsp-direct.tsv (direct NSP/XCI RomFS)
 
 
 def main_npdm(folder):   # the dump's main.npdm the title ID is read from: the base's, else the newest update's that has one (an update's NPDM carries the base's program ID)
@@ -181,11 +193,11 @@ def version_dir(dump, vers, ver):   # the folder of a version scan() found: upda
 def version_part(dump, vers, ver, part):   # a version's exefs or romfs: its own when it has one (exefs with main, romfs with files), else the base's (an update overrides
     # the base part by part: the Android launcher's DumpLayout reads dumps the same way)
     if part == 'romfs' and is_direct(dump): return romfs.Path(f'{dump / "nsp-direct.tsv"}:romfs')   # PEANUTS: direct NSP/XCI RomFS
-    own = version_dir(dump, vers, ver) / part
+    own = part == 'romfs' and romfs_of(version_dir(dump, vers, ver)) or version_dir(dump, vers, ver) / part
     try: has = (own / 'main').is_file() if part == 'exefs' else own.is_dir() and any(True for _ in own.iterdir())
     except (OSError, nup.Error): has = False
     if has or not ver: return own
-    base = version_dir(dump, vers, 0) / part
+    base = part == 'romfs' and romfs_of(version_dir(dump, vers, 0)) or version_dir(dump, vers, 0) / part
     try: return base if base.is_dir() else own
     except (OSError, nup.Error): return own
 
@@ -261,13 +273,13 @@ def dlc_romfs(d):
     def package(v):   # one content package's RomFS folders: program/<index>/romfs, or program/<index>/data/romfs when the index also has a program
         return sorted(v.glob('program/*/romfs')) + sorted(v.glob('program/*/data/romfs'))
     def version(n):   # one add-on version folder's RomFS folders: its own romfs/ (flattened), else its newest data patch's, else its base's
-        if (n / 'romfs').is_dir(): return [n / 'romfs']
+        if own := romfs_of(n): return [own]
         checked(n)
         ups = sorted(((int(u.name), u) for u in (n / 'updates').iterdir() if u.is_dir() and u.name.isdigit()), reverse=True) if (n / 'updates').is_dir() else []
         return next((r for r in (package(v) for _, v in ups + [(0, n / 'base')]) if r), [])
-    vers = [(n, r) for n in sorted(p for p in d.iterdir() if p.is_dir() and p.name != 'romfs') if (r := version(n))]
+    vers = [(n, r) for n in sorted(p for p in d.iterdir() if p.is_dir() and p.name not in ('romfs', 'romfs.o2n-pack')) if (r := version(n))]
     if len(vers) > 1 and all(n.name.isdigit() for n, _ in vers): vers = [max(vers, key=lambda t: int(t[0].name))]
-    if not vers: return found([d / 'romfs'] if (d / 'romfs').is_dir() else [])
+    if not vers: return found([own] if (own := romfs_of(d)) else [])
     return found([r for _, rs in vers for r in rs])
 
 

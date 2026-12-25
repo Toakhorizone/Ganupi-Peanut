@@ -97,6 +97,8 @@ final class LibraryScanner {
         /** The original base dumps (NSP/XCI) of a game whose base is a .nup made from them: the game no longer needs them to play or rebuild, only to take a
          *  later update (an update's patch reads the base NCA's raw bytes, which the .nup does not keep). Settings › Library › Free up space offers them */
         final List<Source> originals = new ArrayList<>();
+        /** GANUPI: the small NSP of Ounce2NX beside the folder switch this game's files are in (OunceGames): not needed to play, its icon is the game's */
+        Source ounceNsp;
         Status status = Status.BUILD;
         VersionState versionState = VersionState.UNKNOWN;
         /** GANUPI: a NO_PROFILE title whose program is 32-bit (Bits32): no version of the app can run it */
@@ -117,7 +119,7 @@ final class LibraryScanner {
         File packDir;
         Title(String titleId) { this.titleId = titleId; }
         /** Why a NO_PROFILE title does not run here, in a sentence */
-        String missing() { return bits32 ? Bits32.why(name) : Upstream.profileMissing(titleId, name); }
+        String missing() { return bits32 ? Bits32.why(name) : base != null && base.needsImport() && OunceGames.small(base.file) ? OunceGames.FOLDER_MISSING : Upstream.profileMissing(titleId, name); }
         /** The newest update's version, else the base's */
         long version() { long v = base != null ? base.version : 0; for (Source u : updates) v = Math.max(v, u.version); return v; }
         /** The version in words: the Switch form when it is one (upper 16 bits = release), else the number */
@@ -148,7 +150,18 @@ final class LibraryScanner {
             File game = new File(entry.gameDir);
             if (DumpLayout.plainNsp(game)) directNsps.add(canonical(game.getPath()));
         }
-        for (File root : PeanutsPrefs.roots(ctx)) walk(root, sources, seen);
+        List<File> ounce = new ArrayList<>();   // GANUPI: Ounce2NX's folders (OunceGames), read after everything else: a .nup of the same game stays the one that is played
+        for (File root : PeanutsPrefs.roots(ctx)) walk(root, sources, seen, ounce);
+        Map<String, String> ounceNsps = ounceSources(ounce, sources);
+        Map<String, Source> small = new HashMap<>();
+        Map<String, String> portNames = portNames(ounce);
+        sources.removeIf(s -> {
+            if (s.kind != BASE || !s.needsImport()) return false;
+            String game = ounceNsps.get(s.titleId);
+            if (game == null && OunceGames.small(s.file)) for (Map.Entry<String, String> p : portNames.entrySet()) if (OunceGames.named(s.name.isEmpty() ? s.file.getName() : s.name, p.getValue())) game = p.getKey();
+            if (game != null && (!small.containsKey(game) || s.titleId.compareTo(small.get(game).titleId) < 0)) small.put(game, s);   // of two (the game's and its settings') the game's
+            return game != null;
+        });
         // the user's own picks (the sheet's Choose… / Add…), probed like the scan's files
         for (Title t : groupPreview(sources)) {
             String up = PeanutsPrefs.chosenUpdate(ctx, t.titleId);
@@ -157,6 +170,7 @@ final class LibraryScanner {
         }
         saveCache();
         Map<String, Title> titles = group(sources);
+        for (Title t : titles.values()) t.ounceNsp = small.get(t.titleId);   // GANUPI
         for (Title t : titles.values()) {   // a plaintext NSP builds with its own game version (BuildService.stepImport): only what it holds itself
             if (t.base == null || !t.base.plainNsp) continue;
             t.updates.removeIf(x -> !samePath(x.file.getPath(), t.base.file.getPath()));
@@ -371,10 +385,35 @@ final class LibraryScanner {
 
     // ---- The walk ----
 
-    /** A root's dump folders and game files (LibraryWalk: two levels deep, mods left out); seen: the paths a root before took, which this one leaves */
-    private void walk(File root, List<Source> out, java.util.Set<String> seen) {
+    /** GANUPI: the games of Ounce2NX's folders (dump folders with their name from game.ini) added to out; their small NSPs' title IDs → the game's own */
+    private Map<String, String> ounceSources(List<File> dumps, List<Source> out) {
+        Map<String, String> nsps = new HashMap<>();
+        for (File d : dumps) for (Source s : dump(d)) {
+            out.add(new Source(s.file, s.kind, s.titleId, s.appId, s.version, OunceGames.name(d), ""));
+            String nsp = OunceGames.launcherId(d);
+            if (nsp != null) nsps.put(nsp, s.titleId);
+        }
+        return nsps;
+    }
+
+    /** GANUPI: title ID → name of the games in switch whose port has no game.ini (OunceGames.launcherId): their small NSPs are known by the name only */
+    private Map<String, String> portNames(List<File> dumps) {
+        Map<String, String> names = Upstream.profiles(), out = new HashMap<>();
+        for (File d : dumps) {
+            String id = OunceGames.launcherId(d) == null ? Upstream.titleIdOf(d) : null, n = id == null ? null : names.get(id);
+            if (n != null) out.put(id, n);
+        }
+        return out;
+    }
+
+    /** A root's dump folders and game files (LibraryWalk: two levels deep, mods left out); seen: the paths a root before took, which this one leaves; ounce:
+     *  GANUPI, Ounce2NX's folders, kept apart */
+    private void walk(File root, List<Source> out, java.util.Set<String> seen, List<File> ounce) {
         LibraryWalk.walk(root, 0, new LibraryWalk.Sink() {
-            @Override public void dump(File d) { if (seen.add(d.getAbsolutePath())) out.addAll(LibraryScanner.this.dump(d)); }
+            @Override public void dump(File d) {
+                if (!seen.add(d.getAbsolutePath())) return;
+                if (OunceGames.is(d)) ounce.add(d); else out.addAll(LibraryScanner.this.dump(d));
+            }
             @Override public void file(File f) {
                 if (!seen.add(f.getAbsolutePath())) return;
                 String l = f.getName().toLowerCase(Locale.ROOT);
@@ -573,6 +612,7 @@ final class LibraryScanner {
         if (t.base != null) all.add(t.base);
         all.addAll(t.originals);
         all.addAll(t.updates);
+        if (t.ounceNsp != null) all.add(t.ounceNsp);   // GANUPI: Ounce2NX's folder has no icon, the small NSP beside it does
         for (Source s : all) {
             if (!s.needsImport()) continue;
             out.getParentFile().mkdirs();

@@ -57,7 +57,7 @@ class OtherPrograms(unittest.TestCase):
             (root / 'Importer.java').write_text('package dev.peanuts.build;\nfinal class Importer {\n    static final String CLASS = "dev.peanuts.importer.Native";\n'
                                                 '    static String lastError() { return ""; }\n}\n', encoding='utf-8')
             srcs = [BUILD / 'Compressed.java', BUILD / 'NspDirect.java',
-                    *(UP / f'{n}.java' for n in ('Nup', 'Nsp', 'Zstd', 'Pack', 'DumpLayout', 'BuildCheck', 'RomfsCheck', 'Profile', 'ShaderLibs')),
+                    *(UP / f'{n}.java' for n in ('Nup', 'Nsp', 'Zstd', 'Pack', 'DumpLayout', 'BuildCheck', 'RomfsCheck', 'O2nPack', 'Profile', 'ShaderLibs')),
                     root / 'BuildConfig.java', root / 'ProgramsJvmTest.java', root / 'Importer.java']
             c = subprocess.run(['javac', '-encoding', 'UTF-8', '-d', str(classes), *map(str, srcs)], capture_output=True, text=True)
             self.assertEqual(c.returncode, 0, c.stdout + c.stderr)

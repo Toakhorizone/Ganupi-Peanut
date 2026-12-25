@@ -32,6 +32,32 @@ reads every folder again, for games you added or removed while the app was open.
 the games, tap it and allow the app in Android's settings: dump folders need it, `.nup` files do not. A game that still does
 not show is on [Library and files](../troubleshooting/library-and-files.md).
 
+### Where do I put the `switch` folder of an Ounce2NX game?
+
+In the same folder as the game's NSP. [Ounce2NX](https://github.com/traumzip/Ounce2NX) makes a Switch 2 game in two pieces: a small
+NSP of a megabyte or two, which holds no game data, and a folder named `switch` with the game's files. Keep both together:
+
+```text
+Nintendo/                               your game folder
+  Donkey Kong Bananza [….].nsp          the small NSP
+  switch/ounce2nx/games/bananza/        the game's files: game.ini and updates/<version>/
+```
+
+Then tap **Rescan**. The app takes the game from `switch`, with the picture of the small NSP, and lists the small NSP no more as a
+game of its own. One `switch` folder can hold several games; each gets its cover.
+
+- The game's data stays packed as Ounce2NX made it (`romfs.o2n-pack`, or a `romfs` folder with `romfs.img.o2n-parts…` in it): the app
+  reads it where it is and makes no copy.
+- Ports from other makers with a folder of their own work the same way: `switch/<port>/games/<name>/`, or that whole folder put into
+  `switch/ounce2nx/games/`. Mario Kart World's port is one (`switch/kart_worldigital/games/mkw/`). Its second small NSP, the settings
+  program, belongs to the game too and is not listed.
+- The app plays such a game when it includes that game and its version, as any other. **Not Supported Yet** means it does not.
+- When a `.nup` of the same game is in your folders too, the app goes on using the `.nup`.
+- A game built from `switch` reads its files there at every start: leave the folder where it is.
+- Single files that Ounce2NX split into a `.o2n-parts` folder of their own (4 GiB and larger) are not read yet.
+
+"This NSP is too small to hold a game" on a game's page means its `switch` folder is not beside it.
+
 ### Can I use several game folders?
 
 Yes, and several folders for updates and DLC, and several build folders, for example one on internal storage and one on the

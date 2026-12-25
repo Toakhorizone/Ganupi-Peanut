@@ -263,6 +263,10 @@ $(B)/t_fs: t_fs.c t_fs_stub.c ../hle_fs.c ../save_sync.c ../save_sync.h ../hle_b
 # Manual check of the NUP reader against a real dump (not in run): build/t_nup_dump <file>.nup:<selector> <RomFS folder>
 $(B)/t_nup_dump: t_nup_dump.c t_fs_stub.c ../hle_fs.c ../save_sync.c ../hle_bigstack.c ../nup_image.h ../nsp_toc.h ../romfs_image.h $(B)/zstddec.o $(GAME_H) | $(B)
 	$(CLANG) -O2 -Wno-unused-function -DDM_NUP_ZSTD -I.. $(GINC) -o $@ t_nup_dump.c t_fs_stub.c ../hle_bigstack.c ../save_sync.c $(B)/zstddec.o
+# GANUPI: a packed RomFS of Ounce2NX read through hle_fs.c, on the device (not in run; how to use it: the file's head). NDK: the NDK's folder
+NDK_CC = $(firstword $(wildcard $(NDK)/toolchains/llvm/prebuilt/*/bin/aarch64-linux-android30-clang))
+$(B)/t_o2n_device: t_o2n_device.c t_fs_stub.c ../hle_fs.c ../o2n_pack.h ../save_sync.c ../hle_bigstack.c ../nup_image.h ../romfs_image.h ../plat/plat_android.c ../../third_party/zstd/zstddeclib.c $(GAME_H) | $(B)
+	$(NDK_CC) -D_GNU_SOURCE -O2 -w -DDM_NUP_ZSTD -I.. $(GINC) -o $@ t_o2n_device.c t_fs_stub.c ../hle_bigstack.c ../save_sync.c ../plat/plat_android.c ../../third_party/zstd/zstddeclib.c -lm -llog
 # Inject only the folder handle allocation; directory I/O remains real.
 $(B)/t_fs_directory: t_fs_directory.c t_fs_stub.c ../hle_fs.c ../romfs_image.h ../save_sync.c ../save_sync.h ../hle_bigstack.c ../hle.h ../dm.h $(GAME_H) | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -I.. $(GINC) -o $@ t_fs_directory.c t_fs_stub.c ../hle_bigstack.c ../save_sync.c

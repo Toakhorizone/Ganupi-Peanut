@@ -16,6 +16,7 @@
 #include "romfs_image.h"
 #include "nup_image.h"
 #include "../peanuts/peanuts_nsp.h"   // PEANUTS: DM_ROMFS=nsp:<dump>[|<dump>]: the RomFS read straight from the player's dumps (an image whose file entries have IMG_ENT_NSP)
+#include "o2n_pack.h"         // GANUPI: a packed RomFS of Ounce2NX (romfs.o2n-pack/)
 #include "arc_overlay.h"      // PEANUTS: mods' loose files inside a Monolith archive
 #include "save_sync.h"
 
@@ -281,6 +282,12 @@ static romfs_img *img_open(const char *path) {
         else LOG("[RED] fs NUP %s: %s (errno=%d)", path, why, errno);
         return m;
     }
+    if (o2n_is_pack(path)) {   // GANUPI: a packed RomFS of Ounce2NX
+        char why[400] = ""; romfs_img *m = o2n_open(path, why, sizeof why);
+        if (m) LOG("fs packed RomFS %s: %llu entries, read where they are (%u parts)", path, (unsigned long long)m->n, ((o2n_parts *)m->aux)->n);
+        else LOG("[RED] fs packed RomFS %s: %s", path, why);
+        return m;
+    }
     romfs_img *m = romfs_image_open(path);
     if (m) LOG("fs RomFS image %s: %llu entries", path, (unsigned long long)m->n);
     else LOG("[RED] fs RomFS image %s is not a complete image (copied in part? errno=%d)", path, errno);
@@ -497,6 +504,7 @@ static Result mount_rom_ex(const char *name, const char *dir, int ro, int txn, i
         if (nup_is_spec(dir) || pn_nsp_is_spec(dir)) { if (!(g_mnt[s].img = img_open(dir))) bad = "cannot be used as a NUP package or as dumps (the log line above says why)"; }   // PEANUTS: or a dump spec (peanuts_nsp.h)
         else if (stat(dir, &ist) || !(S_ISDIR(ist.st_mode) || S_ISREG(ist.st_mode))) bad = "are missing: neither a folder nor a RomFS image";
         else if (S_ISREG(ist.st_mode) && !(g_mnt[s].img = img_open(dir))) bad = "are not a complete RomFS image";
+        else if (S_ISDIR(ist.st_mode) && o2n_is_pack(dir) && !(g_mnt[s].img = img_open(dir))) bad = "are not a complete packed RomFS (the log line above says why)";   // GANUPI
         if (bad && soft) {
             // PEANUTS begin: clear tentative slot fields so a failed soft mount does not leak the slot
             g_mnt[s].name[0] = 0; g_mnt[s].mount_refs = 0; g_mnt[s].overlay[0] = 0;
@@ -802,7 +810,7 @@ static void romfs_tables(const char *dir, size_t *ndir, size_t *dbytes, size_t *
 static size_t romfs_work_size(const char *dir) {
     size_t ndir = 1, dbytes = 0x18, nfile = 0, fbytes = 0;   // the root directory has an entry with an empty name
     struct stat st;
-    if (nup_is_spec(dir) || pn_nsp_is_spec(dir) || (!stat(dir, &st) && S_ISREG(st.st_mode))) {   // PEANUTS: or a dump spec (peanuts_nsp.h)
+    if (nup_is_spec(dir) || pn_nsp_is_spec(dir) || (!stat(dir, &st) && S_ISREG(st.st_mode)) || o2n_is_pack(dir)) {   // PEANUTS: or a dump spec (peanuts_nsp.h); GANUPI: or a packed RomFS
         romfs_img *m = img_open(dir);
         if (!m) return 0x1000;
         for (uint64_t k = 1; k < m->n; k++) {
@@ -847,7 +855,7 @@ int dm_aoc_usable(int index) {
         LOG("[RED] aoc: add-on content %d in DM_AOC_DIR=%s is neither a folder, a RomFS image nor a .nup that is there: the game runs without it", index, base ? base : "unset");
         return 0;
     }
-    if (nup_is_spec(dir) || pn_nsp_is_spec(dir) || (!stat(dir, &st) && S_ISREG(st.st_mode))) {   // PEANUTS: or a dump spec (peanuts_nsp.h)
+    if (nup_is_spec(dir) || pn_nsp_is_spec(dir) || (!stat(dir, &st) && S_ISREG(st.st_mode)) || o2n_is_pack(dir)) {   // PEANUTS: or a dump spec (peanuts_nsp.h); GANUPI: or a packed RomFS
         romfs_img *m = img_open(dir);   // a red line says why when it does not open
         if (!m) { LOG("[RED] aoc: add-on content %d (%s) cannot be read (the line above says why): the game runs without it", index, dir); return 0; }
         romfs_image_close(m);
@@ -1387,6 +1395,8 @@ static int64_t img_serve(romfs_img *img, int64_t k, const char *path) {
             }
         } else if (ent->flags & IMG_ENT_NSP) {   // PEANUTS: a file of a dump image has no bytes at the image's descriptor (peanuts_nsp.h)
             got_header = pn_nsp_read(img, ent, 0, h, 4);
+        } else if (o2n_is_image(img)) {   // GANUPI: a packed RomFS: the file's bytes are in its parts
+            got_header = o2n_read(img, h, 4, ent->a);
         } else {
             got_header = romfs_image_read(img->fd, h, 4, (off_t)ent->a);
         }
@@ -1465,7 +1475,7 @@ HLE_FORCE("_ZN2nn2fs8OpenFileEPNS0_10FileHandleEPKci", "fsp-srv → open(2)", Re
 }
 HLE_FORCE("_ZN2nn2fs8ReadFileEPmNS0_10FileHandleElPvm", "fsp-srv → pread(2)", Result, h_fs_ReadFile, size_t *out, uint64_t h, int64_t off, void *buf, size_t sz) { dm_thread_service_request(); h = FH_IN(h);
     if (!h) { *out = 0; return RES_FAIL; }   // a file handle is an fd; 0 is stdin and never a file the game opened: the null handle the game keeps using after a failed open
-    size_t got = 0; int reprep = 0, fd = (int)h; int64_t base = 0;
+    size_t got = 0; int reprep = 0, fd = (int)h; int64_t base = 0; const romfs_img *parts = NULL;   // parts: GANUPI, a packed RomFS (o2n_pack.h)
     int img_si __attribute__((cleanup(img_ref_cleanup))) = -1;   // PEANUTS: detached image slot ref
     if (IMG_H(h)) {   // an image entry: read the image's descriptor at the entry's offset, never past its end
         // PEANUTS begin: use detached image slot g_imgs[img_si] without g_path_lock
@@ -1485,7 +1495,7 @@ HLE_FORCE("_ZN2nn2fs8ReadFileEPmNS0_10FileHandleElPvm", "fsp-srv → pread(2)", 
             }
             *out = n; fs_stat_note(1, f0, n); return RES_OK;
         }
-        fd = m->fd; base = (int64_t)x->a;
+        fd = m->fd; base = (int64_t)x->a; if (o2n_is_image(m)) parts = m;
         sz = off < 0 || (uint64_t)off >= x->b ? 0 : (size_t)(x->b - off) < sz ? (size_t)(x->b - off) : sz;
         if (x->flags & IMG_ENT_ZSTD) {   // a compressed NUP file: its decompressed bytes, held by the open (one more reference for this read, in case the game reads a closed handle)
             char why[200] = ""; uint64_t f0 = now_ns();
@@ -1518,7 +1528,9 @@ HLE_FORCE("_ZN2nn2fs8ReadFileEPmNS0_10FileHandleElPvm", "fsp-srv → pread(2)", 
     uint64_t fst0 = now_ns();
     dm_guest_write_prepare(buf, sz);   // The destination may be a texture pool page write-protected by the graphics layer: a kernel write to a read-only page returns EFAULT instead of page-faulting, so unprotect and mark dirty first
     while (got < sz) {
-        ssize_t r = pread(fd, (uint8_t *)buf + got, sz - got, base + off + got);
+        int64_t at = base + off + (int64_t)got; size_t want = sz - got;
+        if (parts) fd = o2n_part(parts, &at, &want);   // GANUPI: the part this byte is in; a read that crosses into the next one goes on there
+        ssize_t r = pread(fd, (uint8_t *)buf + got, want, at);
         if (r < 0) { if (errno == EINTR) continue;
             // The graphics layer write-protects tracked pages again after each upload (nvn_dirty.c), so a page made writable above can be read-only again by the time pread
             // writes it: a plain write would fault into the tracker's handler, a system call gets EFAULT. Prepare the rest again (unprotect, mark dirty) and read on. Monster Train 2
