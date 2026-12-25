@@ -62,6 +62,8 @@ public final class SmoothJvmTest {
                 PlayerWords.frameGen("-1 no Lossless.dll (the launcher looks in Documents/Emulation/bios, Switch2 and the app's files; or pick it in the launcher)"));
         eq("Now: this phone's GPU cannot run it.", PlayerWords.frameGen("-1 the GPU lacks shaderFloat16"));
         eq("Now: your Lossless.dll could not be read. Pick it again in Settings.", PlayerWords.frameGen("-1 /storage/emulated/0/Lossless.dll: bad header"));
+        eq("Now: this Lossless.dll version does not work on Android. Pick the one of Lossless Scaling 3.2.2 in Settings.",
+                PlayerWords.frameGen("-1 /data/user/0/x/files/lsfg/Lossless.dll: the DLL lacks the frame generation shaders (another Lossless Scaling version?)"));
         eq("Now: could not start. Share log has the details.", PlayerWords.frameGen("-1 the frame generation chain could not be made (see the [RED] lines)"));
         eq("Now: not in this version of the app.", PlayerWords.frameGen("-1 not in this build (built without NX_LSFG)"));
         eq("Now: not in this version of the app.", PlayerWords.frameGen("-2 not in this host"));

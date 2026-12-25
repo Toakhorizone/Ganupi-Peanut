@@ -147,8 +147,9 @@ Yes, both.
 
 **Frame generation** (Settings › Graphics) adds frames between the game's own. On a Snapdragon 8 Elite Gen 5 the processor makes them
 (**Made by**: **Snapdragon**) and nothing else is needed. Elsewhere it needs your own `Lossless.dll` from Lossless Scaling, which is
-never part of the app. The app looks for it in `Documents/Emulation/bios`, `Switch2`, `Download` and its own files; **Pick Lossless.dll**
-chooses it by hand. In the same sheet: **Add frames between the game's own** turns it on, **Target frame rate** is **Fixed**, **60**, **90** or **120**,
+never part of the app. It must be the file of Lossless Scaling 3.2.2: 3.3.0 no longer has its shaders in a form Android can run (the ones
+the app uses are the same in both). The app looks for it in `Documents/Emulation/bios`, `Switch2`, `Download`, `Nintendo/Ganupi`, `Firmware`
+and its own files; **Pick Lossless.dll** chooses it by hand. In the same sheet: **Add frames between the game's own** turns it on, **Target frame rate** is **Fixed**, **60**, **90** or **120**,
 **Frames per game frame** (with **Fixed**) is **2x**, **3x** or **4x**, and **Motion estimation resolution** (lower is faster) goes from 25%
 to 100%. The quick menu's **Performance** tab has the same rows while you play.
 

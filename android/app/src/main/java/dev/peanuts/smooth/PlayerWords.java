@@ -55,6 +55,7 @@ public final class PlayerWords {
         if (why.startsWith("the GPU lacks")) return "Now: this phone's GPU cannot run it.";
         if (why.startsWith("the frame generation chain could not be made")) return "Now: could not start. Share log has the details.";
         if (code.equals("-2") || why.startsWith("not in this build") || why.startsWith("not in this host")) return "Now: not in this version of the app.";
+        if (code.equals("-1") && why.contains("lacks the frame generation shaders")) return "Now: this Lossless.dll version does not work on Android. Pick the one of Lossless Scaling 3.2.2 in Settings.";   // GANUPI
         if (code.equals("-1") && why.contains("Lossless.dll")) return "Now: your Lossless.dll could not be read. Pick it again in Settings.";
         if (code.equals("0") && why.isEmpty()) return "Now: not running yet.";
         return null;

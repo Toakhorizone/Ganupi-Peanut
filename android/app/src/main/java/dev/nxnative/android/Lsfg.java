@@ -27,7 +27,8 @@ final class Lsfg {
     private Lsfg() {}
 
     /** The places looked in, in order; then the app's own folders */
-    static final String[] KNOWN = {"/storage/emulated/0/Documents/Emulation/bios/Lossless.dll", "/storage/emulated/0/Switch2/Lossless.dll", "/storage/emulated/0/Download/Lossless.dll"};
+    static final String[] KNOWN = {"/storage/emulated/0/Documents/Emulation/bios/Lossless.dll", "/storage/emulated/0/Switch2/Lossless.dll", "/storage/emulated/0/Download/Lossless.dll",
+            "/storage/emulated/0/Nintendo/Ganupi/Lossless.dll", "/storage/emulated/0/Firmware/Lossless.dll"};   // GANUPI: the last two
     static final int[] MULTS = {2, 3, 4}, TARGETS = {0, 60, 90, 120}, FLOWS = {25, 50, 75, 100};
 
     static File privateCopy(Context c) { return new File(c.getFilesDir(), "lsfg/Lossless.dll"); }
@@ -50,15 +51,10 @@ final class Lsfg {
     static int engine(Context c) { return snapdragonChip() ? prefs(c).getInt("fg_engine", SNAPDRAGON) : LOSSLESS; }
     static boolean snapdragon(Context c) { return engine(c) == SNAPDRAGON; }
     /** Everything it needs is there */
-    static boolean ready(Context c) { return snapdragon(c) || privateCopy(c).isFile(); }
+    static boolean ready(Context c) { return snapdragon(c) || LsfgDll.check(privateCopy(c)) == LsfgDll.OK; }
 
     /** Where the DLL in use came from (for the main screen and the log) */
     static String note = "";
-
-    private static boolean looksLikeDll(File f) {
-        if (!f.isFile() || f.length() < 100_000) return false;
-        try (InputStream in = new FileInputStream(f)) { return in.read() == 'M' && in.read() == 'Z'; } catch (IOException | SecurityException e) { return false; }
-    }
 
     private static void copy(InputStream in, File to) throws IOException {
         File dir = to.getParentFile();
@@ -71,16 +67,22 @@ final class Lsfg {
         if (!tmp.renameTo(to)) throw new IOException("cannot replace " + to);
     }
 
-    /** The DLL to use: the first known place that has one (copied into private files when the copy differs from it), else an earlier copy. Null = none. */
+    /** The DLL to use: the first known place that has one with shaders the host can run (GANUPI: LsfgDll; copied into private files when the copy differs from it), else an earlier copy. Null = none. */
     static File find(Context c) {
         File copy = privateCopy(c);
         File ext = c.getExternalFilesDir(null);
+        String passed = null;   // GANUPI: a DLL without usable shaders
         String[] where = ext != null ? new String[KNOWN.length + 1] : KNOWN;
         if (ext != null) { System.arraycopy(KNOWN, 0, where, 0, KNOWN.length); where[KNOWN.length] = new File(ext, "Lossless.dll").getPath(); }
         for (String p : where) {
             File f = new File(p);
-            if (!looksLikeDll(f)) continue;
+            if (!f.isFile()) continue;
             try {
+                // GANUPI: the copy already made from this very file is not read again
+                boolean same = copy.isFile() && copy.length() == f.length() && copy.lastModified() == f.lastModified();
+                int k = LsfgDll.check(same ? copy : f);
+                if (k == LsfgDll.NO_SPIRV && passed == null) passed = p;
+                if (k != LsfgDll.OK) continue;
                 if (!copy.isFile() || copy.length() != f.length() || copy.lastModified() != f.lastModified()) {
                     try (InputStream in = new FileInputStream(f)) { copy(in, copy); }
                     copy.setLastModified(f.lastModified());
@@ -91,8 +93,10 @@ final class Lsfg {
                 note = "Lossless.dll at " + p + " could not be copied: " + e.getMessage();
             }
         }
-        if (looksLikeDll(copy)) { note = "Lossless.dll: the copy picked earlier"; return copy; }
-        if (note.isEmpty() || !note.contains("could not")) note = "Lossless.dll not found (looked in Documents/Emulation/bios, Switch2, Download and the app's files)";
+        int own = LsfgDll.check(copy);
+        if (own == LsfgDll.OK) { note = "Lossless.dll: the copy picked earlier"; return copy; }
+        if (own == LsfgDll.NO_SPIRV || passed != null) { note = "Lossless.dll" + (passed != null ? " at " + passed : "") + ": " + LsfgDll.WHY_NO_SPIRV; return null; }   // GANUPI
+        if (note.isEmpty() || !note.contains("could not")) note = "Lossless.dll not found (looked in Documents/Emulation/bios, Switch2, Download, Nintendo/Ganupi, Firmware and the app's files)";
         return null;
     }
 
@@ -100,9 +104,13 @@ final class Lsfg {
     static String install(Context c, Uri uri) {
         try (InputStream in = c.getContentResolver().openInputStream(uri)) {
             if (in == null) return "cannot open " + uri;
-            copy(in, privateCopy(c));
+            // GANUPI: looked at before it takes the place of a copy that works
+            File picked = new File(privateCopy(c).getPath() + ".picked");
+            copy(in, picked);
+            int k = LsfgDll.check(picked);
+            if (k != LsfgDll.OK) { picked.delete(); return k == LsfgDll.NO_SPIRV ? LsfgDll.WHY_NO_SPIRV : "that file is not a Windows DLL"; }
+            if (!picked.renameTo(privateCopy(c))) { picked.delete(); return "cannot replace " + privateCopy(c); }
         } catch (IOException | SecurityException e) { return e.getMessage(); }
-        if (!looksLikeDll(privateCopy(c))) { privateCopy(c).delete(); return "that file is not a Windows DLL"; }
         note = "Lossless.dll: picked by hand";
         return null;
     }

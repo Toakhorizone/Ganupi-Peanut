@@ -70,7 +70,23 @@ public final class LauncherJvmTest {
         review3(new File(t, "review3"));
         migrate(new File(t, "migrate"));
         beforeNewBuild(new File(t, "before-new-build"));   // PEANUTS: issue #514
+        lossless();   // GANUPI
         System.out.println("ok " + n);
+    }
+
+    /** GANUPI: a Lossless.dll is usable when it holds the 25 SPIR-V shaders the host needs (3.2.2), not when it has DirectX code alone (3.3.0) */
+    static void lossless() throws IOException {
+        check(dll(25, 200_000, 4) == LsfgDll.OK, "25 SPIR-V modules: usable");
+        check(dll(24, 200_000, 4) == LsfgDll.NO_SPIRV && dll(0, 200_000, 4) == LsfgDll.NO_SPIRV, "too few, none: a DLL without usable shaders");
+        check(dll(25, 200_000, 65_532) == LsfgDll.OK, "headers across the read buffer's end are found");
+        check(LsfgDll.scan(new java.io.ByteArrayInputStream(new byte[200_000])) == LsfgDll.NOT_DLL && LsfgDll.scan(new java.io.ByteArrayInputStream(new byte[2])) == LsfgDll.NOT_DLL, "not a DLL");
+    }
+    private static int dll(int modules, int step, int first) throws IOException {
+        byte[] b = new byte[first + modules * step + 200_000];
+        b[0] = 'M'; b[1] = 'Z';
+        for (int i = 0; i < modules; i++) { int o = first + i * step; b[o] = 3; b[o + 1] = 2; b[o + 2] = 0x23; b[o + 3] = 7; b[o + 5] = 3; b[o + 6] = 1; }
+        // (a stream that gives odd amounts, as a content provider may)
+        return LsfgDll.scan(new java.io.ByteArrayInputStream(b) { @Override public synchronized int read(byte[] to, int off, int len) { return super.read(to, off, Math.min(len, 8191)); } });
     }
 
     static void profiles() throws IOException {
