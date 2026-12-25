@@ -85,7 +85,7 @@ final class GpuDriver {
         else Prefs.of(c).edit().putString(k, v).commit();
     }
 
-    /** The driver a game starts with: its own pick, else the recommended one for this phone (Prefs.recommendedDriver: only one installed here), else the default; null = the
+    /** The driver a game starts with: its own pick, else the recommended one for this phone (Prefs.recommendedDriver: only one installed here; GANUPI: never the system's in place of a picked default), else the default; null = the
      *  system's (also when the picked one was removed) */
     static Info selected(Context c, String titleId) {
         String s = choice(c, titleId);
@@ -119,7 +119,7 @@ final class GpuDriver {
     /** GANUPI: the game's profile recommends the phone's own driver (game.tsv recommend driver=system) and the player picked no other for it: the start does not ask */
     static boolean systemRecommended(Context c, String titleId) {
         String own = choice(c, titleId);
-        return SYSTEM.equals(Prefs.recommendedDriver(c, titleId)) && (own == null || SYSTEM.equals(own));
+        return Prefs.systemRow(c, titleId) && (own == null || SYSTEM.equals(own));
     }
 
     private static List<String> driverFileLines(File file) {

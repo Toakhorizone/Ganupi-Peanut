@@ -133,13 +133,14 @@ final class Recommend {
     }
 
     /**
-     * The driver choice a driver value asks for, among what this phone has: "system" is the system driver (SYSTEM); a VkDriverId is the system driver when it reports that
+     * The driver choice a driver value asks for, among what this phone has: "system" is the system driver (SYSTEM), GANUPI: but nothing (null) where the main screen's pick
+     * (prefer) is an installed driver, which the player chose for every game; a VkDriverId is the system driver when it reports that
      * ID, else an installed driver known to report it (its facts from an earlier readiness check on it), the main screen's pick (prefer) first, then by folder name; null
      * when no driver the phone has is known to report it (the row is then left out)
      */
     static String resolveDriver(String want, Map<String, String> systemFacts, Map<String, Map<String, String>> installed, String prefer) {
         if (want == null) return null;
-        if (want.equals("system")) return SYSTEM;
+        if (want.equals("system")) return prefer != null && installed.containsKey(prefer) ? null : SYSTEM;   // GANUPI: a driver the player picked for every game stays
         if (known(systemFacts) && want.equals(systemFacts.get("driver.id"))) return SYSTEM;
         if (prefer != null && installed.containsKey(prefer) && want.equals(idOf(installed.get(prefer)))) return prefer;
         for (Map.Entry<String, Map<String, String>> e : installed.entrySet()) if (want.equals(idOf(e.getValue()))) return e.getKey();

@@ -66,6 +66,8 @@ public final class RecommendJvmTest {
         inst.put("c-turnip", turnip);
         inst.put("d-unknown", facts());
         check(Recommend.SYSTEM.equals(Recommend.resolveDriver("system", honor, inst, "")), "system");
+        check(Recommend.resolveDriver("system", honor, inst, "c-turnip") == null, "system: not in place of a driver picked for every game");   // GANUPI
+        check(Recommend.SYSTEM.equals(Recommend.resolveDriver("system", honor, inst, "gone")), "system: the pick is no longer installed");
         check(Recommend.SYSTEM.equals(Recommend.resolveDriver("8", honor, inst, "a-qcom")), "the system driver reports the ID: the system driver");
         check("b-turnip".equals(Recommend.resolveDriver("18", honor, inst, "")) && "c-turnip".equals(Recommend.resolveDriver("18", honor, inst, "c-turnip")),
               "an installed driver known to report it, the main screen's pick first");

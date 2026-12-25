@@ -364,6 +364,12 @@ final class Prefs {
         return Recommend.resolveDriver(want, sys, inst, of(c).getString("gpu_driver", ""));
     }
 
+    /** GANUPI: the game's profile has a driver=system row for this phone, whether or not the main screen's pick stands before it (Recommend.resolveDriver) */
+    static boolean systemRow(Context c, String titleId) {
+        Profile p = titleId == null ? null : Profile.of(titleId);
+        return p != null && !p.recommend.isEmpty() && "system".equals(Recommend.driver(Recommend.parse(p.recommend), facts(c, Recommend.SYSTEM)));
+    }
+
     /** The driver choice a game starts with (GpuDriver.selected's): Recommend.SYSTEM or a folder name */
     static String driverChoice(Context c, String titleId) {
         GpuDriver.Info i = GpuDriver.selected(c, titleId);
