@@ -138,7 +138,7 @@ keeps no choice of its own. For a game that started Game owned before 0.1.8 (opt
 `console_mode` applies now when the game can change it while it runs, else at its next start
 (`data.effective`). `second_screen` answers the state after it in `data.second_screen` (`on` or `off`) and
 `data.changed` (false when `on` or `off` asked for what was there already). `controls` answers
-`console_mode` (`docked`, `handheld`, or `fixed` when the game's Resolution sets it), `cap`, `cap_label`,
+`console_mode` (`docked`, `handheld`, or `fixed` when the game's Resolution sets it and for a Switch 2 game), `cap`, `cap_label`,
 `running`, `running_label`, `caps` (every cap of the menu: `value`, `label`, `offered`) and
 `second_screen` (`on`, `off`, or null when there is no second display or the game is not in front).
 

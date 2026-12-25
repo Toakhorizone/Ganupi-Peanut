@@ -45,7 +45,7 @@ public final class ResPresetsJvmTest {
         check(ResPresets.presets(Profile.parse("0400486024DEC000\tx\t0\tu\t131072 main=aa").get(0)).isEmpty(), "an older line has none");
         List<SceneRes.Preset> scenes = SceneRes.presets(p);
         check(scenes.size() == 6 && scenes.get(1).mode.equals("floor") && scenes.get(1).scale == 0.6133 && Double.isNaN(scenes.get(5).scale), "scene rows with scale and mode: " + scenes);
-        check("1280x720".equals(p.windowRow("960x540")) && "1920x1080".equals(p.windowRow("1920x1080")) && "original".equals(p.windowRow("original")), "window rows");
+        check("1280x720".equals(p.windowRow("960x540")) && "1920x1080".equals(p.windowRow("1920x1080")) && "1920x1080".equals(p.windowRow("original")), "window rows");
         check("1280x720".equals(profile("window", "", "").windowRow("1280x720")), "a window_fn game: the value itself");
 
         // The choice in force (ResPresets.current)
@@ -63,7 +63,7 @@ public final class ResPresetsJvmTest {
         check(ResPresets.current(ps, p, scenes, "", true, "1280x720", "360p").equals(ResPresets.ADVANCED), "720p, fixed 0.3125: too far from 0.75 and 0.5");
         check(ResPresets.current(ps, p, scenes, "", true, "1920x1080", "gone").equals(ResPresets.ADVANCED), "a scene the profile lost: as before");
         check(ResPresets.current(ps, p, scenes, "", true, "1920x1080", "old").equals(ResPresets.ADVANCED), "a scene row without a scale matches nothing");
-        check(ResPresets.current(ps, p, scenes, "", true, "original", "").equals(ResPresets.ADVANCED), "Original: no preset");
+        check(ResPresets.current(ps, p, scenes, "", true, "original", "").equals("quality"), "Original on a Switch 2 game: its largest handheld window, so Quality");
         // GANUPI: a set size without a scene choice is the size of the 3D scene, not of the window alone
         List<ResPresets.Preset> fx = ResPresets.parse("quality|Quality|1920x1080|default|0|1920|1080|measured;medium|Balanced|1920x1080|fixed|720|1920|1080|measured;performance|Performance|1280x720|fixed|540|1280|720|measured");
         check(ResPresets.current(fx, p, scenes, "", true, "1280x720", "").equals("medium"), "720p set: the preset that draws the scene at 1280x720");

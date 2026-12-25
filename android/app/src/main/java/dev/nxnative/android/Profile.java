@@ -405,6 +405,19 @@ final class Profile {
     }
 
 
+    // GANUPI begin: a Switch 2 game always runs as a handheld: no docked choice anywhere (ScreenMode.fixed, Resolution's rows)
+    /** A Switch 2 title: its ID begins with 04 (a Switch 1 game's with 01) */
+    static boolean switch2(String titleId) { return titleId != null && titleId.startsWith("04"); }
+
+    /** A Switch 2 game's graphics_scale rows without the console's, "" when no other is left; anything else as it is */
+    static String handheldRows(String titleId, String resolution) {
+        if (!switch2(titleId) || !resolution.startsWith("scale:")) return resolution;
+        List<String> keep = new ArrayList<>();
+        for (String r : resolution.substring(6).split(",")) if (r.endsWith("/handheld")) keep.add(r);
+        return keep.isEmpty() ? "" : "scale:" + String.join(",", keep);
+    }
+    // GANUPI end
+
     /**
      * Whether Game resolution changes while the game runs (the in-game panel): only for a game with graphics_scale rows, whose host changes the graphics scale and operation mode
      * live and posts the console's notifications (Native.graphicsModeSet). A window_fn game's window size is written into its code at load (loader.c): it applies at the next start.
@@ -496,8 +509,8 @@ final class Profile {
     /** The graphics_scale row a choice takes ("WxH=scale/mode"): its own, else the largest that fits in it, else the smallest; null without rows */
     private String scalePick(String choice) {
         if (!resolution.startsWith("scale:")) return null;
-        String hit = null, fit = null, least = null;
-        long fitPx = -1, leastPx = Long.MAX_VALUE;
+        String hit = null, fit = null, least = null, most = null;
+        long fitPx = -1, leastPx = Long.MAX_VALUE, mostPx = -1;
         int[] want = size(choice);
         for (String r : resolution.substring(6).split(",")) {
             int eq = r.indexOf('='), sl = r.indexOf('/');
@@ -505,11 +518,13 @@ final class Profile {
             String c = r.substring(0, eq);
             if (c.equals(choice)) { hit = r; break; }
             int[] s = size(c);
+            if (s != null && (long) s[0] * s[1] > mostPx) { most = r; mostPx = (long) s[0] * s[1]; }
             if (s == null || want == null) continue;
             long px = (long) s[0] * s[1];
             if (s[0] <= want[0] && s[1] <= want[1] && px > fitPx) { fit = r; fitPx = px; }
             if (px < leastPx) { least = r; leastPx = px; }
         }
+        if (hit == null && want == null && switch2(titleId)) return most;   // GANUPI: Original on a Switch 2 game: its largest handheld size, never the console's
         return hit != null ? hit : fit != null ? fit : least;
     }
 
@@ -544,7 +559,7 @@ final class Profile {
             Profile p = new Profile(c[0], c[1].isEmpty() ? c[0] : c[1], total, c[3], c[4], c.length > 5 ? c[5] : "", c.length > 6 ? c[6] : "");
             p.delta = c.length > 7 ? c[7] : "";
             p.stamp = c.length > 8 ? c[8] : "";
-            p.resolution = c.length > 9 ? c[9] : "";
+            p.resolution = handheldRows(p.titleId, c.length > 9 ? c[9] : "");   // GANUPI: a Switch 2 game: its handheld rows alone
             p.romfsChecks = c.length > 10 ? c[10] : "";
             if (c.length > 11 && !c[11].isEmpty()) p.gpuTs = c[11];
             p.window = c.length > 12 ? c[12] : "";

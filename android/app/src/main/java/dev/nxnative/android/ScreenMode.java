@@ -47,8 +47,12 @@ final class ScreenMode {
     /** The mode a game has when nothing is chosen for it */
     static int own(String id) { return handheld(id) || preferHandheld(id, "always") ? 1 : 0; }
 
+    /** GANUPI: a Switch 2 game always runs as a handheld; Docked is a choice for Switch 1 games */
+    static final String SWITCH2 = "Handheld: always, for a Switch 2 game";
+
     /** null: the player chooses; "": no row (the game's Resolution sets the mode); else the text of a row that cannot be changed */
     static String fixed(String id) {
+        if (Profile.switch2(id)) return SWITCH2;   // GANUPI
         Profile p = Profile.of(id);
         if (p != null && p.resolution.startsWith("scale:")) return "";
         if (handheld(id) && !free(id)) return "Handheld: this game needs it (touch or pointer)";
@@ -77,6 +81,11 @@ final class ScreenMode {
 
     /** The host's line (DM_OPMODE: 1 console, 0 handheld): none for a fixed game, nor when the choice is the profile's own mode */
     static void env(Context c, String id, List<String> env) {
+        if (Profile.switch2(id)) {   // GANUPI: a game with graphics_scale rows gets the line from its Resolution (Profile.resolutionEnv)
+            Profile p = Profile.of(id);
+            if (!handheld(id) && (p == null || !p.resolutionLive())) env.add("DM_OPMODE=0");
+            return;
+        }
         if (fixed(id) != null) return;
         int m = mode(c, id);
         if (m != profile(id)) env.add("DM_OPMODE=" + (1 - m));

@@ -178,7 +178,8 @@ tab. It changes at once, as when a Switch leaves its dock, and is kept for that 
 scene or their next start.
 
 A few games are fixed to Handheld because they need the touch screen or the pointer: their row says **Handheld: this game needs it (touch or
-pointer)**. Games whose own **Resolution** sets the mode have no Console mode row.
+pointer)**. Switch 2 games always run in Handheld, whatever Settings say: their row says so, and their **Resolution** offers the handheld sizes
+only. Games whose own **Resolution** sets the mode have no Console mode row.
 
 ### Resolution, Resolution scale, Output resolution: which is which?
 

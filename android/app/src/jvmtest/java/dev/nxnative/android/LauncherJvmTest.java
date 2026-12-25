@@ -95,24 +95,24 @@ public final class LauncherJvmTest {
         Profile win = Profile.parse("040074A01BF12000\tD\t0\tx\t\t\t\t\t\twindow").get(0);
         check(win.hasResolution() && win.resolutionEnv("1280x720").equals(List.of("DM_WINDOW_SIZE=1280x720"))
                 && win.resolutionEnv("original").equals(List.of("DM_WINDOW_SIZE=original")), "window_fn: DM_WINDOW_SIZE as before: " + win.resolutionEnv("original"));
-        Profile sc = Profile.parse("0400C3F00006E000\tM\t0\tx\t\t\t\t\t\tscale:1920x1080=0/handheld,1280x720=2/handheld").get(0);
+        Profile sc = Profile.parse("0100C3F00006E000\tM\t0\tx\t\t\t\t\t\tscale:1920x1080=0/handheld,1280x720=2/handheld").get(0);
         check(sc.hasResolution() && sc.resolutionEnv("1920x1080").equals(List.of("DM_GRAPHICS_SCALE=0", "DM_OPMODE=0"))
                 && sc.resolutionEnv("1280x720").equals(List.of("DM_GRAPHICS_SCALE=2", "DM_OPMODE=0")), "graphics_scale rows: " + sc.resolutionEnv("1280x720"));
         check(sc.resolutionEnv("original").isEmpty(), "Original without a row: the game's own");
         check(sc.resolutionEnv("2560x1440").equals(List.of("DM_GRAPHICS_SCALE=0", "DM_OPMODE=0")), "a size without a row: the largest row that fits (1080p): " + sc.resolutionEnv("2560x1440"));
         check(sc.resolutionEnv("960x540").equals(List.of("DM_GRAPHICS_SCALE=2", "DM_OPMODE=0")) && sc.resolutionEnv("848x480").equals(List.of("DM_GRAPHICS_SCALE=2", "DM_OPMODE=0")),
                 "a size below every row: the smallest row (720p): " + sc.resolutionEnv("848x480"));
-        Profile sc4 = Profile.parse("0400486024DEC000\tO\t0\tx\t\t\t\t\t\tscale:original=1/console,2560x1440=1/console,1920x1080=0/handheld,1280x720=2/handheld").get(0);
+        Profile sc4 = Profile.parse("0100486024DEC000\tO\t0\tx\t\t\t\t\t\tscale:original=1/console,2560x1440=1/console,1920x1080=0/handheld,1280x720=2/handheld").get(0);
         check(sc4.resolutionEnv("2560x1440").equals(List.of("DM_GRAPHICS_SCALE=1", "DM_OPMODE=1")) && sc4.resolutionEnv("original").equals(List.of("DM_GRAPHICS_SCALE=1", "DM_OPMODE=1"))
                 && sc4.resolutionEnv("960x540").equals(List.of("DM_GRAPHICS_SCALE=2", "DM_OPMODE=0")), "four rows: " + sc4.resolutionEnv("960x540"));
-        check(Profile.parse("0400C3F00006E000\tM\t0\tx\t\t\t\t\t\tscale:original=1/console").get(0).resolutionEnv("original").equals(List.of("DM_GRAPHICS_SCALE=1", "DM_OPMODE=1")), "console");
+        check(Profile.parse("0100C3F00006E000\tM\t0\tx\t\t\t\t\t\tscale:original=1/console").get(0).resolutionEnv("original").equals(List.of("DM_GRAPHICS_SCALE=1", "DM_OPMODE=1")), "console");
         // While the game runs (the in-game panel, Native.graphicsModeSet): the same row as {scale, mode}; Original without a row {-1, -1}, the game's own; none for window games
         check(sc.resolutionLive() && java.util.Arrays.equals(sc.resolutionLive("1280x720"), new int[] {2, 0}) && java.util.Arrays.equals(sc.resolutionLive("2560x1440"), new int[] {0, 0})
                 && java.util.Arrays.equals(sc.resolutionLive("848x480"), new int[] {2, 0}) && java.util.Arrays.equals(sc.resolutionLive("original"), new int[] {-1, -1}),
                 "live graphics_scale rows: " + java.util.Arrays.toString(sc.resolutionLive("original")));
         check(java.util.Arrays.equals(sc4.resolutionLive("original"), new int[] {1, 1}) && java.util.Arrays.equals(sc4.resolutionLive("1920x1080"), new int[] {0, 0}), "live, four rows");
         // The two-choice form (Profile.modes): one console row and one handheld row, both sizes, give Docked and Handheld; any other set of rows keeps the phone sizes
-        Profile fe = Profile.parse("04007EF01F8AE000\tF\t0\tx\t\t\t\t\t\tscale:2048x1152=1/console,1920x1080=0/handheld").get(0);
+        Profile fe = Profile.parse("01007EF01F8AE000\tF\t0\tx\t\t\t\t\t\tscale:2048x1152=1/console,1920x1080=0/handheld").get(0);
         check(java.util.Arrays.equals(fe.modes(), new String[] {"2048x1152", "1920x1080"}) && fe.modeLabel(0).equals("Docked (1152p)") && fe.modeLabel(1).equals("Handheld (1080p)"),
                 "two rows, docked and handheld: " + java.util.Arrays.toString(fe.modes()));
         check(fe.resolutionEnv(fe.modes()[0]).equals(List.of("DM_GRAPHICS_SCALE=1", "DM_OPMODE=1")) && fe.resolutionEnv(fe.modes()[1]).equals(List.of("DM_GRAPHICS_SCALE=0", "DM_OPMODE=0"))
@@ -130,13 +130,21 @@ public final class LauncherJvmTest {
             check(fe.modeOf(stored) == picks[k] && java.util.Arrays.equals(fe.resolutionLive(stored), live[k])
                     && fe.resolutionEnv(stored).equals(List.of("DM_GRAPHICS_SCALE=" + live[k][0], "DM_OPMODE=" + live[k][1])), "pick " + k + ": " + stored);
         }
-        check(Profile.parse("04007EF01F8AE000\tF\t0\tx\t\t\t\t\t\tscale:1920x1080=0/handheld,2048x1152=1/console").get(0).modeOf("2048x1152") == 0, "the rows in either order");
+        check(Profile.parse("01007EF01F8AE000\tF\t0\tx\t\t\t\t\t\tscale:1920x1080=0/handheld,2048x1152=1/console").get(0).modeOf("2048x1152") == 0, "the rows in either order");
         check(sc.modes() == null && sc4.modes() == null && win.modes() == null && l.get(0).modes() == null && sc.modeLabel(0) == null && sc.modeOf("1920x1080") == -1
-                && Profile.parse("0400C3F00006E000\tM\t0\tx\t\t\t\t\t\tscale:2560x1440=1/console,1920x1080=0/handheld,1280x720=2/handheld").get(0).modes() == null
-                && Profile.parse("0400C3F00006E000\tM\t0\tx\t\t\t\t\t\tscale:original=1/console,1920x1080=0/handheld").get(0).modes() == null
-                && Profile.parse("0400C3F00006E000\tM\t0\tx\t\t\t\t\t\tscale:2560x1440=1/handheld,1920x1080=0/handheld").get(0).modes() == null,
+                && Profile.parse("0100C3F00006E000\tM\t0\tx\t\t\t\t\t\tscale:2560x1440=1/console,1920x1080=0/handheld,1280x720=2/handheld").get(0).modes() == null
+                && Profile.parse("0100C3F00006E000\tM\t0\tx\t\t\t\t\t\tscale:original=1/console,1920x1080=0/handheld").get(0).modes() == null
+                && Profile.parse("0100C3F00006E000\tM\t0\tx\t\t\t\t\t\tscale:2560x1440=1/handheld,1920x1080=0/handheld").get(0).modes() == null,
                 "three rows, an original row, two handheld rows, window_fn and none: the phone sizes");
         check(!win.resolutionLive() && win.resolutionLive("1280x720") == null && !l.get(0).resolutionLive(), "window_fn and none: not live (the next start)");
+        // GANUPI: a Switch 2 game (04...) always runs as a handheld: its console rows are not there, Original takes the largest handheld size, at start and live
+        Profile s2 = Profile.parse("0400486024DEC000\tO\t0\tx\t\t\t\t\t\tscale:original=1/console,2560x1440=1/console,1920x1080=0/handheld,1280x720=2/handheld").get(0);
+        for (String w : new String[] {"original", "2560x1440", "1920x1080"})
+            check(s2.resolutionEnv(w).equals(List.of("DM_GRAPHICS_SCALE=0", "DM_OPMODE=0")) && java.util.Arrays.equals(s2.resolutionLive(w), new int[] {0, 0}), "Switch 2, " + w + ": " + s2.resolutionEnv(w));
+        check(s2.resolutionEnv("1280x720").equals(List.of("DM_GRAPHICS_SCALE=2", "DM_OPMODE=0")) && !s2.resolution.contains("console"), "Switch 2, 720p: " + s2.resolution);
+        check(Profile.parse("04007EF01F8AE000\tF\t0\tx\t\t\t\t\t\tscale:2048x1152=1/console,1920x1080=0/handheld").get(0).modes() == null, "Switch 2: no Docked beside Handheld");
+        check(Profile.parse("0400C3F00006E000\tM\t0\tx\t\t\t\t\t\tscale:original=1/console").get(0).resolution.isEmpty() && win.resolution.equals("window"), "Switch 2: console rows alone leave none; a window game keeps its sizes");
+        check(Profile.switch2("0400486024DEC000") && !Profile.switch2("0100F2C0115B6000") && !Profile.switch2(null), "which titles are Switch 2 games");
         // The default frame limit (build.gradle fpsLimitOf, the 16th column): game.tsv fps_limit, 0 without the column, an empty one or a bad value
         Profile lim = Profile.parse("0400486024DEC000\tO\t0\tx\t\t\t\t\t\t\t\t\t\t\t\t30").get(0);
         check(lim.fpsLimit == 30 && !lim.decoupled && !lim.drs, "fps_limit column: " + lim.fpsLimit);
