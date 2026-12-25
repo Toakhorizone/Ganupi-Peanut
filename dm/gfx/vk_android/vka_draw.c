@@ -2138,7 +2138,7 @@ static int stage_writes(const vka_dstate *d, int st, const vka_shader *sh, const
                 if (!v && !V.null_desc) { VRED_ONCE("an unbound image of shape %#x and no null descriptors: the draw is skipped", r[i].dim); g_skip_dev[VKS_FEATURE]++; return 0; }
             }
             if (r[i].desc == VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER || r[i].desc == VK_DESCRIPTOR_TYPE_SAMPLER) {
-                s = sid ? vka_samp_id_rec(sid, fmt) : VK_NULL_HANDLE;   // PEANUTS: a separate sampler has no associated view (fmt remains UNDEFINED)
+                s = sid ? vka_samp_id_rec(sid, fmt, r[i].desc != VK_DESCRIPTOR_TYPE_SAMPLER && vka_tex_id_is_rect(r[i].tid)) : VK_NULL_HANDLE;   // PEANUTS: a separate sampler has no associated view (fmt remains UNDEFINED)
                 if (!s) s = vka_samp_default();
             }
             *ii = (VkDescriptorImageInfo){s, v, lay};
@@ -2428,6 +2428,12 @@ static int rs_fetch_each(const vka_shader *s, int st) {
     return 1;
 }
 static void rs_fetch_fix(vka_shader *const sh[VKA_NSTAGE], const vka_dstate *d) {
+    // GANUPI: a texture sampled at texel coordinates (RECTANGLE) is at 1x: the shader names the game's texels, and a sampler has no factor for them
+    if (vka_tex_rect_any()) for (int st = 0; st < VKA_NSTAGE; st++) if (sh[st] && !(st == 1 && d->rast_discard)) for (int i = 0; i < g_wk.n[st]; i++) {
+        const vka_res *r = &g_wk.r[st][i]; if (r->what != VKA_R_TEX || !r->tid || !vka_tex_id_is_rect(r->tid)) continue;
+        vka_img *im = vka_tex_id_img(r->tid, g_cb); if (!im || !im->rsc) continue;
+        vka_rp_end(); vka_rs_st.ctx_key = sh[st]->key; if (!vka_tex_rs_down(im, g_cb, RS_WHY_FETCH_MIX)) vka_rs_st.skip++; vka_rs_st.ctx_key = 0;
+    }
     for (int st = 0; st < VKA_NSTAGE; st++) {
         const vka_shader *s = sh[st]; if (!s || !s->rs_fetch || (st == 1 && d->rast_discard)) continue;
         if (rs_fetch_each(s, st)) continue;   // GANUPI

@@ -224,6 +224,20 @@ static void push_split_install(void) {   // before vka_enc_install, after desc_l
     VLOG("push descriptors: an empty push after an allocated set (DM_VK_PUSH_SPLIT=0: none)");
 }
 // PEANUTS end
+// GANUPI: the driver's own words on an error (VK_EXT_debug_utils, errors only). A submission that returns VK_ERROR_DEVICE_LOST says nothing of why: Turnip loses the device
+// for a GPU fault and for a submit call the kernel refused alike ("submit failed: Cannot allocate memory"), and its text goes to a debug messenger only. The first 16 are
+// logged; no other severity is asked for, so the driver formats nothing in normal play. DM_VK_DRIVER_ERRORS=0 (at start): no messenger
+static VKAPI_ATTR VkBool32 VKAPI_CALL driver_error(VkDebugUtilsMessageSeverityFlagBitsEXT sev, VkDebugUtilsMessageTypeFlagsEXT type, const VkDebugUtilsMessengerCallbackDataEXT *d, void *u) {
+    (void)sev; (void)type; (void)u; static _Atomic int n;
+    if (atomic_fetch_add(&n, 1) < 16) VRED("the driver says: %s", d && d->pMessage ? d->pMessage : "(nothing)");
+    return VK_FALSE;
+}
+static void driver_errors_on(void) {
+    PFN_vkCreateDebugUtilsMessengerEXT mk = (PFN_vkCreateDebugUtilsMessengerEXT)vk.vkGetInstanceProcAddr(V.inst, "vkCreateDebugUtilsMessengerEXT"); if (!mk) return;
+    VkDebugUtilsMessengerCreateInfoEXT ci = {VK_STRUCTURE_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT, .messageSeverity = VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT,
+        .messageType = VK_DEBUG_UTILS_MESSAGE_TYPE_GENERAL_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT, .pfnUserCallback = driver_error};
+    VkDebugUtilsMessengerEXT m; VkResult r = mk(V.inst, &ci, NULL, &m); if (r) VLOG("the driver's error messages: vkCreateDebugUtilsMessengerEXT %d", r);
+}
 static int init_once(void) {
     void *lib = vka_driver_open();   // DM_VK_DRIVER: a custom driver through libadrenotools (vka_driver.c); NULL = the system's
     if (!lib) lib = dlopen("libvulkan.so", RTLD_NOW | RTLD_LOCAL);
@@ -237,6 +251,8 @@ static int init_once(void) {
     VkExtensionProperties *ie = calloc(ne ? ne : 1, sizeof *ie); vk.vkEnumerateInstanceExtensionProperties(NULL, &ne, ie);
     const char *iext[4]; uint32_t niext = 0;
     if (has_ext(ie, ne, VK_KHR_SURFACE_EXTENSION_NAME) && has_ext(ie, ne, VK_KHR_ANDROID_SURFACE_EXTENSION_NAME)) { iext[niext++] = VK_KHR_SURFACE_EXTENSION_NAME; iext[niext++] = VK_KHR_ANDROID_SURFACE_EXTENSION_NAME; V.has_android_surface = 1; }
+    const char *der = getenv("DM_VK_DRIVER_ERRORS"); int derr = (!der || atoi(der)) && has_ext(ie, ne, VK_EXT_DEBUG_UTILS_EXTENSION_NAME);   // GANUPI
+    if (derr) iext[niext++] = VK_EXT_DEBUG_UTILS_EXTENSION_NAME;
     free(ie);
     const char *layer = "VK_LAYER_KHRONOS_validation"; uint32_t nlayer = 0;
     const char *ve = getenv("DM_VK_VALIDATE");
@@ -251,6 +267,7 @@ static int init_once(void) {
                                 .enabledLayerCount = nlayer, .ppEnabledLayerNames = &layer};
     VkResult r = vk.vkCreateInstance(&ici, NULL, &V.inst);
     if (r) { VRED("vkCreateInstance %d", r); return 0; }
+    if (derr) driver_errors_on();   // GANUPI
 #define I(f) vk.f = (PFN_##f)vk.vkGetInstanceProcAddr(V.inst, #f);
     VKA_INSTANCE_FNS(I)
 #undef I

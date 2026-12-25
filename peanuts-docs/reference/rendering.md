@@ -2011,6 +2011,14 @@ On the Retroid Pocket Flip 2, PurpleVK T30 (`git-62ac221a33`) reports a 33.11 ns
 - **Check:** `t_android_parts`: a scene with room, one hitch a second, a scene that grows past its period and back, the same scene at 60 fps, a scene on the edge, no GPU times.
 - **Found on:** Breath of the Wild, the plateau at 30 fps, Lenovo TB323FU (Adreno 840, Turnip v27), switched live in turns: 25 → 1 submits a frame, GPU busy 13.5 → 11.1 ms (timestamps), the encoder thread 215 → 181 ms a second, the whole process 1,258 → 1,183 ms a second; recording start to GPU end 17.1 → 21.4 ms. Ori and the Will of the Wisps and Mario Tennis Aces at 60 fps have no such room in play and stay in parts.
 
+### A pass cut while the GPU was still busy on the Vulkan replay
+
+- **Symptom:** (Android) a frame of thousands of draws with 50 queue submits in the `pace cost` line, its main passes ended and opened again every 150 draws, and the encoder thread (`vk-enc`) as busy as the replay thread.
+- **Cause:** a part of 150 draws was submitted whether the GPU waited for it or not ([a frame with room](#a-frame-with-room-cut-into-parts-on-the-vulkan-replay) goes whole; this one has none). A part buys an earlier start on the GPU. While the GPU still runs the part before, it buys nothing, and costs a submission and, in the middle of a pass, a store and a load of its targets.
+- **Fix (Ganupi):** `DM_VK_CHUNK_IDLE` (live, default 1): with the default sizes a part of 150 draws or more is ended once the parts before it have finished, by their timestamps, read without waiting; if they have not, it is asked again 32 draws later, up to 1,200 draws (`vka_parts.h` `vkp_cut`, `vka_exec.c` `gpu_behind`). A slot's queries hold its last use's times until the GPU has run the reset, so a time no newer than that use's end counts as not run yet. `0` cuts every 150 draws, `2` asks only inside a pass. A size set by hand stays.
+- **Check:** `t_android_parts`: an idle GPU gets its part at 150 draws, one busy until draw 700 within 32 draws of that, one always busy at 1,200.
+- **Found on:** [Donkey Kong Bananza](../../dm/games/040074A01BF12000/README.md), the mine at 60 fps, 8,100 draws, Lenovo TB323FU (Adreno 840, Turnip 27.0.0-R4), switched live in turns: 50 → 20 submits a frame, the process's CPU cycles 1.85 → 1.55 billion a second (the encoder thread 0.85 → 0.59), GPU busy by the kernel's counter 75 → 72.5 %, recording start to GPU end the same (14.1 ms). Tears of the Kingdom beneath Hyrule Castle at 60 fps, 1,070 draws: 6.4 → 3.1 submits a frame, frame rate and GPU time the same.
+
 ### A 64 KiB uniform range copied for every 16-byte update
 
 - **Symptom:** (Android) `DM_VK_UB_STATS` counts hundreds of shadows of 64 KiB a frame, and `memcpy` under `ubo_desc` stands out on the replay thread.
@@ -2487,6 +2495,25 @@ On the Retroid Pocket Flip 2, PurpleVK T30 (`git-62ac221a33`) reports a 33.11 ns
 - **Fix:** for every game since 0.1.11 (the profile key `sparse_plain_all off` or `DM_VK_SPARSE_PLAIN_ALL=0` returns a game to the path before; it was the opt-in key `sparse_plain_all on` until then, set by OCTOPATH TRAVELER for its stretched terrain walls, #1047), `storage_mode` tracks any non-`IMAGE`, non-`COMPRESSIBLE` `SPARSE` texture in a CPU-accessible plain pool while `DM_VK_SPARSE_PLAIN_TRACK` is on, and `mirror_mip_storage` / `vka_tex_mirror_mip` mirrors `NVN_TEXTURE_TARGET_2D_ARRAY` per layer and accepts `SPARSE` plain-pool destinations without requiring `tex_flush_upload` (`dm/gfx/vk_android/vka_sparse_plain.h`, checked by `t_android_sparse_plain`).
 - **Found on:** Borderlands 3 Ultimate Edition (`01009970122E4000`, UE 4.20), AYN Odin 2, Turnip 27.0.0-R2.
 <!-- PEANUTS begin -->
+### Copies between block-compressed textures of other block sizes left the target empty (Android)
+
+<!-- GANUPI: an entry of this fork. -->
+- **Symptom:** (Android) black cliffs and roads, trees like torn paper, magenta boards; the log says that a texture copy between two compressed formats "needs a draw".
+- **Cause:** a copy between textures of different block sizes, or between two sizes of picture (`nvnCommandBufferCopyTextureToTexture` of a 512x512 ASTC 8x8 level into a 1024x1024 ASTC 5x5 layer). The Switch filters and writes blocks; `vkCmdCopyImage` copies blocks as they are, a blit cannot write a compressed image, and none can be drawn into. The copy was left out. A game's own files never ask for this; a port that made its textures smaller, while the game still fills its terrain arrays at the old size, asks for it thousands of times.
+- **Fix:** general (`vka_blkscale.h`, `blkscale/blk_scale.comp`). A compute pass samples the source with a linear filter at each target texel, packs every block again (ASTC of any 2D block size: one partition, two end colours on the block's main axis, weights on a grid as large as the block allows; BC6H unsigned: mode 11, one region) into a buffer of 1 MiB at most a step, and `vkCmdCopyBufferToImage` puts the blocks into the target. The targets taken are ASTC LDR (unorm and sRGB) and BC6H unsigned; another format keeps the red line. `scaled block copy N` in the log counts them at powers of two.
+- **Check:** the packed blocks were read back by a GPU's own decoder: flat colours 0.5 of 255 off, gradients 0.6 to 0.8, blocks of two colours 0.3; BC6H within 0.01.
+- **Found on:** [Mario Kart World](../../dm/games/0400C3F00006E000/README.md) 1.0.0 from a port's reduced data, 39.5 million blocks while a scene loads, Lenovo TB323FU (Adreno 840, Turnip 27.0.0-R4), 2026-12-25.
+
+### Rectangle textures read at the corner texel (Android)
+
+<!-- GANUPI: an entry of this fork. -->
+- **Symptom:** (Android) the sky is missing (fog over black) though its dome is drawn, and soft edges of sparks and smoke are gone; the shader fades by the scene's depth.
+- **Cause:** the depth texture is bound through a view of the target `RECTANGLE` (7), which is sampled at texel coordinates (GLSL's `sampler2DRect`). The shader's instruction is an ordinary 2D sample: on the Switch the texture's header says how to read the coordinates. Read as 0 to 1, every coordinate past the first texel is clamped to the last one, so the whole picture got the depth of one corner.
+- **Fix:** general (`vka_sampfilter.h` `vksf_rect`, `vka_tex.c`, `vka_draw.c`). Vulkan keeps the choice in the sampler: a texture ID registered with this target gets a twin of the guest's sampler with `unnormalizedCoordinates` (one filter, level 0, clamped, no comparison, no anisotropy: Vulkan's terms for it). With a resolution scale such a texture is kept at 1x, since the shader names the game's texels. `DM_VK_RECT_TEXELS=0` (at start) reads them as before.
+- **Not done:** a rectangle texture reached through the bindless table, and a depth comparison on one (a red line says so).
+- **Check:** `t_android_sampfilter`.
+- **Found on:** [Fast Fusion](../../dm/games/040041E0212AE000/README.md), seven of its pixel shaders, Lenovo TB323FU (Adreno 840, Turnip 27.0.0-R4), 2026-12-25.
+
 ### Cross-format in-place compute storage image aliasing (Android)
 
 <!-- PEANUTS: an entry of this fork. -->

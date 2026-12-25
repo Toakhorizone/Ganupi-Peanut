@@ -214,13 +214,13 @@ static int qs_gate_cb(void *c, qs_sub *s, volatile uint32_t *w, uint32_t mode, u
 }
 static int qs_on(void) {
     if (g_qs_on < 0) {
-        const char *e = getenv("DM_VK_EVENT_WAIT"); g_qs_on = e ? atoi(e) != 0 : 1;   // on unless DM_VK_EVENT_WAIT=0
+        const char *e = getenv("DM_VK_EVENT_WAIT"), *pass = getenv("DM_VK_EVENT_PASS"); g_qs_on = e ? atoi(e) != 0 : !(pass && atoi(pass));   // on unless DM_VK_EVENT_WAIT=0, or a profile's option DM_VK_EVENT_PASS=1 without a word from DM_VK_EVENT_WAIT (GANUPI)
         g_qs.run = qs_run_cb; g_qs.done = qs_done_cb; g_qs.now = qs_now_cb; g_qs.timeout = qs_timeout_cb; g_qs.park_ns = 200ull * 1000000ull;
         e = getenv("DM_VK_EVENT_LOG"); g_evlog = e ? atoi(e) : 0; if (g_evlog > 0 || vka_qtrace_on()) g_qs.note = qs_note_cb;
         e = getenv("DM_VK_EVENT_GATE"); { const char *w = getenv("DM_VK_EVENT_WAIT"); g_gate_on = (!e || atoi(e)) && !(w && atoi(w) == 2); }
         // DM_VK_EVENT_GATE=0: the old name of DM_VK_EVENT_WAIT=2
         if (g_gate_on) g_qs.gate = qs_gate_cb;
-        VLOG("GPU waits across NVN queues: %s%s", g_qs_on ? "a wait parks its queue until its producer is replayed (DM_VK_EVENT_WAIT=0: every wait passes)" : "every wait passes (DM_VK_EVENT_WAIT=0)",
+        VLOG("GPU waits across NVN queues: %s%s", g_qs_on ? "a wait parks its queue until its producer is replayed (DM_VK_EVENT_WAIT=0: every wait passes)" : e ? "every wait passes (DM_VK_EVENT_WAIT=0)" : "every wait passes (the game's option DM_VK_EVENT_PASS=1; DM_VK_EVENT_WAIT=1 honours them)",
              !g_qs_on ? "" : g_gate_on ? "; a wait for an event the CPU sets is replayed at once and the GPU waits (DM_VK_EVENT_WAIT=2: parked)" : "; waits for the CPU park too (DM_VK_EVENT_WAIT=2)");
     }
     return g_qs_on;

@@ -212,7 +212,9 @@
     "0100FDE0228C6000",
     "0400486024DEC000",
     "010093C01F256000",
-    "040074A01BF12000"
+    "040074A01BF12000",
+    "0400C3F00006E000",
+    "040041E0212AE000"
   ],
   "games": [
     {
@@ -1455,6 +1457,26 @@
       "note": "dm/games/0100755017EE0000/README.md"
     },
     {
+      "title_id": "040041E0212AE000",
+      "name": "Fast Fusion",
+      "profile_name": "Fast Fusion",
+      "builds": [
+        {
+          "version": "v262144",
+          "number": 262144,
+          "display": "v262144"
+        }
+      ],
+      "readme_update": "262144",
+      "package": "v262144",
+      "companion": false,
+      "since": null,
+      "contributors": [],
+      "aka": [],
+      "profile": "dm/games/040041E0212AE000/game.tsv",
+      "note": "dm/games/040041E0212AE000/README.md"
+    },
+    {
       "title_id": "01000EA014150000",
       "name": "FINAL FANTASY (Pixel Remaster)",
       "profile_name": "FINAL FANTASY (Pixel Remaster)",
@@ -2239,6 +2261,28 @@
       "aka": [],
       "profile": "dm/games/0100152000022000/game.tsv",
       "note": "dm/games/0100152000022000/README.md"
+    },
+    {
+      "title_id": "0400C3F00006E000",
+      "name": "Mario Kart World",
+      "profile_name": "Mario Kart World",
+      "builds": [
+        {
+          "version": "v0",
+          "number": 0,
+          "display": "1.0.0"
+        }
+      ],
+      "readme_update": "1.0.0",
+      "package": "v0",
+      "companion": false,
+      "since": null,
+      "contributors": [],
+      "aka": [
+        "MKW"
+      ],
+      "profile": "dm/games/0400C3F00006E000/game.tsv",
+      "note": "dm/games/0400C3F00006E000/README.md"
     },
     {
       "title_id": "0100BDE00862A000",

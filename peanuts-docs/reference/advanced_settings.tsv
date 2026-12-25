@@ -84,12 +84,17 @@ DM_DIRTY_BLOCK_AT	developer	Game			text			both
 DM_DIRTY_BLOCK_KB	developer	Game			text			both						
 DM_DIRTY_FAULT_RUN_KB	developer	Game			text			both						
 DM_DIRTY_FAULT_SITES	developer	Diagnostics			text			both						
+DM_DKB_LIGHT	developer	Game			text			both						
+DM_DKB_LIGHTEST	developer	Game			text			both						
+DM_DKB_PANES	developer	Diagnostics			text			both						
 DM_DRS	developer	Graphics			text			both						
 DM_DRS_FLOOR_ROWS	developer	Graphics			text			both						
 DM_DYNAMIC_RESOLUTION	developer	Game			text			both						
 DM_EOS_STANDIN	developer	Game			text			both						
 DM_FASTBOOT	developer	Game			text			both						
 DM_FD_LOG	developer	Diagnostics			text			both						
+DM_FFN_LIGHT	developer	Game			text			both						
+DM_FFN_LIGHTEST	developer	Game			text			both						
 DM_FG_ENGINE	developer	Performance			text			both						
 DM_FG_QCOM_ANY	developer	Performance			text			both						
 DM_FG_QCOM_CUT	developer	Performance			text			both						
@@ -354,6 +359,7 @@ DM_VK_BLEND_COPY	developer	Graphics			text			both
 DM_VK_CAPTURE	internal	Diagnostics			text			both						Mac or iOS only
 DM_VK_CHUNK	developer	Graphics			text			both						
 DM_VK_CHUNK_AUTO	developer	Graphics			text			both						
+DM_VK_CHUNK_IDLE	developer	Graphics			text			both						
 DM_VK_CHUNK_PASS	developer	Graphics			text			both						
 DM_VK_CLASSIC_RP	advanced	Performance	Classic render passes		toggle			game		Game settings > Classic render passes				
 DM_VK_COALESCE_PCT	developer	Graphics			text			both						
@@ -387,6 +393,7 @@ DM_VK_DRAW	developer	Diagnostics			text			both
 DM_VK_DRAW_NEXT	developer	Graphics			text			both						
 DM_VK_DRAW_SKIP_KEY	developer	Diagnostics			text			both						
 DM_VK_DRIVER	advanced	Graphics	GPU driver		toggle			game		Settings > GPU driver				
+DM_VK_DRIVER_ERRORS	developer	Diagnostics			text			both						
 DM_VK_DRV_MEMO	developer	Memory			text			both						
 DM_VK_DRV_STAMP	developer	Graphics			text			both						
 DM_VK_DS_PASS	developer	Diagnostics			text			both						
@@ -398,6 +405,7 @@ DM_VK_ENC_SPIN	developer	Performance			text			both
 DM_VK_ENC_TAIL	developer	Graphics			text			both						
 DM_VK_EVENT_GATE	developer	Graphics			text			both						
 DM_VK_EVENT_LOG	developer	Diagnostics			text			both						
+DM_VK_EVENT_PASS	developer	Diagnostics			text			both						
 DM_VK_EVENT_WAIT	developer	Graphics			text			both						
 DM_VK_FB_LOOP	developer	Diagnostics			text			both						
 DM_VK_FD_ALIAS	developer	Graphics			text			both						
@@ -570,6 +578,7 @@ DM_VK_RC_LOG	developer	Diagnostics			text			both
 DM_VK_RC_QUERY_MEM	developer	Diagnostics			text			both						
 DM_VK_RD_GW	developer	Graphics			text			both						
 DM_VK_READBACK_LOG	developer	Diagnostics			text			both						
+DM_VK_RECT_TEXELS	developer	Diagnostics			text			both						
 DM_VK_RED_REPEAT	developer	Graphics			text			both						
 DM_VK_RELEASE_PART	developer	Graphics			text			both						
 DM_VK_REMAP_SPV	internal	Diagnostics			text			both						test harness

@@ -137,7 +137,7 @@ int nxhost_vk_selftest(ANativeWindow *w, int frames) {
     samp_par sp; memset(&sp, 0, sizeof sp); sp.minf = NVN_MIN_FILTER_LINEAR; sp.magf = NVN_MAG_FILTER_LINEAR; sp.ws = sp.wt = sp.wr = NVN_WRAP_MODE_REPEAT; sp.lod_max = 1000; sp.aniso = 1;   // PEANUTS: sampler chosen by the view format
     mtl_reg_samp(5, &sp);
     // PEANUTS: a direct binding needs this sampler before any submission has made the bindless tables.
-    if (!vka_samp_id_rec(5, VK_FORMAT_R8G8B8A8_UNORM)) { VRED("selftest: no linear sampler for a direct texture binding"); bad++; }
+    if (!vka_samp_id_rec(5, VK_FORMAT_R8G8B8A8_UNORM, 0)) { VRED("selftest: no linear sampler for a direct texture binding"); bad++; }
     // uv = position / 2 + 0.8125: the triangle's centre (the origin, the window's centre) samples texel (52, 52), the middle of an even cell
     static const float tri[3][2] = {{-0.7f, -0.6f}, {0.7f, -0.6f}, {0.0f, 0.8f}};
     for (int i = 0; i < 3; i++) { float v[4] = {tri[i][0], tri[i][1], tri[i][0] * 0.5f + 0.8125f, tri[i][1] * 0.5f + 0.8125f}; memcpy(vbuf + 16 * i, v, 16); }

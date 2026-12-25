@@ -120,6 +120,8 @@ One row per profile; the notes are each profile's `README.md`.
 | [Demon Slayer -Kimetsu no Yaiba- The Hinokami Chronicles 2](0100AD80208A8000/README.md) | `0100AD80208A8000` | 1.80 | 16.2.3 | Unreal Engine 5.3.2 | NVN <!-- PEANUTS: Peanuts-only profile --> |
 | [Disco Elysium - The Final Cut](01006C5015E84000/README.md) | `01006C5015E84000` | update v851968 | 11 | Unity 2020.3.12f1 IL2CPP | NVN |
 | [Donkey Kong Bananza](040074A01BF12000/README.md) | `040074A01BF12000` | v458752 (Switch 2; bring-up) | 20.5.19 (Ounce) | Nintendo EPD (sead / agl / gsys) | NVN2 <!-- GANUPI --> |
+| [Fast Fusion](040041E0212AE000/README.md) | `040041E0212AE000` | v262144 (Switch 2) | 20.5.13 (Ounce) | Shin'en's engine | NVN2 <!-- GANUPI --> |
+| [Mario Kart World](0400C3F00006E000/README.md) | `0400C3F00006E000` | 1.0.0 (Switch 2) | 19.3.3 (Ounce) | Nintendo EPD (sead / agl / gsys) | NVN2 <!-- GANUPI --> |
 | [Dreadout 2](010032B01C6F2000/README.md) | `010032B01C6F2000` | 0.7 | 15.3.2 | Unreal Engine 4 (NVN) | NVN → Vulkan |
 | [Diablo III: Eternal Collection](01001B300B9BE000/README.md) | `01001B300B9BE000` | 2.7.7.92380 | 8.2.0 | Blizzard's engine, FMOD | NVN |
 | [Digimon Story Time Stranger](010062E01FE0C000/README.md) | `010062E01FE0C000` | 1.2.2 | 20.5.21 | Media.Vision's engine (MVGL archives), CRIWARE | NVN <!-- PEANUTS: Peanuts-only profile --> |

@@ -78,6 +78,12 @@ HOST_BINDING = [
     ('', '', '277178b7dba1b6d4949a84778d4abc58', {'what': 'Tears of the Kingdom elapsed-time step on Android', 'now': 'build', 'goal': 'game', 'purpose': 'frame rate',
      'why': 'the FPSLocker frame-step sites and the elapsed tick field are specific to this build', 'blocked': 'a new build needs its timing hooks checked',
      'checked': 'Thor cave tests at the 20, 30, 60 and 120 FPS caps, 2026-11-18'}),
+    ('', '', 'e76e60ef4fe21decb40223b5de5e6396', {'what': 'Fast Fusion camera aspect and Picture detail callbacks in main v262144', 'now': 'build', 'goal': 'engine', 'purpose': 'rendering',
+     'why': "the callbacks write a register of the camera component's projection and fields of the effects' settings; both belong to Shin'en's engine, but the gates are fixed addresses of this build",
+     'blocked': "one build and one title of this engine on hand"}),   # GANUPI
+    ('', '', '9e244438c3d8ef1c703a6a85ef99c4f0', {'what': 'Mario Kart World camera and 2D layer aspect callback in main 1.0.0', 'now': 'build', 'goal': 'game', 'purpose': 'rendering',
+     'why': "the callback writes the aspect a camera object is about to store, but its gates are fixed addresses of this build",
+     'blocked': "1.8.0's gates are upstream's; one build on hand"}),   # GANUPI
     ('', '', 'e0f3ccfaf50065ae4ea01eb5aeb13b1a', {'what': 'Ocarina of Time camera and 2D layer aspect callback in main v131072', 'now': 'build', 'goal': 'game', 'purpose': 'rendering',
      'why': "the callback reads sead's PerspectiveProjection fields, the same in every title of this engine, but its eight gates (five cameras, the HUD canvas, the movie viewport and the save picture) are fixed addresses of this build",
      'blocked': 'one build on hand; the projection reads are plain sead code a function fingerprint could find'}),
@@ -263,6 +269,9 @@ OPTION_LEDGER = [   # (title ID, row, entry)
     ('0400486024DEC000', 'DM_VK_OQ_SPLIT_PASS', {'class': 'repair', 'what': "the replay closes a depth pass after a counted occlusion query (vka_exec.c, DM_VK_OQ_SPLIT_PASS=1)",
      'why': "on an Adreno 830 with Qualcomm 891.14 cave walls on Death Mountain Trail vanished in 476 of 540 frames, in 0 of 540 with the option; off by default, since it took 88 ms instead of 36 to 38 ms of GPU time on an Adreno 840",
      'retire': "the replay reads the query's count without ending the pass on that driver, or the driver returns it right"}),
+    ('0400C3F00006E000', 'DM_VK_EVENT_PASS', {'class': 'repair', 'what': "the replay passes every GPU event and sync wait across the game's queues, in the order it submitted them (vka_worker.c qs_on, DM_VK_EVENT_PASS=1)",   # GANUPI
+     'why': "honoured, a race of 1.0.0 lost the device 45 s in on the Lenovo TB323FU (Adreno 840, Turnip 27.0.0-R4), at a compute-only part of queue 6 and the next part of queue 1, as 1.8.0 did on Turnip V39; passed, 7 min of a race ran at 55 to 60 fps with no loss, and the replay makes 4 submissions a frame instead of 9",
+     'retire': "the access that faults with the waits honoured is found and mended in the replay (nvn-objects.md, \"Lost device on Turnip V39 with waits on\"), and a cut submission costs about what a whole one does"}),
     ('01007EF00011E000', 'DM_VK_TU_SYSMEM', {'class': 'repair', 'what': "TU_DEBUG=sysmem for Turnip: every pass drawn straight to memory, not tile by tile (GameActivity.settingsEnv)",
      'why': "recommended with Turnip: the game's ~370 passes a frame (~410 after a reload) cost the encoder 4.4 to 8.3 ms a frame in Turnip's per-tile pass ends, 51 fps at the Great Plateau tower with the GPU at 7.5 ms; with the option the pass calls take 0.84 ms and the GPU 8.4 ms (9.0 before), 60 fps (Lenovo TB323FU, Adreno 750, Turnip 27.0.0-R4, 2026-12-19)",
      'retire': "the recommend row goes once Turnip's tiled pass end costs about what its sysmem one does on this game, or the replay joins the game's passes enough that the per-pass cost no longer limits the frame"}),
@@ -316,6 +325,14 @@ OPTION_LEDGER = [   # (title ID, row, entry)
      'retire': "replay: an image made and uploaded for a pool slot before the first draw or dispatch that samples it, for every game, so no profile needs every registered texture made"}),
     ('0100CBF022E18000', 'DM_NBA_MYCAREER_OFFLINE', {'class': 'choice', 'what': "option_patch words that keep MyCAREER on the game's own offline code: the menu, save, build editor and save-load stops go through, and the chapter that would enter the online City plays the career's next scheduled game instead (MyCareer_PlayNextGame)",
      'why': "a player option, off by default: without a network the game refuses MyCAREER and a loaded career waits for the City's world server for good; the option trades the City, its story scenes and online rewards for an offline season"}),  # PEANUTS
+    ('040074A01BF12000', 'DM_DKB_LIGHT', {'class': 'choice', 'what': "Picture detail, Lighter: option_patch words that end the sun shadow's passes after the first layer, keep the voxel terrain's distance LOD on and halve the models' LOD step, and the terrain's two distances halved by the host (probe.c dkb_terrain)",
+     'why': "a player option, off by default: a little of the far picture for power; in the mine at 60 fps the GPU is busy 53 to 63 % of the time instead of 57 to 74 % (Adreno 840, Turnip 27.0.0-R4, 1280x720)"}),  # PEANUTS
+    ('040074A01BF12000', 'DM_DKB_LIGHTEST', {'class': 'choice', 'what': "Picture detail, Lightest: the same with no sun shadow passes at all and a quarter of the distances",
+     'why': "a player option, off by default: the sun's shadows and more of the far picture for power; in the mine at 60 fps the GPU is busy 49 to 57 % of the time instead of 57 to 74 % (the same run)"}),  # PEANUTS
+    ('040041E0212AE000', 'DM_FFN_LIGHT', {'class': 'choice', 'what': "Picture detail, Lighter: one option_patch word (light probes in one pass) and, at the gates of patches.tsv, a smaller fog grid, reflections and light probes at half size and meshes one step simpler (ffn_wide.c ffn_light)",
+     'why': "a player option, off by default: a little of the picture for power; at the start line of the first race 13.6 ms of GPU time a frame instead of 14.8 (Adreno 840, Turnip 27.0.0-R4)"}),  # PEANUTS
+    ('040041E0212AE000', 'DM_FFN_LIGHTEST', {'class': 'choice', 'what': "Picture detail, Lightest: option_patch words for no sun shadow passes, and at the gates no ambient occlusion, screen reflections or motion blur, the smaller fog grid and meshes two steps simpler",
+     'why': "a player option, off by default: shadows, reflections and contact shading for power; at the start line of the first race 10.3 ms of GPU time a frame instead of 14.8, and the replay thread at half its time (the same run)"}),  # PEANUTS
 ]
 _TSB_CHECK = ("a check, not a fix and no repair: the rewriter's Unity 2018 ThreadedStreamBuffer rule makes the load-acquires for every Unity 2018 module (patch_nso.py unity_tsb_sites), "
               "and the profile's `rule unity_tsb <count>` row only makes a rewrite where it changes fewer loads than the cut rows it listed until 2026-12-07 a [RED] line")
@@ -329,6 +346,10 @@ PATCH_LEDGER = [   # (title ID, the BINDING entry's 'what', entry {'class', 'why
     ('040074A01BF12000', 'camera aspect and 2D layer: the 3D camera follows the picture shape and the layout perspective stays in the middle 16:9 (Game settings > Aspect ratio / Screen shape)',
      {'class': 'enhance', 'why': "another picture shape than the console's 16:9"}),
     ('040074A01BF12000', 'layout panes on a picture narrower than 16:9: full-screen picture panes cover the picture, panes near the top and bottom of the 16:9 layer move to its edges',
+     {'class': 'enhance', 'why': "another picture shape than the console's 16:9"}),
+    ('040041E0212AE000', 'camera aspect: the 3D cameras follow the picture shape (Game settings > Aspect ratio / Screen shape)',   # GANUPI
+     {'class': 'enhance', 'why': "another picture shape than the console's 16:9"}),
+    ('0400C3F00006E000', 'camera aspect and 2D layer: the 3D cameras and the UI follow the picture shape (Game settings > Aspect ratio / Screen shape)',
      {'class': 'enhance', 'why': "another picture shape than the console's 16:9"}),
     ('0100AE00096EA000', 'Hyrule Warriors: Definitive Edition menu timing',
      {'class': 'enhance', 'why': 'optional lower FPS caps with normal menu timing; the game keeps its own pacing otherwise'}),

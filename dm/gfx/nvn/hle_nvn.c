@@ -13,6 +13,7 @@
 #include "nvn_count.h"
 #include "nvn_tex.h"
 #include "nvn_dpool.h"
+#include "nvn_vert16.h"   // GANUPI
 #include "nvn_shpcache.h"
 #include "nvn_cmdarena.h"   // PEANUTS: rooms for empty-pool command memory grants (#807)
 #include "../tex/nvn_deswizzle.h"
@@ -1853,12 +1854,19 @@ NVN(nvnCommandBufferBindChannelMaskState, void, NVNcommandBuffer *c, const NVNch
 NVN(nvnCommandBufferBindMultisampleState, void, NVNcommandBuffer *c, const NVNmultisampleState *st) { bind_state(c, 3, st, sizeof(ms_st)); }
 NVN(nvnCommandBufferBindPolygonState, void, NVNcommandBuffer *c, const NVNpolygonState *st) { bind_state(c, 4, st, sizeof(poly_st)); }
 NVN(nvnCommandBufferBindDepthStencilState, void, NVNcommandBuffer *c, const NVNdepthStencilState *st) { bind_state(c, 5, st, sizeof(ds_st)); }
+// GANUPI: the count of vertex states the replay takes of a bind (nvn_vert16.h), with one red line a run when the game set one past them
+static int vert_states(const char *what, int n, const void *st, size_t size) {
+    static _Atomic int red; int past, m = nvn_vert16(n, st, size, &past);
+    if (m < 0) LOG("[RED] %s n=%d", what, n);
+    else if (past >= 0 && !atomic_exchange_explicit(&red, 1, memory_order_relaxed)) LOG("[RED] %s n=%d: number %d is set, past the replay's %d: left out (said once)", what, n, past, NVN_VERT_MAX);
+    return m;
+}
 NVN(nvnCommandBufferBindVertexAttribState, void, NVNcommandBuffer *c, int n, const NVNvertexAttribState *st) {
-    if (n < 0 || n > 16) { LOG("[RED] BindVertexAttribState n=%d", n); return; }
+    if ((n = vert_states("BindVertexAttribState", n, st, 4)) < 0) return;   // GANUPI (was: refused past 16)
     p_bind_vattr *r = RECN(c, OP_BIND_VATTR, p_bind_vattr, st, n); r->first = 0; r->n = n; memcpy(r->st, st, 4 * n);
 }
 NVN(nvnCommandBufferBindVertexStreamState, void, NVNcommandBuffer *c, int n, const NVNvertexStreamState *st) {
-    if (n < 0 || n > 16) { LOG("[RED] BindVertexStreamState n=%d", n); return; }
+    if ((n = vert_states("BindVertexStreamState", n, st, 8)) < 0) return;   // GANUPI
     p_bind_vstream *r = RECN(c, OP_BIND_VSTREAM, p_bind_vstream, st, n); r->first = 0; r->n = n; memcpy(r->st, st, 8 * n);
 }
 NVN(nvnCommandBufferBindVertexBuffers, void, NVNcommandBuffer *c, int first, int n, const NVNbufferRange *rg) {
@@ -3461,6 +3469,10 @@ NVN_NOPROTO(nvnDlssParametersSetJitterOffset, void, dlss_params_t *p, float x, f
 NVN_NOPROTO(nvnDlssParametersSetPreExposure, void, dlss_params_t *p, float e) { p->pre_exposure = e; }
 NVN_NOPROTO(nvnDlssParametersSetHistoryReset, void, dlss_params_t *p, uint32_t on) { p->reset = on & 0xff; }   // an NVNboolean: only its low 8 bits are the guest's
 NVN_NOPROTO(nvnDlssParametersSetEvaluationIndex, void, dlss_params_t *p, int i) { (void)p; (void)i; }   // which of the network's frames in flight: the replay runs them in order
+// GANUPI: the library's own debug picture over the output (Fast Fusion turns both off before each evaluation): the stand-in has none, so off is done and on is said once
+static void dlss_overlay(int on) { if (on) ONCE_LOG("[RED] DLSS debug overlay asked for (%d): the stand-in has none", on); }
+NVN_NOPROTO(nvnDlssParametersSetOverlayFullScreen, void, dlss_params_t *p, int on) { (void)p; dlss_overlay(on & 0xff); }
+NVN_NOPROTO(nvnDlssParametersSetOverlayDebugLayer, void, dlss_params_t *p, int layer) { (void)p; dlss_overlay(layer); }
 NVN_NOPROTO(nvnCommandBufferEvaluateDlss, void, NVNcommandBuffer *c, const dlss_net_t *n, const dlss_params_t *p) {
     p_dlss *o = REC_SNAP(c, OP_DLSS, p_dlss, DLSS_TEXTURES);
     for (int k = 0; k < DLSS_TEXTURES; k++) {

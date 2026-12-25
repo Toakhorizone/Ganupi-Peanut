@@ -28,6 +28,16 @@ int main(void) {
     guest.cmp_mode = NVN_COMPARE_MODE_NONE; guest.minf = NVN_MIN_FILTER_LINEAR; guest.aniso = 8;
     vksf_nearest(&guest);
     assert(guest.minf == NVN_MIN_FILTER_NEAREST && guest.aniso == 1 && !vksf_required(&guest, 1));   // no mip levels introduced
+
+    // GANUPI: a RECTANGLE texture's twin of a sampler: Vulkan's terms for unnormalizedCoordinates, whatever the guest's sampler was; twice the same twin
+    samp_par any = {.minf = NVN_MIN_FILTER_NEAREST_MIPMAP_LINEAR, .magf = NVN_MAG_FILTER_LINEAR, .ws = NVN_WRAP_MODE_REPEAT, .wt = NVN_WRAP_MODE_CLAMP_TO_BORDER, .wr = NVN_WRAP_MODE_MIRRORED_REPEAT,
+        .cmp_mode = NVN_COMPARE_MODE_COMPARE_R_TO_TEXTURE, .reduction = NVN_SAMPLER_REDUCTION_MAX, .lod_min = 1, .lod_max = 9, .lod_bias = 2, .aniso = 8, .border = {1, 1, 1, 1}}, rect = any;
+    vksf_rect(&rect);
+    assert(rect.minf == NVN_MIN_FILTER_LINEAR && rect.magf == NVN_MAG_FILTER_LINEAR && rect.ws == NVN_WRAP_MODE_CLAMP_TO_EDGE && rect.wt == NVN_WRAP_MODE_CLAMP_TO_BORDER && rect.wr == NVN_WRAP_MODE_CLAMP_TO_EDGE);
+    assert(rect.cmp_mode == NVN_COMPARE_MODE_NONE && !rect.lod_min && !rect.lod_max && !rect.lod_bias && rect.aniso == 1 && rect.reduction == (NVN_SAMPLER_REDUCTION_MAX | VKSF_RECT));
+    assert(!memcmp(rect.border, any.border, sizeof any.border));
+    samp_par again = rect; vksf_rect(&again); assert(!memcmp(&again, &rect, sizeof rect));
+    any.magf = NVN_MAG_FILTER_NEAREST; vksf_rect(&any); assert(any.minf == NVN_MIN_FILTER_NEAREST && any.magf == NVN_MAG_FILTER_NEAREST);
     puts("t_android_sampfilter: ok");
     return 0;
 }

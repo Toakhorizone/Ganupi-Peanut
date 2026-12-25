@@ -18,3 +18,16 @@ static inline void vksf_nearest(samp_par *p) {
     p->magf = NVN_MAG_FILTER_NEAREST;
     p->aniso = 1;
 }
+
+// GANUPI: a texture or a view of the RECTANGLE target is sampled at texel coordinates, not at 0 to 1 (GLSL's sampler2DRect). The shader's instruction is the same: the Switch keeps the
+// choice in the texture's header, Vulkan in the sampler (unnormalizedCoordinates), so such a texture gets the guest sampler with VKSF_RECT set in its reduction byte, in the
+// terms Vulkan allows with it: one filter, level 0, clamped at the edge or to the border, no comparison, no anisotropy
+enum { VKSF_RECT = 0x80 };
+static inline void vksf_rect(samp_par *p) {
+    p->minf = p->magf == NVN_MAG_FILTER_LINEAR ? NVN_MIN_FILTER_LINEAR : NVN_MIN_FILTER_NEAREST;
+    if (p->ws != NVN_WRAP_MODE_CLAMP_TO_BORDER) p->ws = NVN_WRAP_MODE_CLAMP_TO_EDGE;
+    if (p->wt != NVN_WRAP_MODE_CLAMP_TO_BORDER) p->wt = NVN_WRAP_MODE_CLAMP_TO_EDGE;
+    p->wr = NVN_WRAP_MODE_CLAMP_TO_EDGE;
+    p->cmp_mode = NVN_COMPARE_MODE_NONE; p->lod_min = p->lod_max = p->lod_bias = 0; p->aniso = 1;
+    p->reduction |= VKSF_RECT;
+}

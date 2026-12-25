@@ -1,0 +1,4 @@
+# kit notes	format 1
+version	1.0.0	2026-12-25	0.2.2.1
+new	Builds the base game, version 1.0.0, also from the switch folder of a port of it.	Toakhorizone
+new	Fill and Aspect ratio: the cameras show more of the world instead of stretching it.	Toakhorizone

@@ -1,0 +1,15 @@
+format	1
+# Fast Fusion, Switch 2 (040041E0212AE000): the rewriter's patches of this game's own build (dm/games/README.md "patches.tsv"). No cuts, only observation gates.
+# GANUPI: the 3D cameras follow the picture's shape (Game settings > Display > Fill; dm/host/android/ffn_wide.c, GPL-3.0-or-later). The word is `fcvt d0,s0` in the camera component's
+# update (main+0x6d6c0), where the vertical field of view (s0) and the viewport's aspect (s14) are loaded and not yet used. The callback does nothing unless the launcher set
+# DM_VK_PICTURE_ASPECT to a shape other than 16:9
+obs	e76e60ef4fe21decb40223b5de5e6396	0x6d8f4	0x22	1e22c000	the camera component's projection (main+0x6d6c0), before its fcvt d0,s0: s0 the vertical field of view in degrees, s14 the aspect of its viewport
+# GANUPI: Game settings > Game options > Picture detail (ffn_wide.c ffn_light; the places are Ounce2NX's finds, MIT: android/NOTICE.md). Nothing changes unless the player chose it
+obs	e76e60ef4fe21decb40223b5de5e6396	0x535dc	0x122	3940d028	the loop over a camera's effects, before it reads whether the effect in x1 is off
+obs	e76e60ef4fe21decb40223b5de5e6396	0x535f4	0x122	3940d028	the same loop, for an effect whose renderer was just made
+obs	e76e60ef4fe21decb40223b5de5e6396	0x2e7c0	0x222	d503237f	the volumetric fog's renderer is made: x1 its settings (grid width at +0x3c, depth at +0x40)
+obs	e76e60ef4fe21decb40223b5de5e6396	0x2939c	0x322	d503237f	the screen reflections' renderer is made: x1 its settings (scale at +0x3c)
+obs	e76e60ef4fe21decb40223b5de5e6396	0x32be0	0x422	d503237f	the light probes' renderer is made: x1 its settings (scale at +0x90)
+obs	e76e60ef4fe21decb40223b5de5e6396	0x510e4	0x522	f94c2660	a render pass was copied: x19 the copy (its mesh detail's error in pixels at +0x31c)
+# How general each patch is and could be (dm/tools/docs_patches.py "Binding")
+binding	what=camera aspect: the 3D cameras follow the picture shape (Game settings > Aspect ratio / Screen shape)	now=build	goal=engine	purpose=rendering	why=the function is Shin'en's engine's, probably the same code in its other titles, but the site is a fixed address of this build	blocked=one title of the engine on hand; a finder needs a second one to tell the engine's words from the game's

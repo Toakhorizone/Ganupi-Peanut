@@ -702,11 +702,11 @@ class PrReady(unittest.TestCase):
         self.write('dm/games/0100ACD0163D0001/shader_map.tsv', '# kind: evidence\npackage\tindex\tstage\tdm_ctl_sha16\tsource\n'
                                                               'vs.bin\t0\tvertex\t0123456789abcdef\t/glslc_capture/0123.glslc#GLSLC@0x0\n')
         (self.repo / 'dm/games/0100ACD0163D0001/shader_files.tsv').unlink()
-        self.new_game('0400C3F00006E000')
+        self.new_game('0400AAAA0163D000')
         self.commit('three new games, one of them a Switch 2 game')
         must = self.run_it()[1]
-        self.assertIn('0100ACD0163D0000 is a new game together with 0100ACD0163D0001, 0400C3F00006E000: a new game comes alone', must)
-        self.assertIn('0400C3F00006E000 is not a Switch 1 title ID', must)
+        self.assertIn('0100ACD0163D0000 is a new game together with 0100ACD0163D0001, 0400AAAA0163D000: a new game comes alone', must)
+        self.assertIn('0400AAAA0163D000 is not a Switch 1 title ID', must)
         self.assertNotIn('0100ACD0163D0001: no shader_files.tsv', must)   # every shader is captured at run time: nothing to target
 
     def test_run_logs(self):

@@ -278,6 +278,7 @@ uint32_t vka_tex_world(void) { return atomic_load_explicit(&g_tworld, memory_ord
 static inline void tworld_up(void) { atomic_fetch_add_explicit(&g_tworld, 1, memory_order_release); }
 static inline void tgen_up(void) { atomic_fetch_add_explicit(&g_tgen, 1, memory_order_release); tworld_up(); }
 static _Atomic uint8_t *g_tisbuf;                   // per texture ID: registered as a buffer texture (vka_tex_id_is_buffer)
+static _Atomic uint8_t *g_tisrect; static _Atomic int g_rect_any;   // GANUPI: per texture ID: registered with the RECTANGLE target (vka_tex_id_is_rect); any ID was
 static smap_ent *map_get(uint64_t s) { return vksm_get(&g_smap, s); }
 static void map_put(uint64_t s, vka_img *im) { vksm_put(&g_smap, s, im); }   // (no memory for a new key: the texture has no entry, so its next lookup makes its image again; the old image goes when its refs do)
 static void map_del(uint64_t s) {   // PEANUTS(upstream-candidate)
@@ -427,13 +428,13 @@ static int same_shape(const vka_img *a, const tex_t *t, const vka_fmt *f, int le
 // format and size takes the other format in its list (MUTABLE_FORMAT; that image loses UBWC). The pairs are kept in $DM_TEMP/vk_view_formats.txt, so the next run makes
 // the image right from its first use. Meanwhile the texture gets its own image (same_shape), and a view keeps the fallback to the image's own format ([RED]) for the life
 // of an image made before the pair was learned (its views are in use; replacing it would mean rebinding every view and descriptor); so it stays in a run without DM_TEMP,
-// once the table is full (64 pairs) or with VL_PER_IMAGE formats learned for that image format and size.
+// once the table is full (NVL pairs) or with VL_PER_IMAGE formats learned for that image format and size.
 // A pair is taken (learned, or read from the file) only when both formats are uncompressed colour formats (kind 0) of one texel size: a format list may hold only formats
 // compatible with the image's, and a bad pair in the file (an older build's, a hand edit) would break that rule on every image of its format in every run. The file is
 // written whole (a temporary file renamed over it), so a run that ends while writing leaves the old one. DM_VK_VIEW_LEARN=0: nothing learned or read (views in the image's
 // own format, as before)
 typedef struct { VkFormat a, b; uint32_t w, h; uint8_t run; } vlearn;   // PEANUTS: run: learned for this run only, not written (vka_tex_id_view_decl)
-enum { NVL = 64 };
+enum { NVL = 256 };   // GANUPI: 64 before; Mario Kart World's targets change size and format often enough to fill it by the first race, and the pairs past it kept separate images
 static vlearn g_vl[NVL]; static int g_nvl, g_vl_loaded; static char g_vl_path[1024]; static pthread_mutex_t g_vlmu = PTHREAD_MUTEX_INITIALIZER;
 enum { VL_PER_IMAGE = VKFL_MAX };   // learned formats one image takes at most (vka_img.fl.x)   // under g_vlmu
 static int vl_bytes(VkFormat v) {   // bytes per texel of an uncompressed colour (kind 0..2) format of the textures (an image's own format or its sRGB view format), else 0
@@ -4080,6 +4081,11 @@ static void treg(int id, const tex_t *t, const view_t *v, int img) {
     if (g_tver) atomic_fetch_add_explicit(&g_tver[id], 1, memory_order_release);
     if (!g_tisbuf) g_tisbuf = calloc(1 << 20, 1);
     if (g_tisbuf) atomic_store_explicit(&g_tisbuf[id], t && (v && v->set_target ? v->target : t->d.target) == NVN_TEXTURE_TARGET_BUFFER, memory_order_release);
+    // GANUPI begin: RECTANGLE: sampled at texel coordinates (vka_sampfilter.h vksf_rect)
+    int rect = t && (v && v->set_target ? v->target : t->d.target) == NVN_TEXTURE_TARGET_RECTANGLE && VKA_ENV("DM_VK_RECT_TEXELS", 1);
+    if (rect && !g_tisrect) { g_tisrect = calloc(1 << 20, 1); atomic_store(&g_rect_any, g_tisrect != NULL); }
+    if (g_tisrect) atomic_store_explicit(&g_tisrect[id], (uint8_t)rect, memory_order_release);
+    // GANUPI end
     tworld_up();
     pthread_mutex_unlock(&g_tmu);
 }
@@ -4094,6 +4100,8 @@ int vka_tex_id_is_buffer(int id) {   // PEANUTS(upstream-candidate): The lock-fr
 }
 void mtl_reg_tex(int id, const tex_t *t, const view_t *v) { treg(id, t, v, 0); }
 void mtl_reg_image(int id, const tex_t *t, const view_t *v) { treg(id, t, v, 1); }
+int vka_tex_id_is_rect(int id) { return id > 0 && id < (1 << 20) && atomic_load_explicit(&g_rect_any, memory_order_acquire) && atomic_load_explicit(&g_tisrect[id], memory_order_acquire); }   // GANUPI
+int vka_tex_rect_any(void) { return atomic_load_explicit(&g_rect_any, memory_order_relaxed); }   // GANUPI
 void mtl_reg_samp(int id, const samp_par *p) {
     if (id < 0 || id >= 4096 * 8) return;   // PEANUTS(upstream-candidate): 32,768 sampler IDs, every pool's span (bindless_init_once)
     pthread_mutex_lock(&g_tmu);
@@ -4136,13 +4144,15 @@ static VkSampler sampler_of(const samp_par *q) {
         .compareOp = p->cmp_func >= 1 && p->cmp_func <= 8 ? (VkCompareOp)(p->cmp_func - 1) : VK_COMPARE_OP_NEVER,
         .minLod = p->lod_min, .maxLod = mip ? p->lod_max : (p->lod_min < 0.25f ? 0.25f : p->lod_min),
         .borderColor = white ? VK_BORDER_COLOR_FLOAT_OPAQUE_WHITE : opaque ? VK_BORDER_COLOR_FLOAT_OPAQUE_BLACK : VK_BORDER_COLOR_FLOAT_TRANSPARENT_BLACK};
+    int rdm = p->reduction & ~VKSF_RECT;   // GANUPI
+    if (p->reduction & VKSF_RECT) { ci.unnormalizedCoordinates = VK_TRUE; ci.minFilter = ci.magFilter; ci.mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST; ci.minLod = ci.maxLod = ci.mipLodBias = 0; ci.anisotropyEnable = VK_FALSE; }   // GANUPI: vksf_rect
     // Reduction: a filtered sample takes the min or max of the texels it covers instead of their weighted average (NVN 1 min, 2 max: Vulkan's own numbers).
     // samplerFilterMinmax guarantees it for the depth formats and R32_SFLOAT among others (Vulkan 1.2, "Required Format Support"), the formats depth pyramids use
-    VkSamplerReductionModeCreateInfo red = {VK_STRUCTURE_TYPE_SAMPLER_REDUCTION_MODE_CREATE_INFO, .reductionMode = (VkSamplerReductionMode)p->reduction};
-    if (p->reduction == 1 || p->reduction == 2) {
+    VkSamplerReductionModeCreateInfo red = {VK_STRUCTURE_TYPE_SAMPLER_REDUCTION_MODE_CREATE_INFO, .reductionMode = (VkSamplerReductionMode)rdm};
+    if (rdm == 1 || rdm == 2) {
         if (V.minmax) ci.pNext = &red;
-        else VRED_ONCE("sampler reduction mode %d not applied: the device has no samplerFilterMinmax", p->reduction);
-    } else if (p->reduction) VRED_ONCE("sampler reduction mode %d not applied: not an NVN reduction mode", p->reduction);
+        else VRED_ONCE("sampler reduction mode %d not applied: the device has no samplerFilterMinmax", rdm);
+    } else if (rdm) VRED_ONCE("sampler reduction mode %d not applied: not an NVN reduction mode", rdm);
     VkSampler s = VK_NULL_HANDLE;
     if (vk.vkCreateSampler(V.dev, &ci, NULL, &s)) return VK_NULL_HANDLE;
     g_samp = realloc(g_samp, (size_t)(g_nsamp + 1) * sizeof *g_samp); g_samp[g_nsamp++] = (samp_ent){*p, s};
@@ -5131,6 +5141,9 @@ void vka_tex_id_desc(int id, char *b, size_t n) {
              (unsigned long long)e.t.serial, e.t.d.target, e.t.d.format, e.t.d.width, e.t.d.height, e.t.d.depth, e.t.d.levels, e.t.d.flags, e.img ? " (image slot)" : "",
              v && v->set_target ? v->target : -1, v && v->set_layers ? v->min_layer : 0, v && v->set_layers ? v->nlayers : 0, v && v->set_format ? v->format : 0,
              im ? "made" : m ? "refused" : "not made", im ? im->w : 0, im ? im->h : 0, im ? im->depth : 0, im ? im->layers : 0, im ? im->usage : 0);
+    // GANUPI: a one-texel texture (what games bind where they have nothing to show): its first bytes, to tell whether reading it as unbound changes the picture
+    int plat_mem_read(uint64_t addr, void *buf, size_t len); uint32_t px[2]; size_t k = strlen(b);
+    if (e.t.d.width == 1 && e.t.d.height == 1 && e.t.mem && k + 32 < n && !plat_mem_read((uint64_t)(uintptr_t)e.t.mem, px, sizeof px)) snprintf(b + k, n - k, "; texel %08x %08x", px[0], px[1]);
 }
 // DM_VK_TEX_PEEK (vka_draw.c): a texture ID and what it stands for, with the guest storage and the image, to tell which textures share an image
 void vka_tex_id_peek(int id, char *b, size_t n) {
@@ -5210,13 +5223,13 @@ int vka_tex_id_pending(int id) {
 // FILTER_LINEAR for ordinary non-comparison sampling (04553/04770), or FILTER_MINMAX for min/max reduction (09598/09599). Comparison filtering is independent.
 // Unpaired samplers, including the separate bindless pool, retain their guest state. One sampler ID can still filter other views in the very same draw.
 _Static_assert(VKSF_LINEAR == VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT && VKSF_MINMAX == VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_MINMAX_BIT, "vka_sampfilter.h feature bits");
-VkSampler vka_samp_id_rec(int id, VkFormat fmt) {
+VkSampler vka_samp_id_rec(int id, VkFormat fmt, int rect) {   // GANUPI: rect: for a texture sampled at texel coordinates (vka_tex_id_is_rect)
     if (id <= 0 || id >= 4096 * 8) return VK_NULL_HANDLE;   // PEANUTS(upstream-candidate): 32,768 sampler IDs, every pool's span (bindless_init_once)
-    static struct { int id; uint32_t ver; VkFormat fmt; VkSampler s; } memo[2048];   // PEANUTS(upstream-candidate)
-    typeof(memo[0]) *m = &memo[((unsigned)id + 31u * (unsigned)fmt) & 2047];   // PEANUTS(upstream-candidate)
+    static struct { int id, rect; uint32_t ver; VkFormat fmt; VkSampler s; } memo[2048];   // PEANUTS(upstream-candidate)
+    typeof(memo[0]) *m = &memo[((unsigned)id + 31u * (unsigned)fmt + 1021u * (unsigned)rect) & 2047];   // PEANUTS(upstream-candidate)
     int use_memo = g_sver && VKA_ENV("DM_VK_TEX_MEMO", 1);
     uint32_t ver = use_memo ? atomic_load_explicit(&g_sver[id], memory_order_acquire) : 0;
-    if (use_memo && m->id == id && m->ver == ver && m->fmt == fmt && m->s) return m->s;
+    if (use_memo && m->id == id && m->ver == ver && m->fmt == fmt && m->rect == rect && m->s) return m->s;
     pthread_mutex_lock(&g_tmu);
     VkSampler s = VK_NULL_HANDLE;
     if (id < g_nsreg) {   // PEANUTS: sampler chosen by the view format
@@ -5224,7 +5237,11 @@ VkSampler vka_samp_id_rec(int id, VkFormat fmt) {
         const samp_par *p = &g_sreg[id];   // PEANUTS: sampler chosen by the view format
         unsigned required = fmt == VK_FORMAT_UNDEFINED ? 0 : vksf_required(p, V.minmax);
         int nearest = required && !(feats(fmt) & required);
-        if (!(s = g_sres[id][nearest])) {
+        if (rect) {   // GANUPI: (kept by the memo and sampler_of's own list; a rectangle's samplers are few)
+            samp_par n = *p; if (nearest) vksf_nearest(&n);
+            if (n.cmp_mode == NVN_COMPARE_MODE_COMPARE_R_TO_TEXTURE) VRED_ONCE("sampler ID %d: a depth comparison at texel coordinates (RECTANGLE): Vulkan has none; the depth is read as it is", id);
+            vksf_rect(&n); s = sampler_of(&n);
+        } else if (!(s = g_sres[id][nearest])) {
             if (nearest) {
                 samp_par n = *p;
                 vksf_nearest(&n);
@@ -5235,7 +5252,7 @@ VkSampler vka_samp_id_rec(int id, VkFormat fmt) {
         }
     }
     pthread_mutex_unlock(&g_tmu);
-    if (use_memo) *m = (typeof(*m)){id, ver, fmt, s};   // PEANUTS: sampler chosen by the view format
+    if (use_memo) *m = (typeof(*m)){id, rect, ver, fmt, s};   // PEANUTS: sampler chosen by the view format
     return s;
 }
 // PEANUTS: combined image+sampler descriptor memo for the recording thread (avoids separate buffer check, view lookup, frame/fence queries, and sampler lookup on cache hit)
@@ -5259,7 +5276,7 @@ int vka_tex_img_samp_rec(int tid, int sid, VkCommandBuffer cb, uint8_t dim, uint
     VkFormat fmt = VK_FORMAT_UNDEFINED;
     VkImageView v = vka_tex_id_view_samp_rec(tid, sid, cb, dim, 0, &fmt);
     if (!v) return 0;
-    VkSampler s = sid ? vka_samp_id_rec(sid, fmt) : VK_NULL_HANDLE;
+    VkSampler s = sid ? vka_samp_id_rec(sid, fmt, vka_tex_id_is_rect(tid)) : VK_NULL_HANDLE;
     if (!s) s = vka_samp_default();
     if (use_memo) {
         const vmemo *vm = vm_slot(tid, dim);

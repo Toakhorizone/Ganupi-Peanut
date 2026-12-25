@@ -12,13 +12,11 @@ from pathlib import Path
 import sys
 
 REPO = Path(__file__).resolve().parents[2]
-CARRIED = ('0400486024DEC000', '040074A01BF12000')   # Switch 2 titles Ganupi Native carries (its owner, 2026-12-22 and 2026-12-24): Ocarina of Time, Donkey Kong Bananza
+CARRIED = ('0400486024DEC000', '040074A01BF12000', '0400C3F00006E000', '040041E0212AE000')   # Switch 2 titles Ganupi Native carries (its owner, 2026-12-22, -24 and -25): Ocarina of Time, Donkey Kong Bananza, Mario Kart World, Fast Fusion
 DROPPED = (   # (pattern, reason)
     ('dm/games/04*', 'Switch 2 game profiles (title IDs 04...): Peanuts Native supports Switch 1 games only (owner, 2026-11-26); CARRIED names the exceptions'),
-    ('dm/host/android/mkw_wide.c', 'Mario Kart World (Switch 2) aspect gates, OBS_MKW_WIDE'),
     ('dm/host/android/mtf_size.c', 'Mario Tennis Fever (Switch 2) scene size gate, OBS_MTF_SIZE'),
     ('dm/host/android/pkp_aspect.c', 'Pokopia (Switch 2) camera gates, OBS_PKP_*'),
-    ('dm/host/tests/t_mkw_wide.c', 'test of mkw_wide.c'),
     ('dm/host/tests/t_mtf_size.c', 'test of mtf_size.c'),
     ('dm/host/tests/t_pkp_aspect.c', 'test of pkp_aspect.c'),
 )
