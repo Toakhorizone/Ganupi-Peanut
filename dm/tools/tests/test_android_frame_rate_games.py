@@ -86,7 +86,7 @@ def columns(t, kinds):
             31: one('fps_limit_max'), 32: ';'.join(','.join(c[1:6]) for c in rows(t, 'fpslocker') + rows(t, 'fps_memory')),
             33: ';'.join(','.join(c[1:5]) for c in rows(t, 'fpslocker_plan') + rows(t, 'fps_plan')), 34: one('fps_limit_min'), 35: one('fps_modes'),
             36: ';'.join(','.join(c[1:5]) for c in rows(t, 'fps_plan_120')), 37: '1' if rows(t, 'fps_step_elapsed') else '', 38: '1' if rows(t, 'fps_owned_default') else '',
-            41: target if re.fullmatch(r'[1-9][0-9]*', target) else '', 42: rates, 54: ';'.join(','.join(c[1:7]) for c in rows(t, 'fps_lock')), 55: ';'.join(','.join(c[1:6]) for c in rows(t, 'drs_floor'))}
+            41: target if re.fullmatch(r'[1-9][0-9]*', target) else '', 42: rates, 54: ';'.join(','.join(c[1:7]) for c in rows(t, 'fps_lock')), 55: ';'.join(','.join(c[1:6]) for c in rows(t, 'drs_floor')), 59: one('fps_own_step')}
 
 
 def release():
@@ -97,7 +97,7 @@ def table(titles):
     kinds = lock_kinds()
     out = []
     for t in titles:
-        c = ['' for _ in range(56)]
+        c = ['' for _ in range(60)]
         c[0], c[1], c[2] = t, t, '0'
         for k, v in columns(t, kinds).items(): c[k] = v
         out.append('\t'.join(c))

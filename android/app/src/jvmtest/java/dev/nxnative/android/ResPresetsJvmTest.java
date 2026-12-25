@@ -64,6 +64,13 @@ public final class ResPresetsJvmTest {
         check(ResPresets.current(ps, p, scenes, "", true, "1920x1080", "gone").equals(ResPresets.ADVANCED), "a scene the profile lost: as before");
         check(ResPresets.current(ps, p, scenes, "", true, "1920x1080", "old").equals(ResPresets.ADVANCED), "a scene row without a scale matches nothing");
         check(ResPresets.current(ps, p, scenes, "", true, "original", "").equals(ResPresets.ADVANCED), "Original: no preset");
+        // GANUPI: a set size without a scene choice is the size of the 3D scene, not of the window alone
+        List<ResPresets.Preset> fx = ResPresets.parse("quality|Quality|1920x1080|default|0|1920|1080|measured;medium|Balanced|1920x1080|fixed|720|1920|1080|measured;performance|Performance|1280x720|fixed|540|1280|720|measured");
+        check(ResPresets.current(fx, p, scenes, "", true, "1280x720", "").equals("medium"), "720p set: the preset that draws the scene at 1280x720");
+        check(ResPresets.current(fx, p, scenes, "", true, "960x540", "").equals("performance"), "540p set: the preset that draws the scene at 960x540");
+        check(ResPresets.current(fx, p, scenes, "", true, "1920x1080", "").equals("quality"), "1080p set: the window's own preset, none is fixed at that size");
+        check(ResPresets.current(fx, p, scenes, "advanced", true, "1280x720", "").equals(ResPresets.ADVANCED), "Advanced chosen by the player stays");
+        check(ResPresets.current(fx, p, scenes, "", false, "1280x720", "").equals("quality"), "no size set by the player: the default");
 
         // A stored choice the profile no longer offers (res_preset_from): mapped to the preset after it; the rest as stored
         String from = "older=performance;oldest=quality;gone=nothere";

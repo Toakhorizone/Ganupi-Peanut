@@ -765,9 +765,11 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         if (prof != null && prof.fpsPlan120.isEmpty() && !prof.fpsLocker.isEmpty() && !gameOwnedAtStart) env.add("DM_FPSLOCKER=" + prof.fpsLocker);
         if (prof != null && !prof.fpsLocks.isEmpty()) env.add("DM_FPS_LOCK_ROWS=" + prof.fpsLocks);   // PEANUTS: the engine frame-limit rows, whatever the start (the host applies them only at a cap: DM_FPS_TARGET)
         if (prof != null && !prof.drsFloors.isEmpty()) env.add("DM_DRS_FLOOR_ROWS=" + prof.drsFloors);   // the dynamic-resolution floor rows, whatever the start (the host applies the floor only with DM_DYNAMIC_RESOLUTION=1)
+        if (prof != null && !prof.taskReuse.isEmpty()) env.add("DM_VK_MEMU_REUSE_KEYS=" + prof.taskReuse);   // GANUPI: mesh_task_reuse (vka_memu_draw.inc memu_task_listed)
         int cap = Prefs.fpsCap(this, id);   // the game's own frame rate cap (its in-game panel, its Game settings), else the main screen's (unset: the profile's fps_target)
         if (gameOwnedAtStart) {
-            env.add("DM_FPSLOCKER="); env.add("DM_FPSLOCKER_OWNED=1"); env.add("DM_FPSLOCKER_INTERVAL=0"); env.add("DM_FPS_TARGET=0"); env.add("DM_FPS_LIMIT=0");
+            env.add("DM_FPSLOCKER="); env.add("DM_FPSLOCKER_OWNED=1"); env.add("DM_FPSLOCKER_INTERVAL=0"); env.add("DM_FPS_LIMIT=0");
+            env.add("DM_FPS_TARGET=" + (prof != null ? prof.ownStep : 0));   // GANUPI: fps_own_step: no cap, but the host counts the time (the game's own step alone runs in slow motion below 60)
             env.add("DM_PRESENT_INTERVAL=game"); env.add("DM_PRESENT_HZ=60"); env.add("DM_VSYNC_HZ=60"); env.add("DM_FPS_DECOUPLE=0");
         } else if (prof != null && !prof.fpsPlan120.isEmpty()) {
             env.addAll(prof.fpsModeEnv(fpsModeAtStart));

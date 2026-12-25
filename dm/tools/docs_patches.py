@@ -84,9 +84,12 @@ HOST_BINDING = [
     ('', '', '9e244438c3d8ef1c703a6a85ef99c4f0', {'what': 'Mario Kart World camera and 2D layer aspect callback in main 1.0.0', 'now': 'build', 'goal': 'game', 'purpose': 'rendering',
      'why': "the callback writes the aspect a camera object is about to store, but its gates are fixed addresses of this build",
      'blocked': "1.8.0's gates are upstream's; one build on hand"}),   # GANUPI
-    ('', '', 'e0f3ccfaf50065ae4ea01eb5aeb13b1a', {'what': 'Ocarina of Time camera and 2D layer aspect callback in main v131072', 'now': 'build', 'goal': 'game', 'purpose': 'rendering',
+    ('', '', 'e0f3ccfaf50065ae4ea01eb5aeb13b1a', {'what': 'Ocarina of Time camera and 2D layer aspect and Picture detail callbacks in main v131072', 'now': 'build', 'goal': 'game', 'purpose': 'rendering',
      'why': "the callback reads sead's PerspectiveProjection fields, the same in every title of this engine, but its eight gates (five cameras, the HUD canvas, the movie viewport and the save picture) are fixed addresses of this build",
      'blocked': 'one build on hand; the projection reads are plain sead code a function fingerprint could find'}),
+    ('', '', 'b28817987aebb30dd74f48b5868d0847', {'what': 'Ocarina of Time camera and 2D layer aspect and Picture detail callbacks in main v262144', 'now': 'build', 'goal': 'game', 'purpose': 'rendering',
+     'why': "the callback reads sead's PerspectiveProjection fields, the same in every title of this engine, but its eight gates (five cameras, the HUD canvas, the movie viewport and the save picture) are fixed addresses of this build",
+     'blocked': 'one build on hand; the projection reads are plain sead code a function fingerprint could find'}),   # GANUPI
     ('', '', 'e25c90c1c136638885659fd55bf8a03b', {'what': 'Donkey Kong Bananza camera and layout aspect callback in main v458752', 'now': 'build', 'goal': 'game', 'purpose': 'rendering',
      'why': "the callback reads the scene camera updater's aspect and fovy and the layout draw info's projection at fixed offsets, and the gates sit at fixed addresses of this build; the projection update and the layout setup are plain code a function fingerprint could find",
      'blocked': 'one build on hand'}),
@@ -221,6 +224,9 @@ SWITCH_BINDING = [
     ('fps_modes', '', {'what': 'reviewed supported frame rates', 'now': 'game', 'goal': 'game', 'purpose': 'frame rate', 'why': 'restrict the launcher to rates reviewed for this game'}),
     # PEANUTS: Document the opt-in profile switch for elapsed game time.
     ('fps_step_elapsed', '', {'what': 'launch with elapsed-time frame-step hooks enabled', 'now': 'game', 'goal': 'game', 'purpose': 'frame rate', 'why': 'keep the game clock active while display pacing selects the frame rate', 'checked': 'key test 2026-12-05, Tears of the Kingdom on an AYN Thor (Turnip), two runs: without the key the game clock ran 1.90 to 1.94 times real time'}),
+    # GANUPI: Game owned with the host's time step
+    ('fps_own_step', '', {'what': 'Game owned keeps the host\'s frame step at 60, so game time stays real time (Android)', 'now': 'game', 'goal': 'game', 'purpose': 'frame rate', 'why': "the game's own controller steps 1/60 s a frame however long the frame took"}),
+    ('mesh_task_reuse', '', {'what': 'the work of a task shader is done once for draws with the same input (Android, mesh draws through compute)', 'now': 'game', 'goal': 'game', 'purpose': 'rendering', 'why': 'nothing on the GPU may write what the shader reads between the two draws, which is checked for each game'}),
     # PEANUTS: Document the Game owned default for a game whose elapsed-time plan is opt-in.
     ('fps_owned_default', '', {'what': 'the frame limit list covers the game and its Default row names 60 fps (30 without 60) where Game owned used to start it (Android, Game owned a choice)', 'now': 'game', 'goal': 'game', 'purpose': 'frame rate', 'why': "the game's own pacing where its elapsed-time plan collapses on slower phones"}),
     # PEANUTS: Document the opt-in thermal cap (Hogwarts Legacy).
@@ -325,6 +331,10 @@ OPTION_LEDGER = [   # (title ID, row, entry)
      'retire': "replay: an image made and uploaded for a pool slot before the first draw or dispatch that samples it, for every game, so no profile needs every registered texture made"}),
     ('0100CBF022E18000', 'DM_NBA_MYCAREER_OFFLINE', {'class': 'choice', 'what': "option_patch words that keep MyCAREER on the game's own offline code: the menu, save, build editor and save-load stops go through, and the chapter that would enter the online City plays the career's next scheduled game instead (MyCareer_PlayNextGame)",
      'why': "a player option, off by default: without a network the game refuses MyCAREER and a loaded career waits for the City's world server for good; the option trades the City, its story scenes and online rewards for an offline season"}),  # PEANUTS
+    ('0400486024DEC000', 'DM_OOT_LIGHT', {'class': 'choice', 'what': "Picture detail, Lighter: the main camera's far plane capped at 300 with the game's fog pulled in to it, foliage distances at 50 %, the moving shadow's range at 200, models' detail distances halved (oot_light.h and the gates of patches.tsv)",
+     'why': "a player option, off by default: some of the far picture for frame rate and power; each part has its own row in the game's Advanced switches (README.md, Picture detail)"}),
+    ('0400486024DEC000', 'DM_OOT_LIGHTEST', {'class': 'choice', 'what': "Picture detail, Lightest: the same with the far plane at 100, foliage at 25 %, the moving shadow's range at 100 and models' detail distances at 0.3",
+     'why': "a player option, off by default: more of the far picture for frame rate and power (README.md, Picture detail)"}),
     ('040074A01BF12000', 'DM_DKB_LIGHT', {'class': 'choice', 'what': "Picture detail, Lighter: option_patch words that end the sun shadow's passes after the first layer, keep the voxel terrain's distance LOD on and halve the models' LOD step, and the terrain's two distances halved by the host (probe.c dkb_terrain)",
      'why': "a player option, off by default: a little of the far picture for power; in the mine at 60 fps the GPU is busy 53 to 63 % of the time instead of 57 to 74 % (Adreno 840, Turnip 27.0.0-R4, 1280x720)"}),  # PEANUTS
     ('040074A01BF12000', 'DM_DKB_LIGHTEST', {'class': 'choice', 'what': "Picture detail, Lightest: the same with no sun shadow passes at all and a quarter of the distances",
@@ -339,6 +349,11 @@ _TSB_CHECK = ("a check, not a fix and no repair: the rewriter's Unity 2018 Threa
 _NIER = {'class': 'enhance', 'why': '60 fps and its dynamic-resolution floor: the console runs it at 30'}
 PATCH_LEDGER = [   # (title ID, the BINDING entry's 'what', entry {'class', 'why'[, 'retire': a repair's only]})
     ('0400486024DEC000', 'camera aspect: the 3D cameras follow the picture shape (Game settings > Aspect ratio)', {'class': 'enhance', 'why': "another picture shape than the console's 16:9"}),
+    ('0400486024DEC000', "draw distance: the main camera's far plane capped (Picture detail, DM_OOT_DRAW_DISTANCE)", {'class': 'enhance', 'why': "the player's choice (Game options > Picture detail, or its row in the game's Advanced switches): less of the far picture for frame rate and power; off by default"}),
+    ('0400486024DEC000', 'model LOD distance: LodStartDistCoef and MaxLevelDistScale scaled (Picture detail, DM_OOT_LOD_SCALE)', {'class': 'enhance', 'why': "the player's choice (Game options > Picture detail, or its row in the game's Advanced switches): less of the far picture for frame rate and power; off by default"}),
+    ('0400486024DEC000', "shadow range: the dynamic shadow's last cascade split capped (Picture detail, DM_OOT_SHADOW_RANGE)", {'class': 'enhance', 'why': "the player's choice (Game options > Picture detail, or its row in the game's Advanced switches): less of the far picture for frame rate and power; off by default"}),
+    ('0400486024DEC000', 'foliage distance: the foliage LodSetting draw distances scaled (Picture detail, DM_OOT_FOLIAGE_DISTANCE)', {'class': 'enhance', 'why': "the player's choice (Game options > Picture detail, or its row in the game's Advanced switches): less of the far picture for frame rate and power; off by default"}),
+    ('0400486024DEC000', "fog at the cut: the sky's scatter and adhoc fog distances pulled in to the draw distance (Picture detail, DM_OOT_FOG_AT_CUT)", {'class': 'enhance', 'why': "the player's choice (Game options > Picture detail, or its row in the game's Advanced switches): less of the far picture for frame rate and power; off by default"}),
     ('0400486024DEC000', "frame step: the frame-rate controller's interval and fps from the host", {'class': 'enhance', 'why': "lower frame rate caps at the game's own speed"}),
     ('0400486024DEC000', 'movie player: the plain player instead of the NDVE-enhanced one', {'class': 'repair', 'why': "the movie library's tensor network cost 47.5 ms of GPU time a movie frame on a Mac",
      'retire': 'the shader translator keeps the network\'s matrix chains whole, so a movie frame fits in its 16.7 ms with it'}),
