@@ -61,6 +61,10 @@ Current, 2026-11-12 (phone-checked, system driver): the game's dynamic resolutio
 
 ### Resolution presets
 
+Current, 2026-12-25 (Lenovo TB323FU, Adreno 840): **Resolution** has two choices, both with a 3D scene of one size, so the game never lowers its picture and none is below 720 lines: **Quality** (`full`, 1920x1080) and **Balanced** (`medium`, 1280x720), both in the 1920x1080 window. A Game resolution set for all games takes the largest of them that is not above it: 1080p, 1440p and Original give Quality, 720p and everything below Balanced. A stored `quality` reads as `full`, `performance` as `medium`. A pack made before has no overlay for `full`: the game then starts with Balanced's, and Resolution says "needs Prepare again". Lost Woods, Turnip T31v2, no cap: 30.4 fps (GPU 30.2 ms) at 1920x1080, 40.6 (22.2) at 1280x720, 48.1 (18.5) with the game's own dynamic resolution, which went down to 854x480. At 1920x1080 with the 30 fps cap and frame generation the game ran at 28.1 fps there.
+
+The rest of this section is the state before that date.
+
 Current, 2026-11-12 (on the dump and the JVM; phone check open). One player-facing setting, **Resolution**, with three choices, the same in Game settings and the in-game panel (Display tab): it sets the window and the 3D scene together (`res_preset` rows, [the keys](../README.md#keys); `ResPresets`). Scales are the scene height over the window's output (`scene_output` rows, both measured as above); `python3 dm/tools/scene_res.py --presets --game 0400486024DEC000` prints them. The levels are the game's own palette values (0.66667 is level 2, 0.75 level 0), not the Advanced `scene_scale` rows:
 
 | choice | id | window | 3D scene | palette |
@@ -270,6 +274,8 @@ In the warmed Kokiri Forest view on an Odin 3 with Qualcomm 891.14, four alterna
 
 ### Picture detail
 
+**GANUPI, 2026-12-26:** the player's choices are gone from this profile at the owner's wish: Picture detail (`option_group light`, `DM_OOT_LIGHT`, `DM_OOT_LIGHTEST`), Full vegetation (the `mesh_vegetation_cut` rows) and Hidden layers off (`skip_layers`). The game always draws its full picture. The single levers below stay in the game's Advanced switches, and `oot_light.h` still reads the two switches from a player's own env line. What follows describes the choice as it was.
+
 Game settings › Game options › **Picture detail** (`option_group light`, off by default, restart) draws less of the far picture on the game's own paths. The finds and the code are Banana Native's
 for this build (`oot_wide.c` `far_fix` and `lod_fix`, `oot_foliage.c`, `oot_shadow.c`, `oot_fog.c`; the gates are rows of [`patches.tsv`](patches.tsv)); the two choices' values are in
 `oot_light.h`:
@@ -364,6 +370,7 @@ some textures here.
 | the present's queue lock with frame generation ([why](../../../peanuts-docs/reference/frame-rate.md#frame-generation-slows-the-game-the-present-holds-the-queue-lock-for-the-last-images-copy-android)) | 12 to 13 ms a frame | 0.6 ms |
 | the step's hold of 2 vsyncs on 23 to 25 ms frames (Hold 60 fps) | 20 fps | 40.2 fps |
 | the short grass's task shader run for the depth and again for the colour ([`mesh_task_reuse`](../../../peanuts-docs/reference/rendering.md#the-same-task-shader-work-done-twice-a-frame-android), 1.3.12.3) | 21.3 ms, 41.0 fps | 20.4 ms, 42.5 fps |
+| the grass's shaders used half of the GPU's threads ([`mesh_pairs`](../../../peanuts-docs/reference/rendering.md#half-of-the-threads-idle-in-mesh-draws-through-compute-android), 1.3.12.19), Lost Woods | 25.0 ms, 36.6 fps | 23.2 ms, 39.2 fps |
 
 - **The short grass on the ground and the rocks is the dearest single thing of the forest.** The game calls it moss (`Foliage/Placement/Scene/<place>/*.Moss.flnt.zs`). In Kokiri Forest it is 1,748,824 triangles, and one task shader (compute form
   `d46d462ed5ed2b80`, twice 3.3 ms), its colour mesh (`a6475cd6a79462fd`, 2.5 ms) and its depth mesh (`28e534f79dd9f1cf`, 1.0 ms) take 6.8 of 24.8 ms. No distance setting of the game's thins it. In a player's own copy of the game file, the same view:
