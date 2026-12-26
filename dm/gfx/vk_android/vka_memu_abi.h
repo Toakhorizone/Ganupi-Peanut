@@ -47,6 +47,9 @@
 
 #define VKA_MEMU_F_REUSE 8        // GANUPI: with F_TASK: the task work of an earlier draw of this submission is taken (NTASK, PAYLOAD, COUNTS and WANT copied from its record): none here
 
+#define VKA_MEMU_F_WIDE 16        // GANUPI: one compute workgroup runs two mesh workgroups (vka_memu_spv.c vka_memu_wide): half as many are dispatched
+#define VKA_MEMU_F_WIDE_TASK 32   // GANUPI: likewise two task workgroups
+
 #define VKA_MEMU_CTL_COUNTER 0    // control buffer words: the arena words handed out in this submission
 #define VKA_MEMU_CTL_ASKED 1      // the most the counter would have reached (the room asked for)
 #define VKA_MEMU_CTL_TASKS 4      // GANUPI: VKA_MEMU_SLOTS times {NTASK, PAYLOAD, COUNTS, WANT} of a task draw whose work a later one may take (F_REUSE)

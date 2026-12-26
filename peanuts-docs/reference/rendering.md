@@ -1117,6 +1117,14 @@ The replay on Metal (`dm/gfx/nvn/nvn_mtl.m`) and the Vulkan and OpenGL layers. E
 - **Check:** `DM_VK_MEMU_REUSE=2` (live) runs both and compares their counts; the log says `task work twice with the same input: 256 pairs the same, 0 different`. The `mesh draws through compute` line counts the draws that took the work of an earlier one.
 - **Found on:** [The Legend of Zelda: Ocarina of Time](../../dm/games/0400486024DEC000/README.md#turnip-at-40-fps), Lenovo TB323FU (Adreno 840), Turnip v27.0.0-R4, 2026-12-25 (Ganupi 1.3.12.3), two rounds in turn at one still view: GPU 21.3 to 20.4 ms, 41.0 to 42.5 fps, the picture the same.
 
+### Half of the threads idle in mesh draws through compute (Android)
+
+- **Symptom:** (GANUPI, Android, mesh draws through compute) none to see; a cost: NVN2 task and mesh shaders have workgroups of 32 threads, an Adreno 840 (Turnip) runs 64 at once, and a workgroup never shares them with another, so half do nothing. In a test of arithmetic alone a workgroup of 32 took twice as long as one of 64.
+- **Fix:** the profile key `mesh_pairs` (`DM_VK_MEMU_WIDE`, `vka_memu_spv.c` `vka_memu_wide`). The converted module gets 64 threads, and its lower and upper half are a workgroup each: workgroup arrays twice as long, thread index, thread mask, ballots and shuffles kept within the half, a workgroup index each. The last workgroup of an odd count runs in both halves with the same result, its atomic additions times 0 in the second one. A mesh shader's payload is read in the arena, without the copy into workgroup memory. Half as many workgroups are dispatched (`VKA_MEMU_F_WIDE`, `VKA_MEMU_F_WIDE_TASK`). `wide_ok` says which modules can: 494 of 500 mesh and 18 of 20 task modules of Ocarina of Time.
+- **Not every shader gains:** the ones that mostly store their vertices got slower (0.30 to 0.55 ms for a mesh shader without a task shader), so `6` pairs the task shaders and the mesh shaders behind them only. A task payload written in the arena too, without the copy out of workgroup memory, was slower (0.85 to 1.03 ms) and is not kept.
+- **Check:** `t_android_memu` with `DM_VK_MEMU_WIDE=1`, `2` or `6` and `DM_VK_MEMU_LIB`. Pictures: the median of 12 screenshots of each form; the detail of the grass was as alike between the forms as between two runs of one.
+- **Found on:** [The Legend of Zelda: Ocarina of Time](../../dm/games/0400486024DEC000/README.md#turnip-at-40-fps), Lenovo TB323FU (Adreno 840), Turnip v27.0.0-R4, 2026-12-26, Lost Woods, runs in turn: GPU 25.0 to 23.2 ms, 36.6 to 39.2 fps; the grass's task shader 1.50 to 0.86 ms, its mesh shaders 3.25 to 2.54 and 1.35 to 0.88 ms.
+
 ### Mesh draws through compute looked ahead in games with no mesh draws (Android)
 
 - **Symptom:** (Android, Vulkan, mesh draws through compute on) the replay thread spends about 4 % of its time in the mesh look-ahead (`vka_exec.c` `memu_scan`, `memu_walk`) in a game that records no mesh draw at all: Tears of the Kingdom's replay thread profile.
@@ -1889,6 +1897,13 @@ Digimon Story Cyber Sleuth: Complete Edition (Media.Vision's MVGL engine, SDK 6.
 - **Cause:** `mtl_present` took `vka_fence_last()`, the last fence *reserved*. `mtl_sub_commit` reserves its fence at its top and hands the batch to the queue at its end, and `nvnQueuePresentTexture` does not take the submit lock, so a present during another thread's commit queued its copy with a wait for a timeline value only a batch queued after it signals: a wait-before-signal on one queue, which the Adreno 840 driver never resolves. The present thread's priority decides how often the race comes up: once in a first-level load at normal priority, 128 times with it at display priority (android-perf's ADPF session), which is why that branch hung and `android-int` did not. Freeing a pool after the 2 s wait then freed memory under queued work.
 - **Fix:** the present waits for `vka_fence_queued()`, the last value a `vkQueueSubmit` signals (kept under the queue lock), and `present_one` clamps to it under that lock. Hangs no longer escalate (`vka_dev.c`): a fence without progress for `DM_VK_HANG_S` (6 s) is a declared hang: a `[RED]` line with what the stuck submission held, nothing more submitted or presented, every fence done, pool memory the GPU may still use kept instead of freed, and `dm_host_shutdown` (`DM_VK_HANG_EXIT=0` runs on without the GPU). `DM_VK_TEST_HANG=1,<ticket>` / `2,<ticket>` makes one present wait for an unqueued / never-signalled value, to check both.
 - **Found on:** [Donkey Kong Bananza](../../dm/games/040074A01BF12000/README.md) on the Honor PNM-N49 (android-perf c1ff15fa, three hangs loading the first level).
+
+### Snapdragon's frame generation never comes on (Turnip T31v2)
+
+- **Symptom:** (GANUPI, Android) frame generation is on and made by Snapdragon, but no frame is generated; the log has `snapdragon frame generation: luma: image 1920x1080 VkFormat 9 in an AHardwareBuffer: -1000072003`.
+- **Cause:** the driver Turnip T31v2 answers `VK_ERROR_INVALID_EXTERNAL_HANDLE` to the import of every one-channel (R8) AHardwareBuffer, whatever its size; four-channel ones it takes. Found with a small program that loads the driver on the tablet. Turnip v27.0.0-R4 takes them all.
+- **Fix:** when the import is refused, the same buffer is taken through its dma-buf as a linear image (`img_dmabuf`, `vka_fg_qcom.c`), with the row length the allocator gives. The small program made, imported and bound all five test images this way.
+- **Open:** frames generated this way in a game were not looked at yet (1.3.12.14 generates with Turnip Gen8 V41 and v27.0.0-R4, which take the buffer itself).
 
 ### A generated frame made of two scenes at a cut (Android, Snapdragon)
 

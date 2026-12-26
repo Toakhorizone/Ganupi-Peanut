@@ -49,7 +49,8 @@ public final class PlayerWords {
         if (why.equals("generating")) return "Now: adding frames.";
         if (why.equals("on, waiting for a steady frame rate")) return "Now: waiting for a steady frame rate.";
         Matcher hz = HZ.matcher(why);
-        if (hz.find()) return "Now: paused. At " + hz.group(1) + " Hz the screen has no room for extra frames.";
+        if (hz.find()) return "Now: paused. At " + hz.group(1) + " Hz the screen has no room for extra frames."
+                + (Integer.parseInt(hz.group(1)) <= 60 ? " Set this device's screen to 120 Hz or more in Android's settings, or limit the game to 30 fps." : "");   // GANUPI: the way out
         if (why.equals("off")) return "Now: off.";
         if (why.startsWith("no Lossless.dll")) return "Now: needs your Lossless.dll. Pick it in Settings › Graphics › Frame generation.";
         if (why.startsWith("the GPU lacks")) return "Now: this phone's GPU cannot run it.";

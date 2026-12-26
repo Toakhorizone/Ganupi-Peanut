@@ -22,6 +22,7 @@ public final class GameHelp {
         m.put("Window", "The size of the game's window, set apart from its 3D scene. For testers.");
         m.put("3D scene", "The size of the game's 3D scene inside its window. Menus and text stay sharp. From the next start.");
         m.put("Console mode", "Docked draws as on a TV, up to 1080p. Handheld draws as on the Switch's own screen, which is lighter, and turns on its touch screen.");
+        m.put("Anti-aliasing", "Smooths the stair steps on the edges of the finished picture (SMAA). A little work for the GPU. Default follows Settings; the quick menu changes it live.");
         m.put("CRT filter", "Draws the picture as a CRT shows it: scanlines, a mask and a vignette. Default follows Settings; the quick menu changes it live.");
         m.put("Settings profile", "Global, the default, follows Settings › Graphics. Custom keeps this game's own. Choosing Global takes this game's choices to Settings, for every game.");
         m.put("Picture preset", "Sets Console mode, Resolution scale and Output resolution together, from the sharpest picture to the lightest. The Upscaler stays yours. From the next start.");

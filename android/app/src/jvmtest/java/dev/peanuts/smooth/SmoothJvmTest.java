@@ -55,7 +55,7 @@ public final class SmoothJvmTest {
         // frame generation's state (Native.frameGenStatus: "<state> <reason>", vka_framegen.c)
         eq("Now: adding frames.", PlayerWords.frameGen("1 generating"));
         eq("Now: waiting for a steady frame rate.", PlayerWords.frameGen("2 on, waiting for a steady frame rate"));
-        eq("Now: paused. At 60 Hz the screen has no room for extra frames.", PlayerWords.frameGen("2 on, the display runs at 60 Hz: no refresh left for a generated frame"));
+        eq("Now: paused. At 60 Hz the screen has no room for extra frames. Set this device's screen to 120 Hz or more in Android's settings, or limit the game to 30 fps.", PlayerWords.frameGen("2 on, the display runs at 60 Hz: no refresh left for a generated frame"));
         eq("Now: off.", PlayerWords.frameGen("0 off"));
         eq("Now: not running yet.", PlayerWords.frameGen("0 "));
         eq("Now: needs your Lossless.dll. Pick it in Settings › Graphics › Frame generation.",

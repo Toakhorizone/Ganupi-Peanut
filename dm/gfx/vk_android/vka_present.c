@@ -96,7 +96,7 @@ void vka_guest_end_wsi(void) {
 }
 
 // ---------- Swapchain ----------
-enum { NFRAME = 3, MAXIMG = 8, PQ = 8, PRING = 512 };
+enum { NFRAME = VKA_PRES_FRAMES, MAXIMG = 8, PQ = 8, PRING = 512 };
 static ANativeWindow *g_win; static VkSurfaceKHR g_surf; static VkSwapchainKHR g_swap; static VkFormat g_swap_fmt; static VkExtent2D g_ext;
 static VkImage g_simg[MAXIMG]; static VkSemaphore g_sdone[MAXIMG]; static uint32_t g_nimg;
 static struct { VkCommandBuffer cb; VkFence fence; VkSemaphore acq; vka_img *held; int used; } g_fr[NFRAME];
@@ -491,6 +491,7 @@ static void pass_draw(VkCommandBuffer cb, VkImage img, VkImageView view, uint32_
 static void mid_draw(VkCommandBuffer cb, unsigned k, VkPipeline pipe, VkPipelineLayout lay, VkDescriptorSet set, const void *pc, uint32_t pcsize) {
     pass_draw(cb, g_fsr.mid[k], g_fsr.view[k], g_fsr.mw[k], g_fsr.mh[k], VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, pipe, lay, set, pc, pcsize);
 }
+#include "vka_smaa.inc"   // GANUPI: SMAA over the game's finished picture (DM_VK_SMAA)
 
 // ---------- The CRT look: the picture drawn into the letterbox as a CRT shows it (vka_present_crt.h, crt/crt.frag) ---------- PEANUTS
 // DM_VK_CRT (live; the launcher's Display › CRT filter): 0 off, 1 scanlines, 2 a flat CRT (scanlines, an aperture-grille mask, a light vignette), 3 a curved CRT,
@@ -1174,6 +1175,8 @@ static int present_one(const pq_item *it) {
     // sends the switches through DM_CTL and gives the launcher's touch mapping the same rectangle, PictureFit.rect)
     // DM_VK_PICTURE_ASPECT=<w>:<h> (live; the launcher's Aspect ratio 4:3 sets 4:3): the picture's shape on screen when it is fitted, in place of the crop's own (a native 4:3
     // mod lays its 4:3 picture out in the game's 16:9 frame: shown at 4:3 it fills a 4:3 screen and gets side bars on a 16:9 one). Stretch still fills the screen
+    vka_img *win = im;   // GANUPI: the window texture, held until this submission is done; im is then SMAA's image of its crop (with frame generation: made there, it->src)
+    if (!it->src) { vka_img *aa = vka_smaa(cb, k, im, g_pfmt, cx, cy, cw, ch); if (aa) { im = aa; cx = cy = 0; g_pfmt = VK_FORMAT_R8G8B8A8_UNORM; ownfmt = 0; } }
     if (it->up) { cx = cy = 0; cw = it->pw; ch = it->ph; }   // GANUPI
     int fr[4]; picture_fit(ew, eh, &cx, &cy, &cw, &ch, fr);
     if (it->up) { cx = cy = 0; cw = im ? (int)im->w : 1; ch = im ? (int)im->h : 1; }
@@ -1239,7 +1242,7 @@ static int present_one(const pq_item *it) {
     } else if (im && !blit) VRED_ONCE("window texture serial %llu (format %#x) cannot be blitted to the swapchain: presented black", (unsigned long long)im->serial, im->d.format);
     if (blit >= 0) vka_img_barrier(cb, g_simg[idx], VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
     ovl_draw(cb, k, idx);   // the launcher's overlay over the picture (generated frames too)
-    if (!it->src || (it->up && it->ticket)) vka_ctl_shot_record(cb, im, g_pfmt, cx, cy, cw, ch);   // the game's own frames only
+    if (!it->src || it->ticket) vka_ctl_shot_record(cb, im, g_pfmt, cx, cy, cw, ch);   // the game's own frames only
     if (rb) vka_rb_record(cb);   // PEANUTS: texture readback: a companion's queued copies ride in this command buffer (above)
     vk.vkEndCommandBuffer(cb);
     if (rs_lock) pthread_mutex_unlock(&vka_rs_mu);   // PEANUTS: (above)
@@ -1372,6 +1375,7 @@ static int present_one(const pq_item *it) {
     }
     vka_qhold_add(0, ths); vka_qhold_add(1, now_ns() - th1);
     pthread_mutex_unlock(&V.qmu);
+    im = win;   // GANUPI: not SMAA's image
     g_fr[k].held = im;
     if (!r) vka_ctl_shot_done(g_fr[k].fence);
     if (rb) vka_rb_submitted(g_fr[k].fence, !r);   // PEANUTS: texture readback: the copies recorded above are done when this fence signals
@@ -1409,7 +1413,7 @@ static void *present_main(void *arg) {
         // PEANUTS: DM_LSFG_GEN_PREWAIT (live, default 1): a generated frame's copy carries the game frame's fence, so present_one gives it the CPU pre-wait (DM_VK_PRESENT_PREWAIT)
         // and its submission waits for that timeline value as the game frame's does. With fence 0 the copy went to the queue at once, and with host-signalled timelines the
         // driver could hold it back while Android already showed the image (black bands on the AYN Thor, gone with DM_VK_TL_HOST=0). 0: fence 0, as before
-        if (own.img) { it.src = own.img; it.has_crop = 0; it.up = 1; it.pw = own.pw; it.ph = own.ph; }   // GANUPI: (the generated frames too, below)
+        if (own.img) { it.src = own.img; it.has_crop = 0; it.up = !own.aa; it.pw = own.pw; it.ph = own.ph; }   // GANUPI: (the generated frames too, below)
         int gen_pw = ng ? VKA_ENV("DM_LSFG_GEN_PREWAIT", 1) : 0;   // PEANUTS
         for (int g = 0; g < ng; g++) { pq_item gi = it; gi.src = gen[g]; gi.has_crop = 0; gi.ticket = 0; gi.fence = gen_pw ? it.fence : 0; gi.hold = hold; vka_fps_note(present_one(&gi), 1); }   // PEANUTS: gi.fence (DM_LSFG_GEN_PREWAIT)
         it.hold = ng ? hold : game_period;

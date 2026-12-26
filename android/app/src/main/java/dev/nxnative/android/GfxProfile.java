@@ -22,7 +22,7 @@ final class GfxProfile {
     /** A game's graphics setting and the Settings key that holds its value for every game (the same name, but Display's Fill) */
     static final String[][] KEYS = {
             {"console_mode", "console_mode"}, {"res_scale", "res_scale"}, {"out_res", "out_res"}, {"ndsr_choice2", "ndsr_choice2"}, {"ndsr_sharp", "ndsr_sharp"},
-            {"crt_mode", "crt_mode"}, {"fps_cap", "fps_cap"}, {"drs2", "drs2"}, {"gpu_driver", "gpu_driver"}, {"lsfg", "lsfg"},
+            {"crt_mode", "crt_mode"}, {"smaa", "smaa"}, {"fps_cap", "fps_cap"}, {"drs2", "drs2"}, {"gpu_driver", "gpu_driver"}, {"lsfg", "lsfg"},
             {"stretch", "stretch"}, {"aspect", Prefs.ASPECT_ALL}};
 
     /** GANUPI: Global is the default (owner 2026-12-20); a game that had graphics settings of its own before then keeps them (This game: keepOwn) */

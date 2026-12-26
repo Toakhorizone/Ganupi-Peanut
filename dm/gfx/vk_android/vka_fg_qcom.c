@@ -19,6 +19,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/system_properties.h>
+#include <unistd.h>
 
 #ifndef GL_MOTION_ESTIMATION_SEARCH_BLOCK_X_QCOM
 #define GL_MOTION_ESTIMATION_SEARCH_BLOCK_X_QCOM 0x8C90
@@ -118,6 +119,45 @@ static int gl_import(qimg *im, const char *what) {
 static struct { QFG_FNS(VKA_DECL) } qk;
 static PFN_vkGetAndroidHardwareBufferPropertiesANDROID g_props;
 
+typedef struct { int version, numFds, numInts, data[]; } nhandle;   // native_handle_t (<cutils/native_handle.h>, not in the NDK)
+// The same buffer as a linear image over its dma-buf, for a driver that refuses the AHardwareBuffer: Turnip T31v2 answers VK_ERROR_INVALID_EXTERNAL_HANDLE (-1000072003) to every
+// R8 one, so frame generation never came on with it; RGBA8 and RGBA16F ones it takes. The buffer is linear already (CPU_READ_RARELY) and starts at 0; its row is the allocator's stride.
+// was: the refusal, returned when this way is shut too
+static VkResult img_dmabuf(qimg *im, const VkImageCreateInfo *like, VkResult was, const char *what) {
+    static const nhandle *(*handle)(const AHardwareBuffer *); static PFN_vkGetMemoryFdPropertiesKHR fd_props;
+    if (!V.fg_dmabuf) return was;
+    if (!handle) handle = (const nhandle *(*)(const AHardwareBuffer *))dlsym(RTLD_DEFAULT, "AHardwareBuffer_getNativeHandle");
+    if (!fd_props) fd_props = (PFN_vkGetMemoryFdPropertiesKHR)vk.vkGetDeviceProcAddr(V.dev, "vkGetMemoryFdPropertiesKHR");
+    const nhandle *h = handle ? handle(im->ahb) : NULL;
+    if (!h || h->numFds < 1 || !fd_props) return was;
+    if (im->mem) { vk.vkFreeMemory(V.dev, im->mem, NULL); im->mem = VK_NULL_HANDLE; }
+    if (im->img) { vk.vkDestroyImage(V.dev, im->img, NULL); im->img = VK_NULL_HANDLE; }
+    AHardwareBuffer_Desc d; AHardwareBuffer_describe(im->ahb, &d);
+    VkSubresourceLayout row = {.rowPitch = (VkDeviceSize)d.stride * (im->fmt == VK_FORMAT_R8_UNORM ? 1 : im->fmt == VK_FORMAT_R16G16B16A16_SFLOAT ? 8 : 4)};
+    VkExternalMemoryImageCreateInfo ei = {VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO, NULL, VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT};
+    VkImageDrmFormatModifierExplicitCreateInfoEXT lin = {VK_STRUCTURE_TYPE_IMAGE_DRM_FORMAT_MODIFIER_EXPLICIT_CREATE_INFO_EXT, &ei, 0, 1, &row};   // modifier 0: DRM_FORMAT_MOD_LINEAR
+    VkImageCreateInfo ci = *like; ci.pNext = &lin; ci.tiling = VK_IMAGE_TILING_DRM_FORMAT_MODIFIER_EXT;
+    VkResult r = vk.vkCreateImage(V.dev, &ci, NULL, &im->img);
+    if (r) return r;
+    VkMemoryRequirements mr; vk.vkGetImageMemoryRequirements(V.dev, im->img, &mr);
+    VkMemoryFdPropertiesKHR fp = {VK_STRUCTURE_TYPE_MEMORY_FD_PROPERTIES_KHR};
+    if ((r = fd_props(V.dev, VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT, h->data[0], &fp))) return r;
+    uint32_t mt = vka_mem_type(mr.memoryTypeBits & fp.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0);
+    if (mt == UINT32_MAX) return VK_ERROR_FORMAT_NOT_SUPPORTED;
+    off_t end = lseek(h->data[0], 0, SEEK_END);
+    if (end > 0 && (VkDeviceSize)end < mr.size) return was;   // (the driver counts more rows than the buffer has)
+    int fd = dup(h->data[0]);
+    if (fd < 0) return was;
+    VkImportMemoryFdInfoKHR ii = {VK_STRUCTURE_TYPE_IMPORT_MEMORY_FD_INFO_KHR, NULL, VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT, fd};
+    VkMemoryDedicatedAllocateInfo di = {VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO, &ii, im->img, VK_NULL_HANDLE};
+    VkMemoryAllocateInfo ai = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, &di, end > 0 ? (VkDeviceSize)end : mr.size, mt};
+    r = vk.vkAllocateMemory(V.dev, &ai, NULL, &im->mem);
+    if (r) { close(fd); return r; }   // (a taken fd is the driver's)
+    im->size = ai.allocationSize;
+    static int told; if (!told++) VLOG("snapdragon frame generation: %s: the driver refuses the AHardwareBuffer (%d); taken through its dma-buf", what, was);
+    return VK_SUCCESS;
+}
+
 // An image; ahb_format: in an AHardwareBuffer both drivers use, linear (CPU_READ_RARELY) as vka_gl.c's, so neither side needs the other's compression metadata
 static int img_new(qfg_chain *c, qimg *im, uint32_t w, uint32_t h, VkFormat fmt, VkImageUsageFlags usage, int ahb_format, const char *what) {
     im->ext = (VkExtent2D){w, h}; im->fmt = fmt;
@@ -140,6 +180,7 @@ static int img_new(qfg_chain *c, qimg *im, uint32_t w, uint32_t h, VkFormat fmt,
         VkMemoryAllocateInfo ai = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, &di, hp.allocationSize, mt};
         im->size = hp.allocationSize;
         if (!r) r = vk.vkAllocateMemory(V.dev, &ai, NULL, &im->mem);
+        if (r) r = img_dmabuf(im, &ci, r, what);
     } else {
         r = vk.vkCreateImage(V.dev, &ci, NULL, &im->img);
         VkMemoryRequirements mr = {0}; if (!r) vk.vkGetImageMemoryRequirements(V.dev, im->img, &mr);

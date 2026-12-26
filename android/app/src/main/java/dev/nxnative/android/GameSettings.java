@@ -216,6 +216,7 @@ final class GameSettings {
                 picture.add(new Ui.Setting(a, "✨", "FSR sharpness", v -> sharpness(a, g, again)).value(dflt(GameUpscaler.ownSharp(a, id), GameUpscaler.sharpName(a, id))).chevron(a).sub());
         }
         picture.add(new Ui.Setting(a, "📺", "Display", v -> display(a, g, again)).value(displayLabel(a, g)).chevron(a));   // PEANUTS: displayLabel (Fill; the opened card's, #701 review)
+        picture.add(new Ui.Setting(a, "✨", "Anti-aliasing", v -> antiAlias(a, g, again)).value(AntiAlias.label(AntiAlias.mode(a, id))).chevron(a));   // GANUPI: AntiAlias
         picture.add(new Ui.Setting(a, "📼", "CRT filter", v -> crt(a, g, again)).value(CrtFilter.label(CrtFilter.mode(a, id))).chevron(a));   // PEANUTS: CrtFilter
         if (!aspects(prof).isEmpty())   // a profile with a native aspect mod (game.tsv variant rows labelled w:h)
             picture.add(new Ui.Setting(a, "🔳", "Aspect ratio", v -> aspect(a, g, again)).value(aspectLabel(a, id)).chevron(a));
@@ -915,12 +916,17 @@ final class GameSettings {
 
     private static void upscaler(MainActivity a, Game g, Runnable done) {   // the Upscaler (GameUpscaler: DM_VK_NDSR and the present's scaling); the in-game panel changes it live
         choose(a, "Upscaler · " + g.name, GameUpscaler.shownNames(), firstLabel(GameUpscaler.usableName(recLabel(GameUpscaler.MODES, Recommend.UPSCALERS, Prefs.rec(a, g.titleId, Recommend.UPSCALER))), GameUpscaler.MODES[GameUpscaler.mode(a)]), GameUpscaler.ownMode(a, g.titleId), GameUpscaler.shownIndex(GameUpscaler.mode(a, g.titleId)),
-               v -> GameUpscaler.mode(a, g.titleId, v == null ? null : GameUpscaler.SHOWN[v]), done);   // GANUPI: FSR 1 and Native left out (GameUpscaler.SHOWN)
+               v -> GameUpscaler.mode(a, g.titleId, v == null ? null : GameUpscaler.SHOWN[v]), done);   // GANUPI: Native left out (GameUpscaler.SHOWN)
     }
 
     private static void sharpness(MainActivity a, Game g, Runnable done) {   // FSR's RCAS sharpening (GameUpscaler, DM_VK_NDSR_SHARP)
         choose(a, "FSR sharpness · " + g.name, GameUpscaler.SHARP_NAMES, firstLabel(null, GameUpscaler.sharpName(GameUpscaler.sharp(a))), GameUpscaler.ownSharp(a, g.titleId),
                GameUpscaler.sharpIndex(GameUpscaler.sharp(a, g.titleId)), v -> GameUpscaler.sharp(a, g.titleId, v == null ? null : GameUpscaler.SHARPS[v]), done);
+    }
+
+    private static void antiAlias(MainActivity a, Game g, Runnable done) {   // GANUPI: SMAA (AntiAlias, DM_VK_SMAA); the in-game panel changes it live
+        choose(a, "Anti-aliasing · " + g.name, AntiAlias.MODES, firstLabel(null, AntiAlias.label(AntiAlias.mode(a))), AntiAlias.ownMode(a, g.titleId), AntiAlias.mode(a, g.titleId),
+               v -> AntiAlias.mode(a, g.titleId, v), done);
     }
 
     private static void crt(MainActivity a, Game g, Runnable done) {   // PEANUTS: the CRT filter (CrtFilter, DM_VK_CRT); the in-game panel changes it live

@@ -30,7 +30,7 @@ enum {
     OpAccessChain = 65, OpInBoundsAccessChain = 66, OpPtrAccessChain = 67, OpDecorate = 71, OpMemberDecorate = 72, OpCompositeConstruct = 80, OpCompositeExtract = 81,
     OpImageWrite = 99, OpBitcast = 124, OpIAdd = 128, OpISub = 130, OpIMul = 132, OpUDiv = 134, OpUMod = 137, OpLogicalAnd = 167, OpSelect = 169, OpIEqual = 170,
     OpINotEqual = 171, OpULessThan = 176, OpULessThanEqual = 178, OpShiftRightLogical = 194, OpBitwiseAnd = 199, OpControlBarrier = 224, OpMemoryBarrier = 225,
-    OpAtomicStore = 228, OpPhi = 245, OpLoopMerge = 246, OpSelectionMerge = 247, OpLabel = 248, OpBranch = 249, OpBranchConditional = 250, OpSwitch = 251, OpKill = 252, OpReturn = 253,
+    OpAtomicStore = 228, OpAtomicIAdd = 234, OpPhi = 245, OpLoopMerge = 246, OpSelectionMerge = 247, OpLabel = 248, OpBranch = 249, OpBranchConditional = 250, OpSwitch = 251, OpKill = 252, OpReturn = 253,
     OpReturnValue = 254, OpUnreachable = 255, OpNoLine = 317, OpModuleProcessed = 330, OpExecutionModeId = 331, OpDecorateId = 332, OpTerminateInvocation = 4416,
     OpEmitMeshTasksEXT = 5294, OpSetMeshOutputsEXT = 5295, OpDemoteToHelperInvocation = 5380, OpDecorateString = 5632, OpMemberDecorateString = 5633,
 };
@@ -39,7 +39,7 @@ enum { DecBlock = 2, DecArrayStride = 6, DecBuiltIn = 11, DecFlat = 14, DecInvar
        DecOffset = 35, DecNoContraction = 42, DecPerPrimitive = 5271 };
 // Floating-point arithmetic whose result NoContraction may decorate: OpFNegate, OpFAdd, OpFSub, OpFMul, OpFDiv, OpFRem, OpFMod, the vector and matrix products, OpDot
 static int fp_arith(uint32_t op) { return op == 127 || op == 129 || op == 131 || op == 133 || op == 136 || op == 140 || op == 141 || (op >= 142 && op <= 148); }
-enum { BIPosition = 0, BIPointSize = 1, BIClipDistance = 3, BICullDistance = 4, BINumWorkgroups = 24, BIWorkgroupId = 26, BILocalInvocationIndex = 29, BIVertexIndex = 42,
+enum { BIPosition = 0, BIPointSize = 1, BIClipDistance = 3, BICullDistance = 4, BINumWorkgroups = 24, BIWorkgroupId = 26, BILocalInvocationIndex = 29, BIVertexIndex = 42, BISubgroupInvocation = 41, BISubgroupLtMask = 4420,
        BIPrimitivePointIndices = 5294, BIPrimitiveLineIndices = 5295, BIPrimitiveTriangleIndices = 5296, BICullPrimitive = 5299 };
 enum { EMVertex = 0, EMFragment = 4, EMGLCompute = 5, EMTask = 5364, EMMesh = 5365 };
 enum { XMOutputVertices = 26, XMOutputPoints = 27, XMLocalSize = 17, XMOutputLines = 5269, XMOutputPrimitives = 5270, XMOutputTriangles = 5298 };
@@ -50,6 +50,13 @@ enum { CapShader = 1, CapMeshShading = 5283 };
 // program's threads store one attribute each at the same time, and by attribute those stores lie side by side: on an Adreno 840 (Turnip) 3.9 ms for what took 7.0 ms by
 // vertex in a test of the stores alone; in Ocarina of Time (Lost Woods) no gain: 43.0 and 42.8 fps, GPU 21.5 ms both, one run each. So off by default. The region of a workgroup is VSTRIDE words either way, its start a multiple of VSTRIDE. Set before the first shader is made (vka_memu.c DM_VK_MEMU_SOA)
 int vka_memu_soa = 0;
+// GANUPI: two task or mesh workgroups of 32 threads as one compute workgroup of 64. An Adreno 840 runs 64 threads at once, and a workgroup of 32 leaves half of them idle.
+// The lower and the upper 32 threads are a workgroup each: every one has its own half of the workgroup memory, its own workgroup index, thread index and ballot bits; the
+// last one of an odd count runs twice, with the same result. A mesh program's payload is then not copied into workgroup memory (32 loads and stores a thread for the few
+// words it reads), its loads go to the arena. Only for a module wide_ok takes, on a device whose subgroups are 64. 1: every mesh module, 2: those behind a task module (a
+// mesh module without one is mostly stores, and those got slower: 0.30 to 0.55 ms for one in Ocarina of Time, its grass 1.20 to 1.01 and 0.48 to 0.30), +4: task modules.
+// Set before the first shader is made (vka_dev.c DM_VK_MEMU_WIDE)
+int vka_memu_wide = 0;
 
 #define FAIL(...) do { snprintf(err, errn, __VA_ARGS__); goto fail; } while (0)
 
@@ -152,6 +159,61 @@ static void member_builtins(const mod_t *m, uint32_t st, int32_t out[8]) {
     }
 }
 
+// GANUPI: whether every use of the payload is an index into it and a load or (task) a store of one word; pl: per id, a chain into it
+static int payload_plain(const mod_t *m, int task, uint32_t payload, uint8_t *pl) {
+    for (size_t i = m->first_fn; i < m->n;) {
+        uint32_t op = m->w[i] & 0xffff, len = m->w[i] >> 16; const uint32_t *x = m->w + i; i += len;
+        if ((op == OpAccessChain || op == OpInBoundsAccessChain) && len == 5 && x[3] == payload) { pl[x[2]] = 1; continue; }
+        if (op == OpLoad && x[3] < m->bound && pl[x[3]]) continue;
+        if (op == OpStore && task && x[1] < m->bound && pl[x[1]] && !(x[2] < m->bound && pl[x[2]])) continue;
+        if (op == OpEmitMeshTasksEXT || op == OpLabel) continue;   // (the first names the payload)
+        // Any other use, seen in every operand (a literal that happens to equal an id only refuses the module); a chain's id is defined before it is used
+        for (uint32_t k = 1; k < len; k++) if (x[k] < m->bound && (x[k] == payload || pl[x[k]]) && !(op == OpExtInst && k == 4)) return 0;
+    }
+    return 1;
+}
+// GANUPI: whether a task or mesh module can run two to a workgroup (vka_memu_wide): 32 threads, workgroup memory of plain word arrays only indexed, the thread's numbers only
+// loaded, of the subgroup operations only ballots and shuffles, of the atomics only an addition whose result nothing uses (a workgroup may run twice; the second time adds 0:
+// Ocarina of Time counts the triangles its grass keeps), its barriers outside every branch
+static int wide_scan(const mod_t *m, const vka_memu_layout *L, uint32_t payload, uint8_t *added) {
+    if (!(vka_memu_wide & (L->task ? 4 : payload ? 3 : 1)) || m->local[0] != 32 || L->threads != 32) return 0;
+    if (payload) {
+        uint8_t *pl = calloc(m->bound, 1); int d = pl && payload_plain(m, L->task, payload, pl);
+        free(pl); if (!d) return 0;
+    }
+    uint32_t words = L->task ? L->payload_words : 0, fn = 0, merge = 0;
+    for (size_t i = 5; i < m->n;) {
+        uint32_t op = m->w[i] & 0xffff, len = m->w[i] >> 16; const uint32_t *x = m->w + i; i += len;
+        if (op == OpVariable && x[3] == SCWorkgroup) {
+            uint32_t el = 0, n = array_len(m, ptr_pointee(m, x[1], NULL), &el); if (!n || scalar_kind(m, el) != 'u' || len != 4) return 0;
+            words += n;
+        }
+        if (i <= m->first_fn) continue;
+        if (op == OpFunction) { fn = x[2]; merge = 0; }
+        if (op == OpSelectionMerge || op == OpLoopMerge) { if (!merge) merge = x[1]; }   // (the outermost construct's end)
+        if (op == OpLabel && x[1] == merge) merge = 0;
+        if (op == OpControlBarrier && (fn != m->entry || merge)) return 0;
+        if (op == OpAtomicIAdd && len == 7 && scalar_kind(m, x[1])) { added[x[2]] = 1; continue; }
+        if (op >= 227 && op <= 242) return 0;
+        if ((op >= 333 && op <= 366 && op != 339 && op != 345) || (op >= 4421 && op <= 4432)) return 0;
+        for (uint32_t k = 1; k < len; k++) {
+            if (x[k] < m->bound && added[x[k]] && op != OpLabel && !(op == OpExtInst && k == 4)) return 0;
+            if (x[k] >= m->bound || !m->def[x[k]] || (m->w[m->def[x[k]]] & 0xffff) != OpVariable || (op == OpExtInst && k == 4)) continue;
+            uint32_t v = x[k], sc = m->w[m->def[v] + 3]; int32_t b = m->bi[v]; int chain = (op == OpAccessChain || op == OpInBoundsAccessChain) && k == 3;
+            if (sc == SCWorkgroup && !(chain && len == 5)) return 0;
+            if (sc != SCInput) continue;
+            if (b == BILocalInvocationIndex || b == BISubgroupInvocation) { if (op != OpLoad) return 0; }
+            else if (b == BISubgroupLtMask) { if (op != OpLoad && !chain) return 0; }
+            else if (b != BIWorkgroupId) return 0;   // (another built-in input: its value would be the pair's)
+        }
+    }
+    return words * 8 <= 32768;
+}
+static int wide_ok(const mod_t *m, const vka_memu_layout *L, uint32_t payload) {
+    uint8_t *added = calloc(m->bound, 1); int ok = added && wide_scan(m, L, payload, added);
+    free(added); return ok;
+}
+
 // ---------- The layout ----------
 // Each output variable of a mesh module: what it holds and where its words go
 enum { K_POS = 1, K_VLOC, K_PLOC, K_IDX, K_CULL };
@@ -223,6 +285,8 @@ static int layout_read(const mod_t *m, vka_memu_layout *L, outvar *ov, int *nov,
         L->pw = (L->points ? 1u : 3u) + (uint32_t)L->cull + 4 * (uint32_t)L->nploc;
         L->indexed = !L->points && !L->nploc && !L->cull;
     }
+    { uint32_t pv = 0; for (size_t i = 5; i < m->first_fn; i += m->w[i] >> 16) if ((m->w[i] & 0xffff) == OpVariable && m->w[i + 3] == SCTaskPayload) pv = m->w[i + 2];
+      L->wide = wide_ok(m, L, pv); }   // GANUPI
     return 1;
 fail:
     return 0;
@@ -241,6 +305,7 @@ void vka_memu_rec_mesh(const vka_memu_layout *L, uint32_t rec[32]) {
         rec[VKA_MEMU_R_VSTRIDE] = rec[VKA_MEMU_R_PSTRIDE] = L->max_v * L->vw + L->max_p * L->pw; rec[VKA_MEMU_R_DRAWV] = L->max_p * (L->points ? 1u : 3u);
         rec[VKA_MEMU_R_FLAGS] |= VKA_MEMU_F_INTERLEAVED;
     }
+    if (L->wide) rec[VKA_MEMU_R_FLAGS] |= VKA_MEMU_F_WIDE;   // GANUPI
     rec[VKA_MEMU_R_VW] = L->vw; rec[VKA_MEMU_R_MAXV] = L->max_v;
 }
 
@@ -312,6 +377,7 @@ typedef struct { uint32_t var; uint32_t idx[6]; int n; } chain_t;
 uint32_t *vka_memu_cs(const uint32_t *w, size_t nw, size_t *out_nw, char *err, size_t errn) {
     mod_t m; bld_t B; memset(&B, 0, sizeof B); sb_t A = {0}, F = {0}, O = {0};
     chain_t *ch = NULL; uint32_t *oid = NULL;   // oid: per id, 1 + the output it is (an output variable or a chain into one), 0 none
+    uint8_t *plch = NULL;   // GANUPI: per id: a chain into the payload that is read in the arena
     uint8_t *wgch = NULL;   // per id: a chain into the workgroup ID variable (retyped as Private)
     outvar ov[64]; int nov = 0; vka_memu_layout L; uint32_t payload = 0, lidvar = 0, wgvar = 0;
     err[0] = 0;
@@ -351,14 +417,22 @@ uint32_t *vka_memu_cs(const uint32_t *w, size_t nw, size_t *out_nw, char *err, s
     if (!lidvar) { lidvar = gvar(&B, ptr(&B, SCInput, B.t_u32), SCInput); INS(&A, OpDecorate, lidvar, DecBuiltIn, BILocalInvocationIndex); }
     uint32_t p_priv_u32 = ptr(&B, SCPrivate, B.t_u32), p_priv_v3u = ptr(&B, SCPrivate, B.t_v3u), p_wg_u32 = ptr(&B, SCWorkgroup, B.t_u32);
     uint32_t pv_a = gvar(&B, p_priv_u32, SCPrivate), pv_b = gvar(&B, p_priv_u32, SCPrivate), pv_c = gvar(&B, p_priv_u32, SCPrivate);   // mesh: vertex base, primitive base, index bias; task: its slot
+    // GANUPI: a mesh program run two to a workgroup reads its payload in the arena: per id a chain into it; its first word, the words it has (0 without a task)
+    int direct = L.wide && payload && !L.task; uint32_t pv_pl = 0, pv_wt = 0;
+    if (direct) { plch = calloc(m.bound, 1); if (!plch) FAIL("out of memory"); payload_plain(&m, 0, payload, plch); }
+    if (direct) { pv_pl = gvar(&B, p_priv_u32, SCPrivate); pv_wt = gvar(&B, p_priv_u32, SCPrivate); }
     uint32_t new_wgvar = wgvar;   // the program's WorkgroupId variable, re-declared Private (same id) after the new types
+    // GANUPI: two workgroups in one: which half a thread is in, the program's thread mask variable as a Private one (ltvar, filled at the entry), the workgroup arrays twice as long
+    uint32_t pv_h = 0, pv_live = 0, ltvar = 0, c31 = 0, c5 = 0; if (L.wide) { pv_h = gvar(&B, p_priv_u32, SCPrivate); pv_live = gvar(&B, p_priv_u32, SCPrivate); c31 = cu(&B, 31); c5 = cu(&B, 5); }
+    if (L.wide) for (uint32_t k = 0; k < m.bound; k++) if (m.bi[k] == BISubgroupLtMask && m.def[k] && (m.w[m.def[k]] & 0xffff) == OpVariable) ltvar = k;
+    uint32_t t_v4u = ltvar ? ty(&B, OpTypeVector, B.t_u32, 4, 0, 2) : 0, p_priv_v4u = ltvar ? ptr(&B, SCPrivate, t_v4u) : 0;
     // The chains into the old workgroup ID variable: their pointer types as Private (made before the functions are copied)
     uint32_t pin_from[8] = {0}, pin_to[8] = {0}; int npin = 0;
     for (size_t i = m.first_fn; i < m.n;) {
         uint32_t op = m.w[i] & 0xffff, len = m.w[i] >> 16;
         if ((op == OpAccessChain || op == OpInBoundsAccessChain) && len >= 4) {
             uint32_t base = m.w[i + 3], rt = m.w[i + 1], res = m.w[i + 2];
-            if (wgvar && (base == wgvar || wgch[base])) {
+            if ((wgvar && base == wgvar) || (ltvar && base == ltvar) || wgch[base]) {
                 wgch[res] = 1; int k = 0; while (k < npin && pin_from[k] != rt) k++;
                 if (k == npin) { if (npin == 8) FAIL("too many workgroup ID pointer types"); uint32_t sc = 0, pe = ptr_pointee(&m, rt, &sc); pin_from[npin] = rt; pin_to[npin++] = ptr(&B, SCPrivate, pe); }
             }
@@ -369,6 +443,11 @@ uint32_t *vka_memu_cs(const uint32_t *w, size_t nw, size_t *out_nw, char *err, s
     uint32_t t_fnv = ty(&B, OpTypeFunction, B.t_void, 0, 0, 1), t_fnvu = ty(&B, OpTypeFunction, B.t_void, B.t_u32, 0, 2);
     uint32_t emu_main = B.next++, task_out = L.task ? B.next++ : 0, cfalse = 0;
     if (new_wgvar) INS(&B.T, OpVariable, p_priv_v3u, new_wgvar, SCPrivate);   // (after its pointer type)
+    if (ltvar) INS(&B.T, OpVariable, p_priv_v4u, ltvar, SCPrivate);
+    if (L.wide) for (size_t i = 5; i < m.first_fn; i += m.w[i] >> 16) if ((m.w[i] & 0xffff) == OpVariable && (m.w[i + 3] == SCWorkgroup || (L.task && m.w[i + 3] == SCTaskPayload))) {
+        uint32_t el = 0, n = array_len(&m, ptr_pointee(&m, m.w[i + 1], NULL), &el);
+        INS(&B.T, OpVariable, ptr(&B, SCWorkgroup, ty(&B, OpTypeArray, el, cu(&B, 2 * n), 0, 2)), m.w[i + 2], SCWorkgroup);
+    }
 
     // The header, capabilities, extensions, entry point, modes, debug and decorations
     sb_raw(&O, m.w, 5);
@@ -380,8 +459,8 @@ uint32_t *vka_memu_cs(const uint32_t *w, size_t nw, size_t *out_nw, char *err, s
         if (op == OpEntryPoint) {
             size_t sw = strlen((const char *)(x + 3)) / 4 + 1;
             uint32_t ifc[256]; uint32_t ni = 0;
-            for (size_t k = 3 + sw; k < len; k++) if (!(x[k] < m.bound && oid[x[k]]) && x[k] != wgvar && ni < 240) ifc[ni++] = x[k];
-            uint32_t add[] = {arena, recs, pc, in_wg, in_nwg, pv_a, pv_b, pv_c, new_wgvar, lidvar};
+            for (size_t k = 3 + sw; k < len; k++) if (!(x[k] < m.bound && oid[x[k]]) && x[k] != wgvar && !(direct && x[k] == payload) && ni < 240) ifc[ni++] = x[k];
+            uint32_t add[] = {arena, recs, pc, in_wg, in_nwg, pv_a, pv_b, pv_c, new_wgvar, lidvar, pv_pl, pv_wt, pv_h, pv_live};
             for (size_t k = 0; k < sizeof add / 4; k++) if (add[k]) { int dup = 0; for (uint32_t j = 0; j < ni; j++) dup |= ifc[j] == add[k]; if (!dup) ifc[ni++] = add[k]; }
             uint32_t pre[2] = {EMGLCompute, emu_main};
             sb_str_ins(&O, OpEntryPoint, pre, 2, (const char *)(x + 3), ifc, ni);
@@ -390,13 +469,15 @@ uint32_t *vka_memu_cs(const uint32_t *w, size_t nw, size_t *out_nw, char *err, s
         if (op == OpExecutionMode || op == OpExecutionModeId) {
             if (x[1] != m.entry) { sb_raw(&O, x, len); continue; }
             if (op == OpExecutionMode && (x[2] == XMOutputVertices || x[2] == XMOutputPrimitives || x[2] == XMOutputPoints || x[2] == XMOutputTriangles || x[2] == XMOutputLines)) continue;
+            if (L.wide && op == OpExecutionMode && x[2] == XMLocalSize) { INS(&O, OpExecutionMode, emu_main, XMLocalSize, 64, 1, 1); continue; }
             sb_put(&O, x[0]); sb_put(&O, emu_main); sb_raw(&O, x + 2, len - 2); continue;
         }
         if ((op == OpName || op == OpMemberName) && x[1] < m.bound && oid[x[1]]) continue;
+        if (direct && (op == OpName || op == OpDecorate) && x[1] == payload) continue;
         if (op == OpDecorate || op == OpDecorateId || op == OpDecorateString) {
             uint32_t t = x[1];
             if (t < m.bound && oid[t]) continue;
-            if (t == wgvar && x[2] == DecBuiltIn) continue;
+            if ((t == wgvar || (ltvar && t == ltvar)) && x[2] == DecBuiltIn) continue;
             int pvb = 0; for (int k = 0; k < nov; k++) pvb |= ov[k].kind == K_POS && ov[k].elem == t;
             if (pvb && x[2] == DecBlock) continue;
         }
@@ -408,8 +489,9 @@ uint32_t *vka_memu_cs(const uint32_t *w, size_t nw, size_t *out_nw, char *err, s
             // The declarations: first the annotations made here, once, before the first type (the decorations section ends where the types begin)
             if (A.n) { sb_raw(&O, A.w, A.n); A.n = 0; }
             if (op == OpVariable && x[3] == SCOutput) continue;
-            if (op == OpVariable && x[2] == wgvar) continue;
+            if (op == OpVariable && (x[2] == wgvar || (ltvar && x[2] == ltvar) || (L.wide && (x[3] == SCWorkgroup || (L.task && x[3] == SCTaskPayload))))) continue;
             if (op == OpTypePointer && x[2] == SCTaskPayload) { INS(&O, OpTypePointer, x[1], SCWorkgroup, x[3]); continue; }
+            if (op == OpVariable && x[3] == SCTaskPayload && direct) continue;
             if (op == OpVariable && x[3] == SCTaskPayload) { sb_put(&O, x[0]); sb_put(&O, x[1]); sb_put(&O, x[2]); sb_put(&O, SCWorkgroup); sb_raw(&O, x + 4, len - 4); continue; }
         }
         sb_raw(&O, x, len);
@@ -433,6 +515,44 @@ uint32_t *vka_memu_cs(const uint32_t *w, size_t nw, size_t *out_nw, char *err, s
                 uint32_t rt = x[1]; for (int k = 0; k < npin; k++) if (pin_from[k] == rt) rt = pin_to[k];
                 sb_put(&O, x[0]); sb_put(&O, rt); sb_raw(&O, x + 2, len - 2); continue;
             }
+        }
+        if (L.wide) {   // GANUPI: the thread's half of the workgroup
+            fn_t f = {&B, &O};
+            if (op == OpLoad && x[3] < m.bound && (m.bi[x[3]] == BILocalInvocationIndex || m.bi[x[3]] == BISubgroupInvocation)) {
+                uint32_t v = B.next++; INS(&O, OpLoad, x[1], v, x[3]); INS(&O, OpBitwiseAnd, x[1], x[2], v, c31); continue;
+            }
+            if ((op == OpAccessChain || op == OpInBoundsAccessChain) && m.def[x[3]] && (T_w(&m, x[3])[0] & 0xffff) == OpVariable && (T_w(&m, x[3])[3] == SCWorkgroup || (L.task && x[3] == payload))) {
+                uint32_t n = array_len(&m, ptr_pointee(&m, T_w(&m, x[3])[1], NULL), NULL), k = x[4];
+                if (scalar_kind(&m, m.rtype[k]) == 'i') k = op1(&f, OpBitcast, B.t_u32, k);
+                uint32_t a = op2(&f, OpIAdd, B.t_u32, k, op2(&f, OpIMul, B.t_u32, ld(&f, B.t_u32, pv_h), cu(&B, n)));
+                INS(&O, OpAccessChain, x[1], x[2], x[3], a); continue;
+            }
+            if (op == 339) {   // OpGroupNonUniformBallot: the half's 32 bits
+                uint32_t v = B.next++; INS(&O, op, x[1], v, x[3], x[4]);
+                uint32_t up = op2(&f, OpINotEqual, B.t_bool, ld(&f, B.t_u32, pv_h), c0);
+                INS(&O, OpCompositeConstruct, x[1], x[2], sel(&f, B.t_u32, up, ext(&f, B.t_u32, v, 1), ext(&f, B.t_u32, v, 0)), c0, c0, c0); continue;
+            }
+            if (op == OpAtomicIAdd) {   // the second run of the last workgroup adds 0
+                uint32_t v = ld(&f, B.t_u32, pv_live); if (scalar_kind(&m, x[1]) == 'i') v = op1(&f, OpBitcast, x[1], v);
+                INS(&O, op, x[1], x[2], x[3], x[4], x[5], op2(&f, OpIMul, x[1], x[6], v)); continue;
+            }
+            if (op == 345) {   // OpGroupNonUniformShuffle: from a thread of the same half
+                uint32_t k = x[5]; if (scalar_kind(&m, m.rtype[k]) == 'i') k = op1(&f, OpBitcast, B.t_u32, k);
+                k = op2(&f, OpIAdd, B.t_u32, op2(&f, OpBitwiseAnd, B.t_u32, k, c31), op2(&f, OpIMul, B.t_u32, ld(&f, B.t_u32, pv_h), c32));
+                INS(&O, op, x[1], x[2], x[3], x[4], k); continue;
+            }
+        }
+        if (direct && (op == OpAccessChain || op == OpInBoundsAccessChain) && x[3] == payload) {   // GANUPI: a payload word in the arena
+            fn_t f = {&B, &O}; uint32_t k = x[4], a;
+            if (scalar_kind(&m, m.rtype[k]) == 'i') k = op1(&f, OpBitcast, B.t_u32, k);
+            // Words past the task's own (or every word without a task) read 0, as from the copy
+            uint32_t in = op2(&f, OpULessThan, B.t_bool, k, ld(&f, B.t_u32, pv_wt));
+            a = sel(&f, B.t_u32, in, op2(&f, OpIAdd, B.t_u32, ld(&f, B.t_u32, pv_pl), k), c0); ch[x[2]].var = in;
+            INS(&O, OpAccessChain, p_sb_u32, x[2], arena, c0, a); continue;
+        }
+        if (direct && op == OpLoad && x[3] < m.bound && plch[x[3]]) {
+            fn_t f = {&B, &O}; uint32_t v = ld(&f, B.t_u32, x[3]);
+            INS(&O, OpSelect, x[1], x[2], ch[x[3]].var, v, c0); continue;
         }
         if (op == OpLoad && len >= 4 && x[3] < m.bound && oid[x[3]]) FAIL("a load from an output");
         if ((op == OpCopyMemory || op == OpCopyMemorySized) && ((x[1] < m.bound && oid[x[1]]) || (x[2] < m.bound && oid[x[2]]))) FAIL("a copy of an output");
@@ -505,7 +625,19 @@ uint32_t *vka_memu_cs(const uint32_t *w, size_t nw, size_t *out_nw, char *err, s
         uint32_t flat = op2(&f, OpIAdd, B.t_u32, ext(&f, B.t_u32, wv, 0), op2(&f, OpIMul, B.t_u32, ext(&f, B.t_u32, wv, 1), ext(&f, B.t_u32, nv, 0)));
         uint32_t rb = op2(&f, OpIMul, B.t_u32, ld(&f, B.t_u32, chain1(&f, p_pc_u32, pc, c0)), c32);
         uint32_t lim = ld(&f, B.t_u32, RECW(&f, rb, L.task ? VKA_MEMU_R_NTASK : VKA_MEMU_R_TOTAL));
+        if (L.wide) flat = op2(&f, OpIMul, B.t_u32, flat, cu(&B, 2));   // GANUPI: this pair's first workgroup
         uint32_t mg = fn_if(&f, op2(&f, OpULessThan, B.t_bool, flat, lim));
+        if (L.wide) {   // the thread's own of the two; past the last one: the last one again
+            uint32_t li = ld(&f, B.t_u32, lidvar), h = op2(&f, OpShiftRightLogical, B.t_u32, li, c5), up = op2(&f, OpIAdd, B.t_u32, flat, h);
+            INS(&O, OpStore, pv_h, h);
+            uint32_t live = op2(&f, OpULessThan, B.t_bool, up, lim);
+            INS(&O, OpStore, pv_live, sel(&f, B.t_u32, live, c1, c0));
+            flat = sel(&f, B.t_u32, live, up, flat);
+            if (ltvar) {
+                uint32_t v = B.next++, bits = op2(&f, OpISub, B.t_u32, op2(&f, 196, B.t_u32, c1, op2(&f, OpBitwiseAnd, B.t_u32, li, c31)), c1);   // (196: OpShiftLeftLogical)
+                INS(&O, OpCompositeConstruct, t_v4u, v, bits, c0, c0, c0); INS(&O, OpStore, ltvar, v);
+            }
+        }
         uint32_t first = ld(&f, B.t_u32, RECW(&f, rb, VKA_MEMU_R_FIRST));
         uint32_t own;
         if (L.task) {
@@ -540,8 +672,9 @@ uint32_t *vka_memu_cs(const uint32_t *w, size_t nw, size_t *out_nw, char *err, s
             if (payload) {   // words past the task's own (or every word without a task) read 0
                 uint32_t wt = ld(&f, B.t_u32, RECW(&f, rb, VKA_MEMU_R_WT)), pl = ld(&f, B.t_u32, RECW(&f, rb, VKA_MEMU_R_PAYLOAD));
                 uint32_t src0 = op2(&f, OpIAdd, B.t_u32, pl, op2(&f, OpIMul, B.t_u32, t, wt));
+                if (direct) { INS(&O, OpStore, pv_pl, src0); INS(&O, OpStore, pv_wt, sel(&f, B.t_u32, istask, wt, c0)); }
                 uint32_t lid = ld(&f, B.t_u32, lidvar);
-                for (uint32_t k = 0; k * L.threads < L.payload_words; k++) {
+                for (uint32_t k = 0; !direct && k * L.threads < L.payload_words; k++) {
                     uint32_t i = k ? op2(&f, OpIAdd, B.t_u32, lid, cu(&B, k * L.threads)) : lid, mg2 = 0;
                     if ((k + 1) * L.threads > L.payload_words) mg2 = fn_if(&f, op2(&f, OpULessThan, B.t_bool, i, cu(&B, L.payload_words)));
                     uint32_t use = op2(&f, OpLogicalAnd, B.t_bool, istask, op2(&f, OpULessThan, B.t_bool, i, wt));
@@ -549,7 +682,7 @@ uint32_t *vka_memu_cs(const uint32_t *w, size_t nw, size_t *out_nw, char *err, s
                     INS(&O, OpStore, chain1(&f, p_wg_u32, payload, i), sel(&f, B.t_u32, use, v, c0));
                     if (mg2) fn_endif(&f, mg2);
                 }
-                INS(&O, OpControlBarrier, cwg, cwg, csem);
+                if (!direct) INS(&O, OpControlBarrier, cwg, cwg, csem);
             }
             uint32_t vb = op2(&f, OpIAdd, B.t_u32, ld(&f, B.t_u32, RECW(&f, rb, VKA_MEMU_R_VBASE)), op2(&f, OpIMul, B.t_u32, flat, ld(&f, B.t_u32, RECW(&f, rb, VKA_MEMU_R_VSTRIDE))));
             uint32_t pb = op2(&f, OpIAdd, B.t_u32, ld(&f, B.t_u32, RECW(&f, rb, VKA_MEMU_R_PBASE)), op2(&f, OpIMul, B.t_u32, flat, ld(&f, B.t_u32, RECW(&f, rb, VKA_MEMU_R_PSTRIDE))));
@@ -566,13 +699,14 @@ uint32_t *vka_memu_cs(const uint32_t *w, size_t nw, size_t *out_nw, char *err, s
         uint32_t cnt = B.next++;
         INS(&O, OpFunction, B.t_void, task_out, 0, t_fnvu); INS(&O, OpFunctionParameter, B.t_u32, cnt); label(&f);
         uint32_t rb = op2(&f, OpIMul, B.t_u32, ld(&f, B.t_u32, chain1(&f, p_pc_u32, pc, c0)), c32);
-        uint32_t ts = ld(&f, B.t_u32, pv_c), lid = ld(&f, B.t_u32, lidvar);
+        uint32_t ts = ld(&f, B.t_u32, pv_c), lid = ld(&f, B.t_u32, lidvar), half = 0;
+        if (L.wide) { lid = op2(&f, OpBitwiseAnd, B.t_u32, lid, c31); half = op2(&f, OpIMul, B.t_u32, ld(&f, B.t_u32, pv_h), cu(&B, L.payload_words)); }   // GANUPI: the half's threads and payload
         if (payload) {
             uint32_t base = op2(&f, OpIAdd, B.t_u32, ld(&f, B.t_u32, RECW(&f, rb, VKA_MEMU_R_PAYLOAD)), op2(&f, OpIMul, B.t_u32, ts, cu(&B, L.payload_words)));
             for (uint32_t k = 0; k * L.threads < L.payload_words; k++) {
                 uint32_t i = k ? op2(&f, OpIAdd, B.t_u32, lid, cu(&B, k * L.threads)) : lid, mg2 = 0;
                 if ((k + 1) * L.threads > L.payload_words) mg2 = fn_if(&f, op2(&f, OpULessThan, B.t_bool, i, cu(&B, L.payload_words)));
-                INS(&O, OpStore, AREA(&f, op2(&f, OpIAdd, B.t_u32, base, i)), ld(&f, B.t_u32, chain1(&f, p_wg_u32, payload, i)));
+                INS(&O, OpStore, AREA(&f, op2(&f, OpIAdd, B.t_u32, base, i)), ld(&f, B.t_u32, chain1(&f, p_wg_u32, payload, half ? op2(&f, OpIAdd, B.t_u32, i, half) : i)));
                 if (mg2) fn_endif(&f, mg2);
             }
         }
@@ -589,11 +723,11 @@ uint32_t *vka_memu_cs(const uint32_t *w, size_t nw, size_t *out_nw, char *err, s
         uint32_t *o = malloc((O.n + B.T.n) * 4); if (!o) FAIL("out of memory");
         memcpy(o, O.w, tpos * 4); memcpy(o + tpos, B.T.w, B.T.n * 4); memcpy(o + tpos + B.T.n, O.w + tpos, (O.n - tpos) * 4);
         o[3] = B.next; *out_nw = O.n + B.T.n;
-        free(O.w); free(A.w); free(B.T.w); free(F.w); free(ch); free(oid); free(wgch); mod_free(&m);
+        free(O.w); free(A.w); free(B.T.w); free(F.w); free(ch); free(oid); free(wgch); free(plch); mod_free(&m);
         return o;
     }
 fail:
-    free(O.w); free(A.w); free(B.T.w); free(F.w); free(ch); free(oid); free(wgch); mod_free(&m);
+    free(O.w); free(A.w); free(B.T.w); free(F.w); free(ch); free(oid); free(wgch); free(plch); mod_free(&m);
     return NULL;
 }
 

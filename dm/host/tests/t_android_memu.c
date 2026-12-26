@@ -114,6 +114,7 @@ static void t_feeds(void) {
 }
 
 int main(void) {
+    { const char *w = getenv("DM_VK_MEMU_WIDE"); vka_memu_wide = w ? atoi(w) : 0; }   // GANUPI: the modules that can, two mesh workgroups to one compute workgroup
     g_val = system("spirv-val --version >/dev/null 2>&1") == 0;
     t_order();
     t_feeds();

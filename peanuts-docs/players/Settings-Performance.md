@@ -21,8 +21,7 @@ Not every game shows every row. A row appears only when the game's profile has t
 - **What it does:** chooses what scales a smaller picture up to the screen. Where a game has its own neural upscaler, this replaces it, because that network is slow on phones. The choices:
   - Nearest neighbor (fastest, blocky)
   - Bilinear (fastest, softest)
-  - FSR 1 (sharp, fast; the list warns it is too bright on Qualcomm's driver in some games)
-  - Native (sharpest, slowest): the game's own network
+  - FSR 1.0 (sharp, fast, two passes), AMD's; the list warns it is too bright on Qualcomm's driver in some games
   - SGSR 1 (sharp, fast, one pass), Qualcomm's; named **Snapdragon Super Resolution** on a Snapdragon 8 Elite Gen 5
 - **When to toggle:** if the picture is too soft, try SGSR 1 or FSR 1; if the frame rate is too low, try Bilinear or Nearest neighbor.
 - **What to expect:** the row appears only for a game whose network the app can replace (it is learned the first time the game runs) and not at all for a game with Resolution presets unless Tester settings are on. Changes apply from the next frame in the in-game panel.
@@ -37,6 +36,17 @@ Not every game shows every row. A row appears only when the game's profile has t
 - **Default:** 8x.
 - **When to toggle:** choose The game's own if a surface shimmers or looks wrong in one game. 16x is sharper far away, but can smooth the grain of a surface close by.
 - **What to expect:** very little work for the GPU (0.1 ms a frame at most on a Snapdragon 8 Elite Gen 5). It counts for every game; the in-game panel's Display tab changes it from the next frame.
+
+### Anti-aliasing
+<!-- GANUPI: AntiAlias -->
+- **What it does:** smooths the stair steps on the edges of the finished picture with SMAA (Enhanced Subpixel Morphological Antialiasing), before the picture is scaled up. With frame generation it runs once for each of the game's own frames, not for the generated ones. The choices:
+  - Off
+  - SMAA Medium (lightest)
+  - SMAA High (recommended): slanted lines and corners too
+  - SMAA Ultra (finds the faintest edges)
+- **Default:** Off.
+- **When to toggle:** if the edges of figures, roofs or leaves look like stairs. It works on the picture, so it does not bring back details smaller than a pixel, and small text can look a little softer.
+- **What to expect:** a little work for the GPU. Settings > Graphics > Picture sets it for every game, the game's page sets it for one game, and the in-game panel's Display tab changes it from the next frame for every game.
 
 ### CRT filter
 <!-- PEANUTS: the CRT filter (CrtFilter) -->

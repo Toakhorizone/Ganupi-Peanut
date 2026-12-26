@@ -68,10 +68,18 @@ public final class ResPresetsJvmTest {
         List<ResPresets.Preset> fx = ResPresets.parse("quality|Quality|1920x1080|default|0|1920|1080|measured;medium|Balanced|1920x1080|fixed|720|1920|1080|measured;performance|Performance|1280x720|fixed|540|1280|720|measured");
         check(ResPresets.current(fx, p, scenes, "", true, "1280x720", "").equals("medium"), "720p set: the preset that draws the scene at 1280x720");
         check(ResPresets.current(fx, p, scenes, "", true, "960x540", "").equals("performance"), "540p set: the preset that draws the scene at 960x540");
-        check(ResPresets.current(fx, p, scenes, "", true, "1920x1080", "").equals("medium"), "1080p set: the largest scene fixed in that window, not the one the game lowers");
+        check(ResPresets.current(fx, p, scenes, "", true, "1920x1080", "").equals("quality"), "1080p set: the window's own preset, none is fixed at that size");
         check(ResPresets.current(fx, p, scenes, "quality", true, "1920x1080", "").equals("quality"), "Quality chosen by the player stays");
         check(ResPresets.current(fx, p, scenes, "advanced", true, "1280x720", "").equals(ResPresets.ADVANCED), "Advanced chosen by the player stays");
         check(ResPresets.current(fx, p, scenes, "", false, "1280x720", "").equals("quality"), "no size set by the player: the default");
+        // GANUPI: a profile with fixed presets alone (Ocarina of Time): the set size, never one the game lowers, and never below the smallest
+        List<ResPresets.Preset> only = ResPresets.parse("full|Quality|1920x1080|fixed|1080|1920|1080|measured;medium|Balanced|1920x1080|fixed|720|1920|1080|measured");
+        String[][] sizes = {{"original", "full"}, {"2560x1440", "full"}, {"1920x1080", "full"}, {"1280x720", "medium"}, {"960x540", "medium"}, {"848x480", "medium"}};
+        for (String[] z : sizes) check(ResPresets.current(only, p, scenes, "", true, z[0], "").equals(z[1]), z[0] + " set: " + z[1]);
+        check(ResPresets.current(only, p, scenes, "medium", true, "1920x1080", "").equals("medium"), "the game's own choice wins over the set size");
+        check(only.get(0).sceneSize().equals("1920x1080") && only.get(0).scale() == 1.0, "full: the window's own size");
+        check(ResPresets.sceneInPack(only, "full", n -> true).equals("full") && ResPresets.sceneInPack(only, "full", n -> n.equals("medium")).equals("medium")
+              && ResPresets.sceneInPack(only, "full", n -> false).equals("full") && ResPresets.sceneInPack(only, "", n -> false).isEmpty(), "an older pack: the fixed scene it has");
 
         // A stored choice the profile no longer offers (res_preset_from): mapped to the preset after it; the rest as stored
         String from = "older=performance;oldest=quality;gone=nothere";

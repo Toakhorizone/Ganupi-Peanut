@@ -528,6 +528,9 @@ final class SidePanel extends FrameLayout {
         head("Texture filtering");   // GANUPI: TextureFilter, live
         TextureFilter.rows(act, box);
 
+        head("Anti-aliasing");   // GANUPI: AntiAlias, live
+        AntiAlias.rows(act, box, game());
+
         head("CRT filter");   // PEANUTS: CrtFilter, live
         CrtFilter.rows(act, box, game());
 

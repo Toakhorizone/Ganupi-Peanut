@@ -143,6 +143,7 @@ typedef struct {
     int fb_loop;                                    // PEANUTS: VK_EXT_attachment_feedback_loop_layout + _dynamic_state are on (DM_VK_FB_LOOP=0 leaves them off): a draw sampling its own attachment says so (vka_draw.c)
     int gl_ahb;                                     // PEANUTS: VK_ANDROID_external_memory_android_hardware_buffer is on: a game that imports EGL shares GL textures with NVN (vka_gl.c)
     int fg_ahb;                                     // GANUPI: the same extension is on for Snapdragon frame generation (vka_fg_qcom.c), whatever the game imports
+    int fg_dmabuf;                                  // GANUPI: and the extensions that import its dma-buf as a linear image
     int cond_render;                                // PEANUTS: VK_EXT_conditional_rendering is on (only with DM_VK_RC_GPU=1, restart): the GPU decides render conditions on memory (vka_exec.c, vka_rcgpu.h)
     int xfb;                                        // PEANUTS: VK_EXT_transform_feedback is on (DM_VK_XFB=0 leaves it off): NVN transform feedback is captured (vka_tf.c)
     int cache_ctl;                                  // pipelineCreationCacheControl (core 1.3): a pipeline may be asked for with FAIL_ON_PIPELINE_COMPILE_REQUIRED (vka_pso.c cs_obtain's cache-only try)
@@ -845,11 +846,13 @@ void vka_fps_fg(int state, int mult);
 // and the output period for the window's frame rate (0 = frame generation off). Present thread only
 enum { VKA_FG_MAX = 3 };
 // GANUPI: own: with DM_VK_FG_UP the game's own frame after the upscaler, to be shown in place of the window texture (NULL = that one), and the size of the picture it was made from
-typedef struct { vka_img *img; int pw, ph; } vka_fg_own;
+enum { VKA_PRES_FRAMES = 3 };   // GANUPI: the presents in flight (vka_present.c NFRAME)
+typedef struct { vka_img *img; int pw, ph, aa; } vka_fg_own;   // aa: SMAA's image, at the game's own size: the present scales it
 typedef struct { int cx, cy, cw, ch, w, h; } vka_up;   // the crop read (Zoom to fill narrows it) and the size written
 int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence, int format,
                  double acq_s, double game_wait_s, vka_img **gen, double *hold, double *out_period, vka_fg_own *own);   // PEANUTS(upstream-candidate): acq_s, game_wait_s
 int vka_present_up_want(vka_img *im, int cx, int cy, int cw, int ch, vka_up *u);   // GANUPI: vka_present.c, DM_VK_FG_UP
 void vka_present_up(VkCommandBuffer cb, unsigned slot, vka_img *im, const vka_up *u, VkImage dst, VkImageView view);
+vka_img *vka_smaa(VkCommandBuffer cb, unsigned slot, vka_img *im, VkFormat fmt, int cx, int cy, int cw, int ch);   // GANUPI: vka_smaa.inc, DM_VK_SMAA (present thread; slot: VKA_PRES_FRAMES and up here)
 uint64_t vka_refresh_ns(void);   // vka_present.c: the panel's refresh period in ns from display timing, 0 when not known (present thread)
 #include "vka_tf.h"   // PEANUTS: NVN transform feedback (vka_tf.c)

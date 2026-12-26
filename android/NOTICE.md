@@ -117,6 +117,38 @@ ported to a compute shader in [`dm/gfx/vk_android/sgsr/ndsr_sgsr.comp`](../dm/gf
 
 The shader file itself carries Qualcomm's 2025 header of the file it was ported from (`sgsr1_shader_mobile_edge_direction.frag`, SPDX-License-Identifier: BSD-3-Clause). Thanks to them.
 
+The **Anti-aliasing** setting (`DM_VK_SMAA` <!-- GANUPI -->) is [SMAA](https://github.com/iryoku/smaa) 1x (Enhanced Subpixel Morphological Antialiasing), taken with its two
+lookup textures from the copy in Ryujinx (MIT): [`dm/gfx/vk_android/smaa/smaa.glsl`](../dm/gfx/vk_android/smaa/smaa.glsl), built into the host as SPIR-V
+(`dm/gfx/vk_android/vka_present_smaa.h`), under the MIT License:
+
+```
+Copyright (C) 2013 Jorge Jimenez (jorge@iryoku.com)
+Copyright (C) 2013 Jose I. Echevarria (joseignacioechevarria@gmail.com)
+Copyright (C) 2013 Belen Masia (bmasia@unizar.es)
+Copyright (C) 2013 Fernando Navarro (fernandn@microsoft.com)
+Copyright (C) 2013 Diego Gutierrez (diegog@unizar.es)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+of the Software, and to permit persons to whom the Software is furnished to
+do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software. As clarification, there
+is no requirement that the copyright notice and permission be included in
+binary distributions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 The Upscaler choice **NIS** (`DM_VK_PRESENT_NIS=1` for the picture scaled to the screen <!-- GANUPI -->) runs NVIDIA's [NVIDIA Image Scaling](https://github.com/NVIDIAGameWorks/NVIDIAImageScaling)
 (NIS SDK v1.0.3, `NIS/NIS_Scaler.h` and the filter banks of `NIS/NIS_Config.h`), ported to the present's fragment shader in
 [`dm/gfx/vk_android/nis/nis_present.frag`](../dm/gfx/vk_android/nis/nis_present.frag) and built into the host as SPIR-V with the filter banks

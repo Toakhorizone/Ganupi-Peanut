@@ -21,10 +21,12 @@ typedef struct {
     uint8_t vloc[32], ploc[32];     // mesh: the per-vertex and per-primitive generic locations, in arena order (ascending)
     int nvloc, nploc;
     uint32_t vw, pw;                // mesh: words per vertex, words per primitive (the expanded form's)
+    int wide;                       // GANUPI: two of its workgroups run as one compute workgroup (vka_memu_wide)
     int indexed;                    // mesh: drawn as indexed triangles (triangles without per-primitive values); else expanded (each corner a vertex of its own)
 } vka_memu_layout;
 
 extern int vka_memu_soa;   // GANUPI: the vertices of a workgroup by attribute (1) or by vertex (0), for vka_memu_cs and vka_memu_vs (vka_memu_spv.c)
+extern int vka_memu_wide;   // GANUPI: two workgroups of 32 threads as one compute workgroup of 64, where the module allows it: 1 every mesh module, 2 those behind a task module, +4 task modules
 // The layout of a task or mesh module. 1 = known; 0 with the reason in err (a form the emulation does not take: lines, other built-in outputs, 16-bit outputs)
 int vka_memu_layout_of(const uint32_t *w, size_t nw, vka_memu_layout *L, char *err, size_t errn);
 // The record words a mesh draw of this layout takes from the host (vka_memu_abi.h): VKA_MEMU_R_VSTRIDE, _PSTRIDE, _VW, _MAXV, _DRAWV and the VKA_MEMU_F_INDEXED /

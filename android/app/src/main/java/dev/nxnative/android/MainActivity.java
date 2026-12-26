@@ -451,6 +451,12 @@ public final class MainActivity extends Activity {
                 .setNegativeButton("Cancel", null).show());
         tex.value(TextureFilter.label(TextureFilter.index(this)));
         perf.addView(tex.view);
+        Ui.Setting aa = new Ui.Setting(this, "✨", "Anti-aliasing", null).chevron(this);   // GANUPI: the default for every game (AntiAlias)
+        aa.view.setOnClickListener(v -> new dev.peanuts.ui.Sheet(this).setTitle("Anti-aliasing")
+                .setSingleChoiceItems(AntiAlias.MODES, AntiAlias.mode(this), (d, w) -> { AntiAlias.modeDefault(this, w); aa.value(AntiAlias.label(w)); d.dismiss(); })
+                .setNegativeButton("Cancel", null).show());
+        aa.value(AntiAlias.label(AntiAlias.mode(this)));
+        perf.addView(aa.view);
         Ui.Setting crt = new Ui.Setting(this, "📼", "CRT filter", null).chevron(this);   // PEANUTS: the default for every game (CrtFilter)
         crt.view.setOnClickListener(v -> new dev.peanuts.ui.Sheet(this).setTitle("CRT filter")
                 .setSingleChoiceItems(CrtFilter.MODES, CrtFilter.mode(this), (d, w) -> { CrtFilter.modeDefault(this, w); crt.value(CrtFilter.label(w)); d.dismiss(); })

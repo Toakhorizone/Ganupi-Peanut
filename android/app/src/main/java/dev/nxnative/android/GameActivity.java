@@ -734,6 +734,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         Lsfg.env(this, id, env);   // frame generation: the user's Lossless.dll and the settings (on / off: the game's own, else Settings')
         GameUpscaler.env(this, id, env);   // the Upscaler (Game settings, the in-game panel): the game's own upscaler and the present's scaling
         env.add(TextureFilter.line(this));   // GANUPI: texture filtering at a slant, for every game (TextureFilter)
+        env.add(AntiAlias.line(this, id));   // GANUPI: SMAA (Settings › Graphics, Game settings, the in-game panel; AntiAlias)
         env.add(CrtFilter.line(this, id));   // PEANUTS: the CRT filter (Settings › Display, Game settings, the in-game panel; CrtFilter)
         if (Prefs.drsGame(id)) { int[] drs = Prefs.DRS[Prefs.drs(this, id)]; env.add("DM_DRS=" + drs[0] + "," + drs[1]); }   // dynamic resolution range (Prefs.DRS)
         fpsModeAtStart = onScreen(Prefs.paceCap(this, id));   // PEANUTS: what runs, a stored 120 on a 60 Hz display runs at 60 (fps_plan_120 then starts its 60 fps mode)
@@ -766,6 +767,15 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         if (prof != null && !prof.fpsLocks.isEmpty()) env.add("DM_FPS_LOCK_ROWS=" + prof.fpsLocks);   // PEANUTS: the engine frame-limit rows, whatever the start (the host applies them only at a cap: DM_FPS_TARGET)
         if (prof != null && !prof.drsFloors.isEmpty()) env.add("DM_DRS_FLOOR_ROWS=" + prof.drsFloors);   // the dynamic-resolution floor rows, whatever the start (the host applies the floor only with DM_DYNAMIC_RESOLUTION=1)
         if (prof != null && !prof.taskReuse.isEmpty()) env.add("DM_VK_MEMU_REUSE_KEYS=" + prof.taskReuse);   // GANUPI: mesh_task_reuse (vka_memu_draw.inc memu_task_listed)
+        if (prof != null && !prof.meshPairs.isEmpty()) env.add("DM_VK_MEMU_WIDE=" + prof.meshPairs);   // GANUPI: mesh_pairs (vka_memu_spv.c vka_memu_wide)
+        try (java.io.InputStream in = getAssets().open("romfs_edits/" + id.toUpperCase(java.util.Locale.ROOT) + ".tsv")) {   // GANUPI: the profile's changes of the game's data (dm/host/romfs_edits.h)
+            java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream(); byte[] buf = new byte[1 << 14];
+            for (int n; (n = in.read(buf)) > 0; ) b.write(buf, 0, n);
+            File dir = new File(getFilesDir(), "romfs_edits");
+            GameFonts.place(dir, id.toUpperCase(java.util.Locale.ROOT) + ".tsv", b.toByteArray());
+            env.add("DM_ROMFS_EDITS=" + new File(dir, id.toUpperCase(java.util.Locale.ROOT) + ".tsv").getPath());
+        } catch (java.io.FileNotFoundException e) {   // the game has none
+        } catch (IOException e) { unknownNotes.add("[nxlaunch] romfs_edits: " + e); }
         int cap = Prefs.fpsCap(this, id);   // the game's own frame rate cap (its in-game panel, its Game settings), else the main screen's (unset: the profile's fps_target)
         if (gameOwnedAtStart) {
             env.add("DM_FPSLOCKER="); env.add("DM_FPSLOCKER_OWNED=1"); env.add("DM_FPSLOCKER_INTERVAL=0"); env.add("DM_FPS_LIMIT=0");
@@ -1126,7 +1136,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
             List<SceneRes.Preset> scenes = SceneRes.presets(sceneProf);
             List<ResPresets.Preset> resPresets = ResPresets.presets(sceneProf);
             String sceneNote = null;
-            String sceneName = Prefs.startScene(this, id);
+            String sceneName = ResPresets.sceneInPack(resPresets, Prefs.startScene(this, id), n -> SceneRes.overlay(pack.scenes, packDir, n) != null);   // GANUPI: a fixed scene of an older pack, not the one the game lowers
             ResPresets.Preset rp = ResPresets.of(resPresets, sceneName);
             File sceneOverlay = null;   // PEANUTS: mods (the scene overlay, kept for the mods' line below)
             if (rp != null) {   // a preset with a scene of its own: its overlay is named by its id

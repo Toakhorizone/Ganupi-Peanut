@@ -23,7 +23,7 @@ final class GameUpscaler {
 
     /** The choices in the order shown, and each one's DM_VK_NDSR value (3 nearest-neighbour blit, 1 bilinear blit, 2 FSR 1, 0 the game's network, 4 Qualcomm's SGSR 1).
      *  New choices go at the end: the stored choice is an index into this list */
-    static final String[] MODES = {"Nearest neighbor (fastest, blocky)", "Bilinear (fastest, softest)", "FSR 1 (sharp, fast; too bright on Qualcomm's driver in some games)", "Native (sharpest, slowest)", "SGSR 1 (sharp, fast, one pass)",
+    static final String[] MODES = {"Nearest neighbor (fastest, blocky)", "Bilinear (fastest, softest)", "FSR 1.0 (AMD: sharp, fast, two passes; too bright on Qualcomm's driver in some games)", "Native (sharpest, slowest)", "SGSR 1 (sharp, fast, one pass)",
             "NIS (NVIDIA Image Scaling: sharp, smooth edges, up to 2x)"};   // GANUPI: NIS (5)
     // GANUPI: Snapdragon Game Super Resolution 1 runs on every GPU; on the Snapdragon 8 Elite Gen 5 it carries its maker's name, as frame generation does there
     static { if (Lsfg.snapdragonChip()) MODES[4] = "Snapdragon Super Resolution (SGSR 1: sharp, fast, one pass)"; }
@@ -38,12 +38,12 @@ final class GameUpscaler {
     /** The choice's index in MODES (stored as ndsr_choice2: the earlier key's indices meant another order): the main screen's default, then each game's own */
     static int mode(Context c) { int m = Prefs.of(c).getInt("ndsr_choice2", MODE_DEFAULT); return m >= 0 && m < MODES.length ? usable(m) : MODE_DEFAULT; }
 
-    /** GANUPI: the choices the lists show, in their order (SGSR 1, NIS, Bilinear, Nearest neighbor): FSR 1 and Native are left out. Their indices in MODES stay as stored */
-    static final int[] SHOWN = {MODE_DEFAULT, MODE_NIS, 1, 0};
-    /** GANUPI: a stored FSR 1 or Native (an earlier choice, a recommendation, the control API) reads as SGSR 1 */
+    /** GANUPI: the choices the lists show, in their order (SGSR 1, NIS, FSR 1, Bilinear, Nearest neighbor): Native is left out (FSR 1 back on the owner's wish, 2026-12-25). Their indices in MODES stay as stored */
+    static final int[] SHOWN = {MODE_DEFAULT, MODE_NIS, MODE_FSR, 1, 0};
+    /** GANUPI: a stored Native (an earlier choice, a recommendation, the control API) reads as SGSR 1 */
     static int usable(int m) { for (int s : SHOWN) if (s == m) return m; return MODE_DEFAULT; }
     static String[] shownNames() { String[] n = new String[SHOWN.length]; for (int i = 0; i < SHOWN.length; i++) n[i] = MODES[SHOWN[i]]; return n; }
-    /** GANUPI: a choice's name as it is used (FSR 1's and Native's read as SGSR 1's); null stays null */
+    /** GANUPI: a choice's name as it is used (Native's reads as SGSR 1's); null stays null */
     static String usableName(String n) { for (int i = 0; i < MODES.length; i++) if (MODES[i].equals(n)) return MODES[usable(i)]; return n; }
     static int shownIndex(int m) { for (int i = 0; i < SHOWN.length; i++) if (SHOWN[i] == m) return i; return 0; }
     static void modeDefault(Context c, int m) { Prefs.of(c).edit().putInt("ndsr_choice2", m).commit(); }

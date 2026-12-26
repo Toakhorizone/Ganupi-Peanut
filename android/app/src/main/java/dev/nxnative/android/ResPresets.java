@@ -110,7 +110,7 @@ final class ResPresets {
      * The choice in force: a stored preset id or Advanced as stored; else (nothing stored, or an id the profile no longer has) the default preset when the player made no
      * older choice (legacy false), or the preset that the older choices match: the same window row (Profile.windowRow) and the game's own palette, or a Scene resolution
      * choice of the same mode whose scale lies within MATCH of the preset's (the nearest); Advanced when none matches, so the older choices apply as they are.
-     * Without a Scene resolution choice a preset with its scene fixed at exactly the set size comes first, then the largest fixed one in that window (GANUPI).
+     * Without a Scene resolution choice a preset with its scene fixed at exactly the set size comes first; a profile with fixed presets alone takes the largest that is not above it (GANUPI).
      * legacyWindow: Prefs.gameWindow (the game's own choice, else the default); legacyScene: Prefs.sceneRes ("" for the game's own palette); scenes: the profile's
      * scene_scale rows (SceneRes.presets). → a preset id or ADVANCED; "" for a game without presets
      */
@@ -125,12 +125,9 @@ final class ResPresets {
         // GANUPI: Game resolution is the size the game draws at (GAME_NOTE), so a set size takes the preset whose 3D scene is fixed at that size. As a window alone it left the
         // scene to the game's own controller, which went down to 569x320 with 1280x720 set
         if (sc == null) for (Preset p : ps) if (p.measured && p.mode.equals("fixed") && p.sceneSize().equals(legacyWindow)) return p.id;
-        // GANUPI: no 3D scene of that size: the largest fixed one in that window, not the window's own preset. 1920x1080 set in Settings gave Ocarina of Time's controller the
-        // scene, which held it at 854x480: a softer picture than 1280x720 set (fixed 1280x720), whatever the Upscaler. Quality picked in the game's own Resolution stays
-        Preset fixed = null;
-        if (sc == null && row != null) for (Preset p : ps)
-            if (p.measured && p.mode.equals("fixed") && row.equals(prof != null ? prof.windowRow(p.window) : p.window) && (fixed == null || p.height > fixed.height)) fixed = p;
-        if (fixed != null) return fixed.id;
+        // GANUPI: a profile whose every preset is fixed (Ocarina of Time since 2026-12-25) has a scene for any set size: the largest that is not above it, else its smallest.
+        // With the game's own palette as the 1920x1080 choice its controller held the scene at 854x480: softer than 1280x720 set, whatever the Upscaler
+        if (sc == null) { Preset p = fixedFor(ps, legacyWindow); if (p != null) return p.id; }
         Preset best = null;
         double bestD = Double.MAX_VALUE;
         for (Preset p : ps) {
@@ -142,6 +139,30 @@ final class ResPresets {
             if (d <= MATCH + 1e-9 && d < bestD) { best = p; bestD = d; }
         }
         return best != null ? best.id : ADVANCED;
+    }
+
+    /** GANUPI: for a profile with fixed presets alone, the one a set size ("1920x1080"; "original": the largest) takes; null for a profile with any other preset */
+    private static Preset fixedFor(List<Preset> ps, String size) {
+        int h = Integer.MAX_VALUE;
+        if (size != null && size.matches("[0-9]+x[0-9]{1,5}")) h = Integer.parseInt(size.substring(size.indexOf('x') + 1));
+        Preset fit = null, least = null;
+        for (Preset p : ps) {
+            if (!p.mode.equals("fixed")) return null;
+            if (p.height <= h && (fit == null || p.height > fit.height)) fit = p;
+            if (least == null || p.height < least.height) least = p;
+        }
+        return fit != null ? fit : least;
+    }
+
+    /**
+     * GANUPI: the overlay to start with when the pack may not have the wanted one (made before the preset): the name itself when the pack has it or it is no fixed preset, else the
+     * largest fixed preset of the same window that the pack has, so the game does not lower its scene by itself until the pack is prepared again; the name when there is none
+     */
+    static String sceneInPack(List<Preset> ps, String name, java.util.function.Predicate<String> has) {
+        Preset want = of(ps, name), best = null;
+        if (want == null || !want.mode.equals("fixed") || has.test(name)) return name;
+        for (Preset p : ps) if (p.mode.equals("fixed") && p.window.equals(want.window) && has.test(p.id) && (best == null || p.height > best.height)) best = p;
+        return best != null ? best.id : name;
     }
 
     /** The window a choice starts the game with: the preset's, else (Advanced) Game resolution's (legacyWindow) */

@@ -342,7 +342,7 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
     if (wv) { static int told; if (!told++) VLOG("frame generation: window texture serial %llu (NVN format %#x, VkFormat %d) shares an image of VkFormat %d (owner serial %llu): copied in its own format",
                                                 (unsigned long long)serial, format, wv, im->f.vk, (unsigned long long)im->serial); }
     VkExtent2D e = {(uint32_t)cw, (uint32_t)ch};
-    vka_up u; int up = !wv && vka_present_up_want(im, cx, cy, cw, ch, &u);   // GANUPI: the upscaler once, before the generated frames (vka_present.c)
+    vka_up u = {0}; int up = !wv && vka_present_up_want(im, cx, cy, cw, ch, &u);   // GANUPI: the upscaler once, before the generated frames (vka_present.c)
     if (up) e = (VkExtent2D){(uint32_t)u.w, (uint32_t)u.h};
     if ((!F.chain && !F.q) || F.ext.width != e.width || F.ext.height != e.height || F.flow != flow || up != !!F.up) {
         if (!rebuild(e, flow, up) && F.engine == 1) { vka_tex_drop(im); F.qbad = 1; reason("%s", qfg_why()); atomic_store(&g_state, -1); vka_fps_fg(-1, 1); return 0; }   // GANUPI
@@ -356,6 +356,8 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
     // PEANUTS(upstream-candidate): break FIFO/display_timing slowdown feedback loop in vka_fg_pace_step
     vka_fg_pace_out po = vka_fg_pace_step(&F.pacer, &F.count, &F.warm_streak, LSFG_MAX_GENERATIONS, mult, target, period, rns, mono_s(), F.prev_ng, acq_s, game_wait_s);
     int warm = po.warm, capped = po.capped;
+    // GANUPI: the panel has no refresh for a generated frame also while the pacer makes none (its probes failed for that very reason): the reason shown is the panel, not an unsteady game
+    { double iv = F.pacer.smoothed_interval; if (!po.ng && rns && iv > 0 && iv * 1e9 < 1.9 * (double)rns && (target <= 0 || iv * target > 1.05)) capped = 1; }
     size_t ng = po.ng;
     { static int was_thr, nthr;
       if (po.throttled && (!was_thr || nthr < 4) && nthr < 16) {
@@ -389,8 +391,11 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
     VkImage input = F.q ? qfg_input(F.q, count) : lsfg_chain_input(F.chain, count);   // GANUPI: q
     if (F.q) qfg_first(F.q, cb);   // GANUPI
     vka_barrier(cb);   // the replay's writes to the window texture, and the presents still reading the outputs (earlier submissions)
+    vka_img *aa = vka_smaa(cb, VKA_PRES_FRAMES + k, im, wv ? wv : raw_unorm_twin(im->f.vk), cx, cy, cw, ch);   // GANUPI: DM_VK_SMAA: its image of the crop stands for the window texture from here
+    vka_img *pic = aa ? aa : im;
+    if (aa) { u.cx -= cx; u.cy -= cy; cx = cy = 0; wv = VK_FORMAT_UNDEFINED; }
     if (up) {   // GANUPI
-        vka_present_up(cb, k, im, &u, F.up->img, F.up_view);
+        vka_present_up(cb, k, pic, &u, F.up->img, F.up_view);
         VkImageBlit b = {{VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {{0, 0, 0}, {u.w, u.h, 1}}, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {{0, 0, 0}, {u.w, u.h, 1}}};
         vk.vkCmdBlitImage(cb, F.up->img, VK_IMAGE_LAYOUT_GENERAL, input, VK_IMAGE_LAYOUT_GENERAL, 1, &b, VK_FILTER_NEAREST);
     } else if (wv) {   // the same rectangle as the blit (1:1, no flip), without the read in the image's format
@@ -398,7 +403,7 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
         vk.vkCmdCopyImage(cb, im->img, VK_IMAGE_LAYOUT_GENERAL, input, VK_IMAGE_LAYOUT_GENERAL, 1, &c);
     } else {
         VkImageBlit b = {{VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {{cx, cy, 0}, {cx + cw, cy + ch, 1}}, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {{0, 0, 0}, {cw, ch, 1}}};
-        vk.vkCmdBlitImage(cb, im->img, VK_IMAGE_LAYOUT_GENERAL, input, VK_IMAGE_LAYOUT_GENERAL, 1, &b, VK_FILTER_NEAREST);
+        vk.vkCmdBlitImage(cb, pic->img, VK_IMAGE_LAYOUT_GENERAL, input, VK_IMAGE_LAYOUT_GENERAL, 1, &b, VK_FILTER_NEAREST);
     }
     if (F.q) qfg_shared(F.q, cb, count);   // GANUPI: every frame (0.1 ms); the generated frames follow in qfg_second
     if (!F.q && warm) lsfg_chain_shared(F.chain, cb, count);
@@ -418,7 +423,8 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
         // No work will signal the reset fence or fill this input. Leave the slot idle and retry the same input index on the next game frame.
         vka_tex_drop(im); F.fr[k].held = NULL;
         F.count = count; F.warm_streak = 0; F.pacer.issued = 0; ng = 0;
-    } else if (up) *own = (vka_fg_own){F.up, cw, ch};   // GANUPI
+    } else if (up) *own = (vka_fg_own){F.up, cw, ch, 0};   // GANUPI
+    else if (aa) *own = (vka_fg_own){aa, cw, ch, 1};
     { static int last, left; int d = VKA_ENV("DM_LSFG_DUMP", 0);   // (see fg_dump)
       if (d != last) { last = d; left = d > 0 ? d : 0; }
       if (F.q && ng) ng = qfg_second(k, count, ng);   // GANUPI

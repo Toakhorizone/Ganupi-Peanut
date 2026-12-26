@@ -274,6 +274,9 @@ $(B)/t_nup_dump: t_nup_dump.c t_fs_stub.c ../hle_fs.c ../save_sync.c ../hle_bigs
 NDK_CC = $(firstword $(wildcard $(NDK)/toolchains/llvm/prebuilt/*/bin/aarch64-linux-android30-clang))
 $(B)/t_o2n_device: t_o2n_device.c t_fs_stub.c ../hle_fs.c ../o2n_pack.h ../save_sync.c ../hle_bigstack.c ../nup_image.h ../romfs_image.h ../plat/plat_android.c ../../third_party/zstd/zstddeclib.c $(GAME_H) | $(B)
 	$(NDK_CC) -D_GNU_SOURCE -O2 -w -DDM_NUP_ZSTD -I.. $(GINC) -o $@ t_o2n_device.c t_fs_stub.c ../hle_bigstack.c ../save_sync.c ../plat/plat_android.c ../../third_party/zstd/zstddeclib.c -lm -llog
+# GANUPI: a profile's changes of the game's data (romfs_edits.h), on the device (not in run; how to use it: the file's head)
+$(B)/t_romfs_edits_device: t_romfs_edits_device.c t_fs_stub.c ../hle_fs.c ../romfs_edits.h nup_fixture_zst.h ../save_sync.c ../hle_bigstack.c ../plat/plat_android.c ../../third_party/zstd/zstddeclib.c $(GAME_H) | $(B)
+	$(NDK_CC) -D_GNU_SOURCE -O2 -w -DDM_NUP_ZSTD -I.. $(GINC) -o $@ t_romfs_edits_device.c t_fs_stub.c ../hle_bigstack.c ../save_sync.c ../plat/plat_android.c ../../third_party/zstd/zstddeclib.c -lm -llog
 # Inject only the folder handle allocation; directory I/O remains real.
 $(B)/t_fs_directory: t_fs_directory.c t_fs_stub.c ../hle_fs.c ../romfs_image.h ../save_sync.c ../save_sync.h ../hle_bigstack.c ../hle.h ../dm.h $(GAME_H) | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -I.. $(GINC) -o $@ t_fs_directory.c t_fs_stub.c ../hle_bigstack.c ../save_sync.c

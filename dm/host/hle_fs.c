@@ -1416,6 +1416,7 @@ static int64_t img_serve(romfs_img *img, int64_t k, const char *path) {
 // PEANUTS end
 // Xbox button labels (DM_XBOX_LABELS=1, below h_fs_GetFileOpenMode): a font archive the game opens is served patched from memory; -1 when it is not one or the patch did not apply
 static int labels_open(const char *path, int mode);
+static int romfs_edits_open(const char *path, int mode);   // GANUPI: the profile's changes of the game's data (romfs_edits.h); -1 when the file has none
 // PEANUTS begin: mods' loose files inside a Monolith archive (arc_overlay.h). arc_opened runs at each open of an image's <name>.arh or <name>.ard and notes the handle when mods have
 // files of that archive; arc_of finds the note at a read or a size query. Without such an open g_arc_n stays 0, which is all other games pay
 typedef struct { uint64_t h; const arc_ext *x; int arh; } arc_note;
@@ -1433,7 +1434,7 @@ static const arc_ext *arc_of(uint64_t h, int *arh) {
 static void img_ref_cleanup(int *si) { if (*si >= 0) img_put_ref(*si); }
 HLE_FORCE("_ZN2nn2fs8OpenFileEPNS0_10FileHandleEPKci", "fsp-srv → open(2)", Result, h_fs_OpenFile, uint64_t *out, const char *path, int mode) { dm_thread_service_request();
     int mi, si = -1; uint16_t gen = 0; int64_t k; uint64_t fst0 = now_ns();
-    { int lf = labels_open(path, mode); if (lf >= 0) { g_fmode[lf] = (uint8_t)mode; *out = FH_OUT(lf); return RES_OK; } }
+    { int lf = romfs_edits_open(path, mode); if (lf < 0) lf = labels_open(path, mode); if (lf >= 0) { g_fmode[lf] = (uint8_t)mode; *out = FH_OUT(lf); return RES_OK; } }
     if (img_path_ref(path, &mi, &k, &si, &gen)) {
         if (k < 0) return err_res("open", path);
         romfs_img *m = g_imgs[si].img;
@@ -1814,7 +1815,9 @@ out:
     free(z); free(a); free(o); g_labels_busy = 0;
     return fd;
 }
+#include "romfs_edits.h"   // GANUPI
 #else
+static int romfs_edits_open(const char *path, int mode) { (void)path; (void)mode; return -1; }
 static int labels_open(const char *path, int mode) { (void)path; (void)mode; return -1; }
 #endif
 
