@@ -403,6 +403,9 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
         vk.vkCmdCopyImage(cb, im->img, VK_IMAGE_LAYOUT_GENERAL, input, VK_IMAGE_LAYOUT_GENERAL, 1, &c);
     } else {
         VkImageBlit b = {{VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {{cx, cy, 0}, {cx + cw, cy + ch, 1}}, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {{0, 0, 0}, {cw, ch, 1}}};
+    // GANUPI: under a frame cap at the floor (30 fps of 30) the game's measured rate sits a hair on either side of it: a second at 29.9 took the generation back and each probe
+    // after it failed the same way, so the picture stayed at 30 for up to a minute (Donkey Kong Bananza capped at 30, 2026-12-27). The floor is at most 90 % of the capped rate
+    if (period > 0 && F.pacer.min_base > 0.9f / (float)period) F.pacer.min_base = 0.9f / (float)period;
         vk.vkCmdBlitImage(cb, pic->img, VK_IMAGE_LAYOUT_GENERAL, input, VK_IMAGE_LAYOUT_GENERAL, 1, &b, VK_FILTER_NEAREST);
     }
     if (F.q) qfg_shared(F.q, cb, count);   // GANUPI: every frame (0.1 ms); the generated frames follow in qfg_second
