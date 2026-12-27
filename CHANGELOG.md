@@ -2,6 +2,19 @@
 
 What each version of Ganupi Native brought. APKs: [releases page](https://github.com/Toakhorizone/Ganupi-Peanut/releases).
 
+## Next (not released yet)
+
+**One more game**
+- Mario & Sonic at the Olympic Games Tokyo 2020 (1.0.1): title, menus, 100m and Dream Racing at 60 fps. The other events and Story Mode are not tested.
+
+**Fixes**
+- MOBILE SUIT GUNDAM SEED BATTLE DESTINY REMASTERED no longer stops when the first mission starts (Turnip drivers).
+- Snapdragon frame generation: fewer torn edges and dark specks beside things that pass close to the camera (Donkey Kong Bananza, Canyon Layer). A thin dark haze can remain there.
+
+**Fill the screen in more games**
+- Mario & Sonic at the Olympic Games Tokyo 2020, Gundam SEED Battle Destiny and Monster Hunter Rise: menus and 3D. Not tried yet in later Gundam missions or on a hunt.
+- One Piece: Pirate Warriors 4: menus and title; not tried in a battle yet.
+
 ## 1.4 (2026-12-28)
 
 **Sixteen more games**

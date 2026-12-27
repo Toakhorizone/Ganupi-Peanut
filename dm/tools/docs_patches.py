@@ -280,6 +280,9 @@ OPTION_LEDGER = [   # (title ID, row, entry)
     ('0400C3F00006E000', 'DM_VK_EVENT_PASS', {'class': 'repair', 'what': "the replay passes every GPU event and sync wait across the game's queues, in the order it submitted them (vka_worker.c qs_on, DM_VK_EVENT_PASS=1)",   # GANUPI
      'why': "honoured, a race of 1.0.0 lost the device 45 s in on the Lenovo TB323FU (Adreno 840, Turnip 27.0.0-R4), at a compute-only part of queue 6 and the next part of queue 1, as 1.8.0 did on Turnip V39; passed, 7 min of a race ran at 55 to 60 fps with no loss, and the replay makes 4 submissions a frame instead of 9",
      'retire': "the access that faults with the waits honoured is found and mended in the replay (nvn-objects.md, \"Lost device on Turnip V39 with waits on\"), and a cut submission costs about what a whole one does"}),
+    ('010093C01F256000', 'DM_VK_TU_NOLRZFC', {'class': 'repair', 'what': "TU_DEBUG=nolrzfc for Turnip: its low-resolution depth buffer cleared in full, without the fast clear (GameActivity.settingsEnv; vka_dev.c logs it)",   # GANUPI
+     'why': "without it the device is lost at the first 3D frame of the first mission, every run, in the depth-only pass over a new 8192x2048 D16 shadow map (Lenovo TB323FU, Adreno 840, Turnip 27.0.0-devel, 2026-12-28); with it the mission plays at 28 to 30 fps",
+     'retire': "Turnip's fast clear of the low-resolution depth buffer is mended for this pass on the Adreno 8xx"}),
     ('01007EF00011E000', 'DM_VK_TU_SYSMEM', {'class': 'repair', 'what': "TU_DEBUG=sysmem for Turnip: every pass drawn straight to memory, not tile by tile (GameActivity.settingsEnv)",
      'why': "recommended with Turnip: the game's ~370 passes a frame (~410 after a reload) cost the encoder 4.4 to 8.3 ms a frame in Turnip's per-tile pass ends, 51 fps at the Great Plateau tower with the GPU at 7.5 ms; with the option the pass calls take 0.84 ms and the GPU 8.4 ms (9.0 before), 60 fps (Lenovo TB323FU, Adreno 750, Turnip 27.0.0-R4, 2026-12-19)",
      'retire': "the recommend row goes once Turnip's tiled pass end costs about what its sysmem one does on this game, or the replay joins the game's passes enough that the per-pass cost no longer limits the frame"}),
@@ -322,6 +325,8 @@ OPTION_LEDGER = [   # (title ID, row, entry)
      'why': _PSO_ASYNC + ': a scene lit green; the player may still turn them on'}),
     ('0100CC80140F8000', 'pso_async=off', {'class': 'choice', 'what': 'Background pipelines off by default for this game (DM_VK_PSO_ASYNC=0): a pipeline the cache lacks is made on the frame',
      'why': _PSO_ASYNC + ': the opening map drawn white; the player may still turn them on'}),
+    ('010003000E146000', 'pso_async=off', {'class': 'choice', 'what': 'Background pipelines off by default for this game (DM_VK_PSO_ASYNC=0): a pipeline the cache lacks is made on the frame',   # GANUPI
+     'why': _PSO_ASYNC + ": the text's glyphs, drawn once into their picture, stayed empty on the first run (the first card's text, the title's L and R icons); the player may still turn them on"}),
     ('01003DC0144B6000', 'pso_async=off', {'class': 'choice', 'what': 'Background pipelines off by default for this game (DM_VK_PSO_ASYNC=0): a pipeline the cache lacks is made on the frame',
      'why': _PSO_ASYNC + ': the colour grading LUT, drawn once at scene load, stayed all zeros and the whole picture black on a cold cache'}),
     ('0100C8E01DD16000', 'pso_async=off', {'class': 'choice', 'what': 'Background pipelines off by default for this game (DM_VK_PSO_ASYNC=0): a pipeline the cache lacks is made on the frame',

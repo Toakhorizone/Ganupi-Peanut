@@ -47,11 +47,12 @@ Games tuned and tested in Ganupi Native, on a Lenovo tablet (TB323FU, 3040x1904)
 | Demon Slayer -Kimetsu no Yaiba- The Hinokami Chronicles 2 | 1.80 | Measured in battles: **60 fps** (59.7 on average, 59.3 at the lowest over 10 s), GPU 7.2 ms a frame at 0.75x and 8.5 ms at 1x; shaders prepared once on the first start |
 | Donkey Kong Bananza (Switch 2) | 458752 | **New in Ganupi**: its profile, so it builds in the app; about **60 fps** in the first mine; **Fill**; **Picture detail** (Lighter, Lightest) in Game options; a dynamic resolution that no longer keeps switching between sharp and soft. The open Canyon Layer is heavier: 46 to 58 fps by Picture detail. Later layers are not tested |
 | Fast Fusion (Switch 2) | 262144 | **New in Ganupi**: title, Championship menus and the first race at **60 fps**; **Fill**; **Picture detail** (Lighter, Lightest). Other courses and whole races are not tested |
+| Mario & Sonic at the Olympic Games Tokyo 2020 | 1.0.1 | **New in Ganupi**: its profile and shaders, so it builds in the app; menus, 100m and Dream Racing at **60 fps**; **Fill**. The other events and Story Mode are not tested |
 | Mario Golf: Super Rush | 4.0.0 | **New in Ganupi**: its profile, shaders and boot NRO, so it builds in the app; **Fill**: the 3D in the screen's shape, HUD and menus as the game lays them out; locked **60 fps** on Hole 1 (GPU 6-8 ms), shaders prepared once on the first start |
 | Mario Kart 8 Deluxe | 4.0.1 | **Fill**: title, menus, loading screen, HUD and races full screen at 60 fps; menus no longer cut at the sides; pause veil, quit dialog, menu fades, "Start Grand Prix?" blur, opening logo and the flash into the title reach the edges |
 | Mario Kart World (Switch 2) | 1.0.0 | **New in Ganupi**: title, menus and Mario Bros. Circuit at **60 fps**; **Fill**, menus and HUD in their right shape. One GPU hang in a menu, not explained; other courses are not tested |
 | Mario Tennis Aces | 3.1.0 | **60 fps** on its 30 fps screens, crowd sprites no longer flicker or vanish (Crowd fill-in fix), **Fill** for title, menus, character select and matches |
-| MOBILE SUIT GUNDAM SEED BATTLE DESTINY REMASTERED | 1.0.0 | **New in Ganupi**: its profile, so it builds in the app; title and pilot creation at its own 30 fps. Battles are not tested |
+| MOBILE SUIT GUNDAM SEED BATTLE DESTINY REMASTERED | 1.0.0 | **New in Ganupi**: its profile, so it builds in the app; the first mission at its own 30 fps, which stopped the game before on Turnip; **Fill**. Later missions are not tested |
 | Mortal Kombat 11 | 1.0.26 | **New in Ganupi**: its profile and shaders, so it builds in the app; **60 fps** in local matches and the first story fight; **Fill**. The Krypt and the Towers of Time need the game's own servers; Fatalities and the later story are not tested |
 | Need for Speed: Hot Pursuit Remastered | 1.0.3 | **Fill**: menus, map and racing full screen, more road and sky in view and the cars in their right shape; **clean frame generation**, 30 to 60 fps: race timer and speed no longer torn. Whole races are not tested |
 | Ni no Kuni II: Revenant Kingdom | 1.10 | **New in Ganupi**: its profile and shaders, so it builds in the app; **Fill**: title, story scenes, battles and menus full screen, more of the scene in view; **60 fps**, and giving memory back at scene changes no longer holds frames up (10 frames of up to 87 ms in the opening before). Played up to the scenes after the first battle |
@@ -184,11 +185,13 @@ Ganupi Native builds the games of Peanuts Native's list, and more. Games in [Opt
 - **In the list, no run on Ganupi's tablet recorded:** DOOM Eternal, Hyrule Warriors: Definitive Edition, NieR:Automata The End of YoRHa Edition, Persona 5 Royal (Asia),
   Stardew Valley, Super Mario Party Jamboree.
 
+**Added since then, not in a release yet:** Mario & Sonic at the Olympic Games Tokyo 2020, run on Ganupi's tablet.
+
 What each version brought: [CHANGELOG.md](CHANGELOG.md).
 
 <!-- PEANUTS begin: the Supported games table, written by peanuts/scripts/games_catalog.py from peanuts/games.tsv, peanuts/release-titles.txt and the profiles. Edit peanuts/games.tsv, not this table -->
 
-Peanuts Native 0.2.2.1 includes 213 games. The Companion column shows whether a game appears in the Eden Duo Companions catalog, and Brought by the community members who brought a game to Peanuts Native. Updates are shown as version numbers or numeric update IDs.
+Peanuts Native 0.2.2.1 includes 214 games. The Companion column shows whether a game appears in the Eden Duo Companions catalog, and Brought by the community members who brought a game to Peanuts Native. Updates are shown as version numbers or numeric update IDs.
 
 | Game | Title ID | Game update | Companion | Brought by |
 |---|---|---|---|---|
@@ -281,6 +284,7 @@ Peanuts Native 0.2.2.1 includes 213 games. The Companion column shows whether a 
 | LEGO MARVEL Super Heroes | `01006F600FFC8000` | 1.0.1 | No | <a href="https://github.com/intermission88"><img src="https://img.shields.io/badge/intermission88-181717?style=flat-square&logo=github&logoColor=white" style="vertical-align: middle;" alt="intermission88"></a> |
 | Luigi's Mansion 3 | `0100DCA0064A6000` | 1.4.0 | No |  |
 | Mario & Luigi: Brothership | `01006D0017F7A000` | 1.0.1 | Yes | <a href="https://github.com/aaron4567891-prog"><img src="https://img.shields.io/badge/aaron4567891--prog-181717?style=flat-square&logo=github&logoColor=white" style="vertical-align: middle;" alt="aaron4567891-prog"></a> |
+| Mario & Sonic at the Olympic Games Tokyo 2020 | `010003000E146000` | 65536 | No |  |
 | Mario + Rabbids Kingdom Battle | `010067300059A000` | 1.9.589692 | No | <a href="https://github.com/jhuerta27"><img src="https://img.shields.io/badge/jhuerta27-181717?style=flat-square&logo=github&logoColor=white" style="vertical-align: middle;" alt="jhuerta27"></a> |
 | Mario Golf: Super Rush | `0100C9C00E25C000` | 4.0.0 | No |  |
 | Mario Kart 8 Deluxe | `0100152000022000` | 4.0.0, 4.0.1 | Yes | <a href="https://github.com/intermission88"><img src="https://img.shields.io/badge/intermission88-181717?style=flat-square&logo=github&logoColor=white" style="vertical-align: middle;" alt="intermission88"></a> |

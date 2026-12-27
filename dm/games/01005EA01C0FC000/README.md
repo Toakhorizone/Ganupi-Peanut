@@ -49,6 +49,7 @@ The game holds 30 fps on the Switch. FPSLocker Warehouse's 1.1.0 row (`C8CDBFD62
 
 ## Open
 
+- A `.nup` whose base is the second program (Sonic Generations: `.arl` and `.ar.00` files, no `.pac`) under this program's update stops at `main+0x13d6338` a few seconds after the start: the update's `raw/` files were then patched against the wrong base, so most of them are noise. Seen on 2026-12-28 with a file made by another tool; every checksum in it is right, as they were taken of the noise. Such a file has to be made again from the dump; the profile cannot help it.
 - Qualcomm's driver; the dynamic-resolution timing rows of the Warehouse file; prewarm seed.
 - `unorm_tie_rtne` ([#1679](https://github.com/igawa6/peanuts-native/pull/1679), Sonic Frontiers) looks not needed: Space Colony ARK lit right out of direct light without it; not checked in other stages.
 
