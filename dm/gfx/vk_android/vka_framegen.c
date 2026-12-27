@@ -354,9 +354,9 @@ static size_t qfg_second(unsigned k, uint64_t count, size_t ng) {
     vk.vkResetFences(V.dev, 1, &F.qr[k].fence);
     VkCommandBuffer cb = F.qr[k].cb; vk.vkResetCommandBuffer(cb, 0);
     VkCommandBufferBeginInfo bi = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT};
-    vk.vkBeginCommandBuffer(cb, &bi); vka_barrier(cb);
+    vk.vkBeginCommandBuffer(cb, &bi); int gt = vka_disp_gpu_begin(cb); vka_barrier(cb);
     for (size_t g = 0; g < ng; g++) qfg_generate(F.q, cb, count, ng, g);
-    vka_barrier(cb); vk.vkEndCommandBuffer(cb);
+    vka_barrier(cb); vka_disp_gpu_end(cb, gt); vk.vkEndCommandBuffer(cb);
     VkSubmitInfo si = {VK_STRUCTURE_TYPE_SUBMIT_INFO, .commandBufferCount = 1, .pCommandBuffers = &cb};
     pthread_mutex_lock(&V.qmu); r = vk.vkQueueSubmit(V.q, 1, &si, F.qr[k].fence); pthread_mutex_unlock(&V.qmu);
     F.qr[k].submitted = r == VK_SUCCESS;
@@ -463,7 +463,7 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
     vk.vkResetFences(V.dev, 1, &F.fr[k].fence);
     VkCommandBuffer cb = F.fr[k].cb; vk.vkResetCommandBuffer(cb, 0);
     VkCommandBufferBeginInfo bi = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT};
-    vk.vkBeginCommandBuffer(cb, &bi);
+    vk.vkBeginCommandBuffer(cb, &bi); int gt = vka_disp_gpu_begin(cb);   // GANUPI: gt
     VkImage input = F.q ? qfg_input(F.q, count) : lsfg_chain_input(F.chain, count);   // GANUPI: q
     if (F.q) qfg_first(F.q, cb);   // GANUPI
     vka_barrier(cb);   // the replay's writes to the window texture, and the presents still reading the outputs (earlier submissions)
@@ -485,6 +485,7 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
     if (!F.q && warm) lsfg_chain_shared(F.chain, cb, count);
     for (size_t g = 0; !F.q && g < ng; g++) lsfg_chain_generate(F.chain, cb, count, ng, g);
     vka_barrier(cb);   // the outputs for the presents after this
+    vka_disp_gpu_end(cb, gt);
     vk.vkEndCommandBuffer(cb);
     VkPipelineStageFlags st = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
     VkTimelineSemaphoreSubmitInfo ti = {VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO, .waitSemaphoreValueCount = 1, .pWaitSemaphoreValues = &fence};
