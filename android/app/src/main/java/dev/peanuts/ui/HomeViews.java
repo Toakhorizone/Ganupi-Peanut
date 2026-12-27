@@ -113,8 +113,8 @@ final class HomeViews {
     /** The smaller covers beside it */
     static int smallCover(int view, int big) { return Math.round(big * (view == CAROUSEL ? 0.69f : 0.67f)); }
 
-    /** GANUPI: Home's strip shows this many games at most (owner 2026-12-23), then the All games card, which opens every game as a grid */
-    static final int HOME_MAX = 7;
+    /** GANUPI: Home's strip shows this many games at most (owner 2026-12-28; seven before), then the All games card, which opens every game as a grid */
+    static final int HOME_MAX = 6;
 
     /**
      * GANUPI: the games Home shows of a longer list: the first pinned ones (being built) and the newest of the rest by when (last played or added), max in

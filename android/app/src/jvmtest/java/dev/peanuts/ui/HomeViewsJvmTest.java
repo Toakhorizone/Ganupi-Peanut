@@ -120,6 +120,8 @@ public final class HomeViewsJvmTest {
         check("gone with a tab", HomeViews.indexOf(ids, "0100D"), 0);
         check("none", HomeViews.indexOf(ids, null), 0);
 
+        check("Home shows six games at most", HomeViews.HOME_MAX, 6);   // GANUPI
+
         // words
         long now = System.currentTimeMillis();
         check("never", HomeViews.played(0, now), "Not played");

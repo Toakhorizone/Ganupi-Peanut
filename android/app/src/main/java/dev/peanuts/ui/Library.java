@@ -1824,7 +1824,7 @@ public final class Library {
         int hidden = hiddenGameCount();
         view = allGames ? HomeViews.GRID : HomeViews.of(PeanutsPrefs.homeView(a));   // GANUPI: All games: every game as a grid
         moreGames = 0;
-        if (!allGames && find.isEmpty() && HomeViews.shelf(view) && show.size() > HomeViews.HOME_MAX) {   // GANUPI: Home: the newest seven, then the All games card; Find looks through every game
+        if (!allGames && find.isEmpty() && HomeViews.shelf(view) && show.size() > HomeViews.HOME_MAX) {   // GANUPI: Home: the newest six, then the All games card; Find looks through every game
             moreGames = show.size();
             show = HomeViews.newest(show, bl.size(), HomeViews.HOME_MAX, r -> Math.max(r.used(), added(r)));
         }
@@ -3503,7 +3503,7 @@ public final class Library {
         t.setShadowLayer(PUi.dp(a, 4), 0, PUi.dp(a, 1), 0xD9000000);
     }
 
-    // ---- GANUPI: All games (owner 2026-12-23): Home holds seven games at most; the card beside the last one opens every game as a grid, Back or B closes it ----
+    // ---- GANUPI: All games (owner 2026-12-23): Home holds six games at most; the card beside the last one opens every game as a grid, Back or B closes it ----
 
     /** Every game as a grid instead of Home's strip */
     private static boolean allGames;
