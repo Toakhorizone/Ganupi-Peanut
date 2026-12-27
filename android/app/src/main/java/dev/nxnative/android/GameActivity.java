@@ -722,9 +722,12 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         // device (the readiness check's), so a setenv in the host comes too late; a TU_DEBUG line of env.txt or the game's settings comes later and wins
         // GANUPI: DM_VK_TU_SYSMEM=1 (a game option) is TU_DEBUG=sysmem: Turnip draws every pass straight to memory instead of tile by tile, which takes most
         // of the CPU cost of a pass's end away (each tile's commands are written there) for games with hundreds of passes a frame; joined with flushall
+        // GANUPI: DM_VK_TU_NOLRZFC=1 (a game option) is TU_DEBUG=nolrzfc: Turnip clears its low-resolution depth buffer in full, without the fast clear (rendering.md "Turnip hangs in the first pass
+        // over a new shadow map")
         { List<String> tu = new ArrayList<>();
           if (env.contains("DM_VK_TU_FLUSHALL=1")) tu.add("flushall");
           if (env.contains("DM_VK_TU_SYSMEM=1")) tu.add("sysmem");
+          if (env.contains("DM_VK_TU_NOLRZFC=1")) tu.add("nolrzfc");
           if (!tu.isEmpty()) env.add("TU_DEBUG=" + String.join(",", tu)); }
         // PEANUTS: DM_VK_IR3_NOPREAMBLE=1 (a game option) is IR3_SHADER_DEBUG=nopreamble for the same reason: Turnip's shader compiler reads it once, at its first device
         if (env.contains("DM_VK_IR3_NOPREAMBLE=1")) env.add("IR3_SHADER_DEBUG=nopreamble");

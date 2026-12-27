@@ -1980,6 +1980,15 @@ On the Retroid Pocket Flip 2, PurpleVK T30 (`git-62ac221a33`) reports a 33.11 ns
 - **Open:** the driver-side mechanism, and a reduced case for Mesa (two depth-only passes over different D16 targets in one command buffer, the second's image cleared with `vkCmdClearDepthStencilImage` in an earlier submission and begun with loadOp CLEAR).
 - **Found on:** [The Legend of Zelda: Ocarina of Time](../../dm/games/0400486024DEC000/README.md) on the Honor PNM-N49 (Adreno 840, Mainline Turnip v32), every cold run at frames 1,884-1,932 (libraries v-c3a177c4698f and v-72c5210a46e5: 6 of 6 and 9 of 9 cold runs with LRZ on, the clear through the upload batch and no wait for idle between the passes). With the fix, 2 of 2 cold runs on v-72c5210a46e5 with LRZ on finished the frame (every part read) and went on to frames 1,996-2,023 at 110 s; through the upload batch it lost the device again (1 of 1); a warm Turnip run reached frame 2,827 and the system driver 4,832, no loss.
 
+### Turnip hangs in the first pass over a new shadow map
+
+<!-- GANUPI -->
+- **Symptom:** (Android, Turnip on an Adreno 840) the game stops at the same place every time, at the first 3D frame of a level: `GPU hang: vkWaitSemaphores -4 (the device is lost)`; the oldest submission in the list is a depth-only one. Menus before it run for minutes.
+- **Cause:** Turnip's fast clear of the low-resolution depth buffer. MOBILE SUIT GUNDAM SEED BATTLE DESTINY REMASTERED makes, clears and draws a D16 shadow map of 8192x2048 in one frame (208 draws). One run each, started the same way: no compute dispatches (`DM_VK_DISPATCH_SKIP=0`), no geometry shader draws (`DM_VK_BISECT=2:0:0`), no draws with a pixel shader (`1:0:0`) and `TU_DEBUG=sysmem` all lost the device; no draws at all (`0:0:0`), `TU_DEBUG=nolrz` and `TU_DEBUG=nolrzfc` did not. The first clear is already in the pass's own command buffer (`ds_here`, the entry above), so that workaround does not cover this case.
+- **Fix (a workaround for the driver, per game):** `DM_VK_TU_NOLRZFC=1` (restart) makes the launcher add `TU_DEBUG=nolrzfc` to the game's environment with the option lines (`GameActivity.settingsEnv`): the low-resolution depth test stays, only its fast clear goes. Try it for any game that loses the device in a depth-only submission on Turnip.
+- **Open:** the driver-side mechanism.
+- **Found on:** [MOBILE SUIT GUNDAM SEED BATTLE DESTINY REMASTERED](../../dm/games/010093C01F256000/README.md#shadow-maps-on-turnip) on the Lenovo TB323FU (Turnip 27.0.0-devel), 2026-12-28.
+
 ### A crash in the driver after the device is lost on the Vulkan replay
 
 - **Symptom:** (Android, Turnip) a lost device (`[RED] vk: submission N: -4 (its effects run without the GPU)`) is followed at once by `CRASH sig=11 addr=0x8`, `x6`/`x7` holding the text of that line, instead of `GPU hang: … the host exits` and a graceful exit.
