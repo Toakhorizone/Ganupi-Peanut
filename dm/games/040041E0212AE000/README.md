@@ -20,6 +20,7 @@ Lenovo TB323FU (Adreno 840, Turnip 27.0.0-R4, panel 3040x1904), test builds 1.3.
   | Lightest | 10.0 to 10.8 ms | 1,710 | 4.1 ms |
 
   Lighter is hard to tell from the game's own; Lightest has no shadows, reflections, contact shading or motion blur. While driving, the game's own picture took about 12.4 ms and Lightest 8 to 11 ms, there with the GPU's clock lowered. Chosen from the menu (1.3.9.17), Lightest starts and gives the same load, and Default leaves the game untouched. Power was not measured.
+- **Held to handheld mode, two thirds of the picture and no main menu (1.3.12.32, fixed in 1.3.12.33 and 34, 2026-12-27, seen on the tablet):** since Switch 2 games run as handhelds only, the game was told a 1280x720 screen (`nn::oe::GetDefaultDisplayResolution`) and cropped its 1920x1080 window texture to that: the upper left two thirds shown, the rest out of sight. A game of the Switch 2's SDK now gets 1920x1080 as a handheld too (`hle_oe.c`). The main menu's entries were drawn and then covered in black: the game draws the menu first and lays the vehicle's picture over it by the alpha of the DLSS output, and the stand-in wrote alpha 1; it now writes the input's alpha (`fsr/dlss_rcas.comp`, `DM_VK_DLSS_ALPHA`). Seen after: title, main menu, Select League, the first race's start at 60 fps.
 - Not made: the 62 task and mesh stages. The title, the menus and this race do not use them; a course that does would miss what they draw.
 - Quiet on purpose: the DLSS overlay setters called with zero.
 - Not tried: the other courses, a whole race, multiplayer.
