@@ -371,6 +371,7 @@ some textures here.
 | the step's hold of 2 vsyncs on 23 to 25 ms frames (Hold 60 fps) | 20 fps | 40.2 fps |
 | the short grass's task shader run for the depth and again for the colour ([`mesh_task_reuse`](../../../peanuts-docs/reference/rendering.md#the-same-task-shader-work-done-twice-a-frame-android), 1.3.12.3) | 21.3 ms, 41.0 fps | 20.4 ms, 42.5 fps |
 | the grass's shaders used half of the GPU's threads ([`mesh_pairs`](../../../peanuts-docs/reference/rendering.md#half-of-the-threads-idle-in-mesh-draws-through-compute-android), 1.3.12.19), Lost Woods | 25.0 ms, 36.6 fps | 23.2 ms, 39.2 fps |
+| the grass's outputs copied through workgroup memory, and eight light probes read a blade ([`mesh_lean`](../../../peanuts-docs/reference/rendering.md#a-mesh-shaders-outputs-and-light-probes-cost-more-than-its-work-android), 1.3.12.58), Lost Woods | 24.9 ms, 38.7 fps | 23.5 ms, 41.2 fps |
 
 - **The short grass on the ground and the rocks is the dearest single thing of the forest.** The game calls it moss (`Foliage/Placement/Scene/<place>/*.Moss.flnt.zs`). In Kokiri Forest it is 1,748,824 triangles, and one task shader (compute form
   `d46d462ed5ed2b80`, twice 3.3 ms), its colour mesh (`a6475cd6a79462fd`, 2.5 ms) and its depth mesh (`28e534f79dd9f1cf`, 1.0 ms) take 6.8 of 24.8 ms. No distance setting of the game's thins it. In a player's own copy of the game file, the same view:
@@ -387,6 +388,7 @@ some textures here.
 - **Lost Woods** (1.3.12.6, the tunnel save, frame generation off, the player's thinned grass): 33.8 fps, 26.1 ms of GPU; Lighter 36.4 fps, Lightest 37.6. The short grass is the dearest there too: colour mesh 3.5 ms, task 1.6, depth mesh 1.2.
   Drawing its depth with the colour pass's mesh (`DM_VK_MESH_PREPASS_SKIP=1`) looked slower: 40.4 to 37.9 fps, one run in which the view may have moved. The tablet's own game mode sets the GPU clock: Balanced 826 MHz, Performance 902 (35.6 fps), Energy saving 646 (27.0).
   At the 5:24 p.m. save there (1.3.12.9, Performance): 42.8 fps, with `DM_RES_SCALE=0.75` 43.7, one run each: hardly a gain.
+- **Large textures at half size** (`tex_soft on`, 1.3.12.58): 237 textures in the Lost Woods. With `mesh_lean`, against both off, graphics memory went from 1,834 to 1,673 MB there and from 2,017 to 1,778 MB in Kokiri Forest (GPU 22.8 to 22.2 ms); by itself it gave no speed. Six screenshots of each of the four combinations were equally bright. 178 MiB of textures of 4 MiB or more stay whole; why is open.
 - **Little to gain:** shorter distances for grass and turf (0.3 to 1 ms), a cheaper NIS shader (at most 1.2 fps).
 - **Game owned played in slow motion** ([why](../../../peanuts-docs/reference/frame-rate.md#game-owned-plays-in-slow-motion-below-60-fps-android)): cured by `fps_own_step 60`; since then the log's game time is 0.991 to 1.003 of real time.
 - **Open:** other places with half the short grass, the heaviest path of the forest (29 to 33 fps before it), and NIS once a game frame (`DM_VK_FG_UP`).

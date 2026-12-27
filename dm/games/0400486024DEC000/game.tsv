@@ -58,6 +58,11 @@ fps_own_step	60
 mesh_task_reuse	99280b7b8aae78df
 # Two workgroups of 32 threads as one of 64, for the grass's task and mesh shaders: 25.0 to 23.2 ms of GPU, 36.6 to 39.2 fps in the Lost Woods, the picture the same
 mesh_pairs	6
+# The short grass's mesh shaders write their outputs directly, and a blade takes its light from one of the eight probes around it: colour 2.57 to 1.38 ms, depth 0.80 to 0.68 ms of GPU in
+# the Lost Woods, the picture alike (Adreno 840, Turnip)
+mesh_lean	3
+# Large textures without their finest level: 144 MB less graphics memory in the Lost Woods, hardly a difference on a tablet's screen
+tex_soft	on
 op_mode	handheld
 # The window crop the scene is upscaled into follows the operation mode and the Switch 2 graphics scale, not a window getter (README, Render size): the display state
 # (main+0x6502e0) takes the scale from oe::GetCurrentGraphicsScale (main+0xe376d8) and picks the crop from a size table (main+0x112c5e0, as Mario Kart World):
