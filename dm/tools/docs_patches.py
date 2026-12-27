@@ -340,6 +340,8 @@ OPTION_LEDGER = [   # (title ID, row, entry)
      'why': "a player option, off by default: a little of the picture for power; at the start line of the first race 13.6 ms of GPU time a frame instead of 14.8 (Adreno 840, Turnip 27.0.0-R4)"}),  # PEANUTS
     ('040041E0212AE000', 'DM_FFN_LIGHTEST', {'class': 'choice', 'what': "Picture detail, Lightest: option_patch words for no sun shadow passes, and at the gates no ambient occlusion, screen reflections or motion blur, the smaller fog grid and meshes two steps simpler",
      'why': "a player option, off by default: shadows, reflections and contact shading for power; at the start line of the first race 10.3 ms of GPU time a frame instead of 14.8, and the replay thread at half its time (the same run)"}),  # PEANUTS
+    ('040074A01BF12000', 'DM_NVN_SYNC_LAG', {'class': 'choice', 'what': "Record ahead of the GPU: the game's blocking nvnSyncWait on a queue fence is answered once the fence it waited on before has completed (hle_nvn.c, DM_NVN_SYNC_LAG=1)",   # GANUPI
+     'why': "a player option, off by default: the game waits for the last frame's main submission before it records the next, so recording and GPU time add up; one fence late, 55.4 to 60.0 fps at the Canyon Layer's start, but the game reuses data the GPU still reads in place: the giraffe statue and DK were dark in 2 of 12 screenshots (none of 12 with it off)"}),
 ]
 _TSB_CHECK = ("a check, not a fix and no repair: the rewriter's Unity 2018 ThreadedStreamBuffer rule makes the load-acquires for every Unity 2018 module (patch_nso.py unity_tsb_sites), "
               "and the profile's `rule unity_tsb <count>` row only makes a rewrite where it changes fewer loads than the cut rows it listed until 2026-12-07 a [RED] line")

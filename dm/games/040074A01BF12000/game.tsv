@@ -77,6 +77,12 @@ option_patch	DM_DKB_LIGHT	e25c90c1c136638885659fd55bf8a03b	0x892e0	2bffff54	1f20
 option_patch	DM_DKB_LIGHTEST	e25c90c1c136638885659fd55bf8a03b	0x1731d8	7f8a0339	1f2003d5
 option_patch	DM_DKB_LIGHTEST	e25c90c1c136638885659fd55bf8a03b	0x1908138	0949a852	0929a852
 option_patch	DM_DKB_LIGHTEST	e25c90c1c136638885659fd55bf8a03b	0x892bc	4b010054	0a000014
+# GANUPI: the game waits for the last frame's main submission (nvnSyncWait) before it records the next, so recording and GPU time added up: 24 ms a frame at the Canyon
+# Layer's start with neither the replay thread nor the GPU full. With the wait answered one fence late (hle_nvn.c nvnSyncWait, DM_NVN_SYNC_LAG=1) the next frame is recorded while
+# the GPU runs this one: 55.4 -> 60.0 fps there (README.md "Ganupi's own runs"). The game also reuses what
+# it wrote for a frame once its wait ends: the command memory (so the wait still covers the fence's own submission being read and queued; without that the level's load crashed on
+# cut command lists) and data the GPU reads in place: with the option on the giraffe statue and DK were dark in 2 of 12 screenshots, in none of 12 with it off. Off by default
+option	DM_NVN_SYNC_LAG	Record ahead of the GPU	Records the next frame while the GPU still draws this one. More frames a second in busy places, but characters and statues can flicker dark for a moment. Off is the safe choice.	restart
 
 # Game settings > Aspect ratio (dm/games/README.md "Aspect ratio without a variant"): the picture shapes the 3D camera follows (dm/host/android/dkb_wide.c, patches.tsv OBS rows). The picture is fitted
 # at that shape (DM_VK_PICTURE_ASPECT) and the scene camera takes the same ratio; the full-screen UI projection stays in the middle 16:9. 16:9 stays the default
