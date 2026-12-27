@@ -2742,7 +2742,9 @@ static void fstep_tick(const win_t *o, int c) {
         if (__builtin_popcount(slow_bits) >= 12) g_fs.screen = 2;
     }
     int n = nvn_fstep_next(&g_fs, shown, cost, kmin, kmax, fixed, cslow || gslow);
-    __atomic_store_n((uint32_t *)(dm_fps_state + 0x20), (uint32_t)n, __ATOMIC_RELAXED); atomic_store(&g_fs_k, g_fs.k);
+    // GANUPI: DM_FPS_SLOW=<n> (read once; a diagnostic, see hle_fpslock.c): the game is handed 1/n of the step, so it runs at 1/n of its speed at the same frame rate
+    static int slow; if (!slow) { const char *e = getenv("DM_FPS_SLOW"); slow = e && atoi(e) > 1 && atoi(e) <= 8 ? atoi(e) : 1; }
+    __atomic_store_n((uint32_t *)(dm_fps_state + 0x20), (uint32_t)(n / slow > 1 ? n / slow : 1), __ATOMIC_RELAXED); atomic_store(&g_fs_k, g_fs.k);
     held[g_fs.k]++; if (fixed) fixed_sum += (uint64_t)n;   // the stubs count only the host's steps
     static int fixed_was, nfix;
     if (fixed != fixed_was && nfix < 40) { nfix++; if (fixed) LOG("[nvn] frame step: the game fixes its own step at %d vsyncs at present %llu", fixed, (unsigned long long)o->presents); else LOG("[nvn] frame step: the game hands the step back to the host at present %llu", (unsigned long long)o->presents); }

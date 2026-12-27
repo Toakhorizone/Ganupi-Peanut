@@ -266,6 +266,75 @@ static void fg_dump(unsigned k, uint64_t count, size_t ng) {
     if (mem) vk.vkFreeMemory(V.dev, mem, NULL);
 }
 
+// GANUPI: DM_FG_CHECK=<n> (live; set it again to another value to measure again; Snapdragon's engine): frame generation measured against the game's own frames. For the
+// next n pairs of game frames the first of each pair is kept out of the chain and copied as it is ("truth", the crop the chain reads), the second goes in and is copied
+// too ("in"), with the frame the chain generates for it ("gen0") and the motion engine's vectors ("mv"): the chain then generates between two frames that are two game
+// frames apart, and the frame it left out is what the picture in the middle should have been. The copies wait in memory (about 26 MiB a pair at 1920x1080) and are written
+// as lsfg-<count>-<name>.png (the vectors: .bin) into the DM_CTL folder when the last pair is done, so the game keeps its pace while it is measured and stalls once
+// afterwards. dm/tools/fg_check.py compares them; dm/tools/fgemu runs the chain's shaders over them on a computer, where a change to a shader is measured in seconds.
+// A diagnostic: the game is shown at half its frame rate meanwhile. DM_FPS_SLOW=2 halves the game's speed, so two game frames are the movement of one frame of play
+#define CHK_MAX 32
+static struct { int last, left, odd, fed, n; struct chk_grab { VkBuffer buf; VkDeviceMemory mem; void *map; int w, h, bgr, raw; uint64_t count; const char *name; } g[4 * CHK_MAX]; } g_chk;
+static void chk_write(void) {
+    int ok = 0;
+    for (int i = 0; i < g_chk.n; i++) {
+        struct chk_grab *g = &g_chk.g[i]; uint8_t *rgb = g->raw ? NULL : malloc((size_t)g->w * g->h * 3); const uint8_t *s = g->map;
+        if (g->raw) {   // (the engine's vectors as they are: two int32 for the size, then raw bytes a pixel each)
+            char path[1200]; snprintf(path, sizeof path, "%s/lsfg-%llu-%s.bin", vka_ctl_dir(), (unsigned long long)g->count, g->name);
+            FILE *f = fopen(path, "wb"); int32_t wh[2] = {g->w, g->h};
+            if (f) { ok += fwrite(wh, sizeof wh, 1, f) == 1 && fwrite(s, (size_t)g->raw, (size_t)g->w * g->h, f) == (size_t)g->w * g->h; fclose(f); }
+        }
+        if (rgb) { for (size_t q = 0; q < (size_t)g->w * g->h; q++) { rgb[3 * q] = s[4 * q + (g->bgr ? 2 : 0)]; rgb[3 * q + 1] = s[4 * q + 1]; rgb[3 * q + 2] = s[4 * q + (g->bgr ? 0 : 2)]; }
+            char path[1200]; snprintf(path, sizeof path, "%s/lsfg-%llu-%s.png", vka_ctl_dir(), (unsigned long long)g->count, g->name);
+            ok += vka_png_rgb(path, rgb, g->w, g->h); free(rgb); }
+        vk.vkDestroyBuffer(V.dev, g->buf, NULL); vk.vkFreeMemory(V.dev, g->mem, NULL);
+    }
+    if (g_chk.n) VLOG("frame generation check: %d of %d pictures written", ok, g_chk.n);
+    g_chk.n = 0;
+}
+static int chk_on(void) {
+    int d = VKA_ENV("DM_FG_CHECK", 0);
+    if (d != g_chk.last) { chk_write(); g_chk.last = d; g_chk.left = d > CHK_MAX ? CHK_MAX : d > 0 ? d : 0; g_chk.odd = g_chk.fed = 0; }
+    return g_chk.left > 0;
+}
+// One picture into memory: the area of img, after the timeline value tl (0 = none) and the fence wait (NULL = none)
+static void chk_grab(VkImage img, int x, int y, int w, int h, int bgr, uint64_t tl, VkFence wait, uint64_t count, const char *name, int raw) {
+    if (g_chk.n >= 4 * CHK_MAX) return;
+    static VkCommandBuffer tcb; struct chk_grab g = {.w = w, .h = h, .bgr = bgr, .raw = raw, .count = count, .name = name}; VkFence fe = VK_NULL_HANDLE;
+    if (wait) vk.vkWaitForFences(V.dev, 1, &wait, VK_TRUE, 2000000000ull);
+    VkBufferCreateInfo bi = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = (VkDeviceSize)w * h * (raw ? raw : 4), .usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT};
+    VkResult r = vk.vkCreateBuffer(V.dev, &bi, NULL, &g.buf);
+    VkMemoryRequirements mr = {0}; if (!r) vk.vkGetBufferMemoryRequirements(V.dev, g.buf, &mr);
+    uint32_t t = vka_mem_type(mr.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, 0);
+    VkMemoryAllocateInfo ai = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .allocationSize = mr.size, .memoryTypeIndex = t};
+    if (!r && t == UINT32_MAX) r = VK_ERROR_OUT_OF_DEVICE_MEMORY;
+    if (!r) r = vk.vkAllocateMemory(V.dev, &ai, NULL, &g.mem);
+    if (!r) r = vk.vkBindBufferMemory(V.dev, g.buf, g.mem, 0);
+    if (!r) r = vk.vkMapMemory(V.dev, g.mem, 0, VK_WHOLE_SIZE, 0, &g.map);
+    VkCommandBufferAllocateInfo ca = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, .commandPool = F.pool, .level = VK_COMMAND_BUFFER_LEVEL_PRIMARY, .commandBufferCount = 1};
+    if (!r && !tcb) r = vk.vkAllocateCommandBuffers(V.dev, &ca, &tcb);
+    VkFenceCreateInfo fi = {VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
+    if (!r) r = vk.vkCreateFence(V.dev, &fi, NULL, &fe);
+    if (!r) {
+        vk.vkResetCommandBuffer(tcb, 0);
+        VkCommandBufferBeginInfo cbi = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT};
+        vk.vkBeginCommandBuffer(tcb, &cbi); vka_barrier(tcb);
+        VkBufferImageCopy c = {0, 0, 0, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {x, y, 0}, {(uint32_t)w, (uint32_t)h, 1}};
+        vk.vkCmdCopyImageToBuffer(tcb, img, VK_IMAGE_LAYOUT_GENERAL, g.buf, 1, &c);
+        VkMemoryBarrier mb = {VK_STRUCTURE_TYPE_MEMORY_BARRIER, .srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT, .dstAccessMask = VK_ACCESS_HOST_READ_BIT};
+        vk.vkCmdPipelineBarrier(tcb, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &mb, 0, NULL, 0, NULL);
+        vk.vkEndCommandBuffer(tcb);
+        VkPipelineStageFlags st = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;   // (after the game's own work on this frame, as the chain's submission waits)
+        VkTimelineSemaphoreSubmitInfo ti = {VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO, .waitSemaphoreValueCount = 1, .pWaitSemaphoreValues = &tl};
+        VkSubmitInfo si = {VK_STRUCTURE_TYPE_SUBMIT_INFO, .pNext = &ti, .waitSemaphoreCount = tl ? 1 : 0, .pWaitSemaphores = &V.tl, .pWaitDstStageMask = &st, .commandBufferCount = 1, .pCommandBuffers = &tcb};
+        pthread_mutex_lock(&V.qmu); r = vk.vkQueueSubmit(V.q, 1, &si, fe); pthread_mutex_unlock(&V.qmu);
+        if (!r) r = vk.vkWaitForFences(V.dev, 1, &fe, VK_TRUE, 2000000000ull);
+    }
+    if (fe) vk.vkDestroyFence(V.dev, fe, NULL);
+    if (r) { VLOG("frame generation check: %s of frame %llu could not be read (%d)", name, (unsigned long long)count, r); if (g.buf) vk.vkDestroyBuffer(V.dev, g.buf, NULL); if (g.mem) vk.vkFreeMemory(V.dev, g.mem, NULL); return; }
+    g_chk.g[g_chk.n++] = g;
+}
+
 // GANUPI: the second half of a game frame with Snapdragon's engine: OpenGL ES reads the small pictures once the first submission is done (a CPU wait of the present thread,
 // which waits for that game frame before it shows it anyway), then the generated frames go to the queue before the presents that read them. The frames made (0 on a failure)
 static size_t qfg_second(unsigned k, uint64_t count, size_t ng) {
@@ -348,8 +417,14 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
         if (!rebuild(e, flow, up) && F.engine == 1) { vka_tex_drop(im); F.qbad = 1; reason("%s", qfg_why()); atomic_store(&g_state, -1); vka_fps_fg(-1, 1); return 0; }   // GANUPI
         if (!F.q && !F.chain) { vka_tex_drop(im); unavailable("%s", "the frame generation chain could not be made (see the [RED] lines)"); vka_fps_fg(-1, 1); return 0; }
     }
+    int chk = chk_on() && F.pool && F.q;   // GANUPI: DM_FG_CHECK
+    if (chk && (g_chk.odd ^= 1)) { chk_grab(im->img, cx, cy, cw, ch, im->f.vk == VK_FORMAT_B8G8R8A8_UNORM || im->f.vk == VK_FORMAT_B8G8R8A8_SRGB, fence, VK_NULL_HANDLE, F.count, "truth", 0); vka_tex_drop(im); return 0; }
+    if (chk) period *= 2;   // (the chain sees every second game frame)
     F.pacer.decoupled = &nxhost_fps_decoupled && nxhost_fps_decoupled();   // the game's speed follows its measured rate (hle_fpslock.c sead_rate), not only held by the limiter
     F.pacer.min_base = (float)VKA_ENV("DM_LSFG_MIN_FPS", 30);   // its floor (live)
+    // GANUPI: under a frame cap at the floor (30 fps of 30) the game's measured rate sits a hair on either side of it: a second at 29.9 took the generation back and each probe
+    // after it failed the same way, so the picture stayed at 30 for up to a minute (Donkey Kong Bananza capped at 30, 2026-12-27). The floor is at most 90 % of the capped rate
+    if (period > 0 && F.pacer.min_base > 0.9f / (float)period) F.pacer.min_base = 0.9f / (float)period;
     // DM_VK_FG_REFRESH_CAP=0: no cap (a driver whose display timing reports a refresh the panel does not run at)
     uint64_t rns = VKA_ENV("DM_VK_FG_REFRESH_CAP", 1) ? vka_refresh_ns() : 0;
     uint64_t count = F.count;
@@ -359,6 +434,7 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
     // GANUPI: the panel has no refresh for a generated frame also while the pacer makes none (its probes failed for that very reason): the reason shown is the panel, not an unsteady game
     { double iv = F.pacer.smoothed_interval; if (!po.ng && rns && iv > 0 && iv * 1e9 < 1.9 * (double)rns && (target <= 0 || iv * target > 1.05)) capped = 1; }
     size_t ng = po.ng;
+    if (chk) { ng = g_chk.fed++ >= 1; warm = 1; capped = 0; }   // GANUPI: DM_FG_CHECK: one frame in the middle whatever the pacer says (the dumps make every frame long); not for the first pair, whose older frame is from before the check
     { static int was_thr, nthr;
       if (po.throttled && (!was_thr || nthr < 4) && nthr < 16) {
           nthr++;
@@ -403,9 +479,6 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
         vk.vkCmdCopyImage(cb, im->img, VK_IMAGE_LAYOUT_GENERAL, input, VK_IMAGE_LAYOUT_GENERAL, 1, &c);
     } else {
         VkImageBlit b = {{VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {{cx, cy, 0}, {cx + cw, cy + ch, 1}}, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {{0, 0, 0}, {cw, ch, 1}}};
-    // GANUPI: under a frame cap at the floor (30 fps of 30) the game's measured rate sits a hair on either side of it: a second at 29.9 took the generation back and each probe
-    // after it failed the same way, so the picture stayed at 30 for up to a minute (Donkey Kong Bananza capped at 30, 2026-12-27). The floor is at most 90 % of the capped rate
-    if (period > 0 && F.pacer.min_base > 0.9f / (float)period) F.pacer.min_base = 0.9f / (float)period;
         vk.vkCmdBlitImage(cb, pic->img, VK_IMAGE_LAYOUT_GENERAL, input, VK_IMAGE_LAYOUT_GENERAL, 1, &b, VK_FILTER_NEAREST);
     }
     if (F.q) qfg_shared(F.q, cb, count);   // GANUPI: every frame (0.1 ms); the generated frames follow in qfg_second
@@ -431,7 +504,12 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
     { static int last, left; int d = VKA_ENV("DM_LSFG_DUMP", 0);   // (see fg_dump)
       if (d != last) { last = d; left = d > 0 ? d : 0; }
       if (F.q && ng) ng = qfg_second(k, count, ng);   // GANUPI
-      if (left > 0 && ng) { left--; fg_dump(k, count, ng); } }
+      if (left > 0 && ng) { left--; fg_dump(k, count, ng); }
+      else if (chk) {
+          chk_grab(qfg_input(F.q, count), 0, 0, (int)F.ext.width, (int)F.ext.height, 0, 0, F.fr[k].fence, count, "in", 0);
+          { qfg_dbg_img di[12]; int dn = qfg_debug_images(F.q, di, 12); for (int i = 0; ng && i < dn; i++) if (!strcmp(di[i].name, "motion")) chk_grab(di[i].img, 0, 0, (int)di[i].ext.width, (int)di[i].ext.height, 0, 0, VK_NULL_HANDLE, count, "mv", 8); }
+          if (ng) { chk_grab(F.out[0]->img, 0, 0, (int)F.ext.width, (int)F.ext.height, 0, 0, VK_NULL_HANDLE, count, "gen0", 0); if (!--g_chk.left) chk_write(); }
+      } }
     for (size_t g = 0; g < ng; g++) gen[g] = F.out[g];
     F.prev_ng = ng;   // PEANUTS(upstream-candidate)
     double interval = po.interval;

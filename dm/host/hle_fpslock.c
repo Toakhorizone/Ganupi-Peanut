@@ -457,7 +457,10 @@ static void sead_rate_at(uint64_t *r, int param, struct timespec now) {
     double dt = (double)(now.tv_sec - last.tv_sec) + (now.tv_nsec - last.tv_nsec) / 1e9;
     if (frames > 1) dt /= frames;
     int32_t rate = sead_rate_pick(dt, &g_sr.debt);
-    r[n] = (uint32_t)(rate * interval);   // sdiv wD, wN, wM: rate * interval / interval
+    // GANUPI: DM_FPS_SLOW=<n> (read once; a diagnostic): the game is handed n times the measured rate, so it runs at 1/n of its speed: what moves between two frames
+    // is 1/n of what it is in play (DM_FG_CHECK measures frame generation over two game frames, which at n = 2 is the movement of one)
+    static int slow; if (!slow) { const char *e = getenv("DM_FPS_SLOW"); slow = e && atoi(e) > 1 && atoi(e) <= 8 ? atoi(e) : 1; }
+    r[n] = (uint32_t)(rate * slow * interval);   // sdiv wD, wN, wM: rate * interval / interval
     g_sr.rate = rate; g_sr.frames++; g_sr.game_s += 1.0 / rate; g_sr.wall_s += dt * (frames > 1 ? frames : 1);
     if (!nlog++) LOG("main: frame rate decoupled from the present interval: sead's controller (%#llx) hands the game the measured rate (now %d fps, interval %d) instead of 60 / interval (DM_FPS_DECOUPLE)",
                      (unsigned long long)g_sr.ctl, rate, interval);

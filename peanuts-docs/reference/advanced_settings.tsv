@@ -95,6 +95,7 @@ DM_FASTBOOT	developer	Game			text			both
 DM_FD_LOG	developer	Diagnostics			text			both						
 DM_FFN_LIGHT	developer	Game			text			both						
 DM_FFN_LIGHTEST	developer	Game			text			both						
+DM_FG_CHECK	developer	Game			text			both						
 DM_FG_ENGINE	developer	Performance			text			both						
 DM_FG_QCOM_ANY	developer	Performance			text			both						
 DM_FG_QCOM_CUT	developer	Performance			text			both						
@@ -112,6 +113,7 @@ DM_FPS_HOLD	developer	Performance			text			both
 DM_FPS_HOLD60	developer	Performance			text			both						
 DM_FPS_LIMIT	advanced	Performance	Frame rate cap		toggle			game		Game settings > Frame rate cap				
 DM_FPS_LOCK_ROWS	developer	Performance			text			both						
+DM_FPS_SLOW	developer	Diagnostics			text			both						
 DM_FPS_TARGET	advanced	Performance	Frame rate cap		toggle			game		Game settings > Frame rate cap				
 DM_FS	developer	Diagnostics			text			both						
 DM_FSLOG	developer	Diagnostics			text			both						
