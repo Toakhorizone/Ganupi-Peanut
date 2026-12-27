@@ -2,8 +2,8 @@
 // GANUPI: Snapdragon frame generation (vka_fg_qcom.c), step 4: the generated frame. Each pixel comes from both game frames, half the movement back and half ahead
 // (t: where between them). The HUD (qfg_still.comp) stays where it is. Where one movement is all around (mark, qfg_smooth.comp) that is all. Elsewhere a pixel takes that
 // of the movements around, or standing still, whose two ends look most alike to it, never a mix of two that differ: between a letter and the road behind it that mix
-// pointed at neither (torn letters, thin cracks around everything that moves). Where the two ends differ something else is in front of one of them: the middle one of
-// the two ends and the game frames' mean is shown (see below). At a cut to another scene the whole picture shows the nearer game frame (matches found by chance made a
+// pointed at neither (torn letters, thin cracks around everything that moves). Where the two ends differ something else is in front of one of them: the movements around
+// are weighed together (see below). At a cut to another scene the whole picture shows the nearer game frame (matches found by chance made a
 // broken frame of both). Numbers of the HUD that change with every game frame (a race timer, a speed) are not still: where one of the two frames has the letters'
 // colour (ink, qfg_smooth.comp) and the other has not, the nearer frame is shown as it is, or a digit was half the old one and half the new one
 layout(local_size_x = 8, local_size_y = 8) in;
@@ -71,13 +71,23 @@ vec3 pixel(vec2 c) {
         if (text) { h = letter(x) && !letter(B(q)); i = letter(y) && !letter(A(r)); if (h && i) return nearer > 0.5 ? B(c) : A(c); if (h) return y; if (i) return x; }
     }
     float u = dif(x, y);
-    if (one || u < 24.0) return mix(x, y, p.t);
+    if (one || u < 8.0 || text && u < 24.0) return mix(x, y, p.t);
     // GANUPI: the two ends differ: something is in front of one of them, or the movement is wrong. Of the two ends and the mean of the two game frames where they are,
     // the one in the middle, colour by colour: an end that is far from both others is left out, and a wrong movement cannot put a colour there that neither frame has
-    // near this place. Measured against the game's own frames (DM_FG_CHECK, Ocarina of Time running in the Lost Woods, 33 frames): 1.77 % of the moving pixels are off
-    // by 32 of 255 or more, where weighing the ends by which of them another movement explains left 2.11 %
-    vec3 m = mix(A(c), B(c), p.t);
-    return max(min(x, y), min(max(x, y), m));
+    // near this place. And not of this movement alone: those of the points around and standing still count too, each by how alike its two ends are, so that beside a
+    // character that moves fast one wrong choice does not stand out as a speck or a torn edge. An end on the HUD or off the screen does not count, and beside the HUD's
+    // letters the pixel's own movement is all there is (a mix tears them)
+    // Measured against the game's own frames (DM_FG_CHECK, dm/tools/fgemu; Ocarina of Time running in the Lost Woods, two recordings of 33 frames): 1.56 and 1.60 %
+    // of the moving pixels are off by 32 of 255 or more; 1.77 and 1.83 with this movement's middle one alone, 2.11 and 2.21 with the end another movement explains left out
+    vec3 m = mix(A(c), B(c), p.t), sum = max(min(x, y), min(max(x, y), m));
+    if (text) return sum;
+    float w = 1.0 / (8.0 + u); w *= w; sum *= w; ivec2 at = point(c), last = textureSize(vec, 0) - 1;
+    for (int i = 0; i <= 8; i++) {
+        vec2 v = i == 8 ? vec2(0.0) : texelFetch(vec, clamp(at + (i < 4 ? 3 : 6) * (ivec2(i & 1, (i >> 1) & 1) * 2 - 1), ivec2(0), last), 0).xy * k;
+        vec2 g = c - v * p.t, h = c + v * (1.0 - p.t); if (outside(g) || outside(h) || ((marks(g) | marks(h)) & 2) != 0) continue;
+        vec3 e = A(g), f = B(h); float z = 1.0 / (8.0 + dif(e, f)); z *= z; sum += z * max(min(e, f), min(max(e, f), m)); w += z;
+    }
+    return sum / w;
 }
 void main() {
     ivec2 q = ivec2(gl_GlobalInvocationID.xy);
