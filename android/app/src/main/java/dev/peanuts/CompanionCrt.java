@@ -26,7 +26,7 @@ public final class CompanionCrt {
         "uniform shader content;\n" +
         "uniform float4 rect;\n" +   // the picture in view pixels: x, y, w, h
         "uniform float4 k;\n" +      // rows over the height, scanline strength, mask strength, curvature
-        "uniform float4 k2;\n" +     // vignette strength, brightness, mask pitch in pixels, look (0 the CRT looks, 1 dot matrix, 2 LCD3x)
+        "uniform float4 k2;\n" +     // vignette strength, brightness, mask pitch in pixels, look (0 the CRT looks, 1 dot matrix, 2 LCD3x, 3 the fine grid)
         "half4 main(float2 fc) {\n" +
         "  float2 p = fc - rect.xy;\n" +
         "  float2 l = p / rect.zw;\n" +
@@ -38,6 +38,13 @@ public final class CompanionCrt {
         "  float edge = e.x * e.y;\n" +
         "  if (edge <= 0.0) return half4(0.0, 0.0, 0.0, 1.0);\n" +
         "  float3 col = content.eval(rect.xy + l * rect.zw).rgb;\n" +
+        "  if (k2.w > 2.5) {\n" +
+        "    float cell = max(3.0, floor(rect.w / k.x + 0.5));\n" +
+        "    float2 a = p / cell * 6.2831853;\n" +
+        "    col *= (1.0 - k.y * cos(a.y)) * (1.0 - k.z * cos(a.x));\n" +
+        "    col /= max(1.0, max(col.r, max(col.g, col.b)));\n" +
+        "    return half4(half3(col * edge), 1.0);\n" +
+        "  }\n" +
         "  if (k2.w > 1.5) {\n" +
         "    float2 a = p * (k.x / rect.w) * 6.2831853;\n" +
         "    float yf = (16.0 + sin(a.y)) / 17.0;\n" +
@@ -71,7 +78,7 @@ public final class CompanionCrt {
 
     /** vka_present.c crt_copy's looks, by DM_VK_CRT: rows, scanline strength, mask strength, curvature, vignette, brightness, look */
     static final float[][] LOOKS = {{0}, {360, 0.55f, 0, 0, 0, 1.20f, 0}, {270, 0.70f, 0.30f, 0, 0.20f, 1.40f, 0}, {270, 0.70f, 0.30f, 0.035f, 0.40f, 1.45f, 0},
-                                    {270, 0, 0, 0, 0, 1, 1}, {180, 0, 0, 0, 0, 1, 2}};
+                                    {270, 0, 0, 0, 0, 1, 1}, {180, 0, 0, 0, 0, 1, 2}, {360, 0.30f, 0.18f, 0, 0, 1, 3}};
 
     /** The rows a look draws over a picture h pixels high: at most one per 3 pixels, as crt_copy keeps them */
     static float rows(int mode, float h) { return Math.max(1f, Math.min(LOOKS[mode][0], h / 3f)); }

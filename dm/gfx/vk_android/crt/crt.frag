@@ -8,7 +8,7 @@ layout(push_constant) uniform P {
     vec2 size;   // the letterbox in pixels (dw, dh)
     vec4 uv;     // texture coordinates = uv.xy + l * uv.zw for the letterbox's own l in 0..1 (uv.w < 0: the texture is stored bottom-up)
     vec4 k;      // scanlines over the height, scanline strength 0..1, mask strength 0..1, curvature
-    vec4 k2;     // vignette strength, brightness, the mask's pitch in pixels, 1 = the dot-matrix look, 2 = the LCD3x look (k.x is then their rows of cells)
+    vec4 k2;     // vignette strength, brightness, the mask's pitch in pixels, 1 = the dot-matrix look, 2 = the LCD3x look, 3 = the fine grid (k.x is then their rows of cells)
 } pc;
 layout(location = 0) out vec4 o;
 
@@ -29,6 +29,17 @@ void main() {
     // shine 0.05, blend 0.65, soft 0, so its nine samples are one). Square cells, k.x rows of them over the height, at least 3 screen pixels each
     // LCD3x: an LCD's red, green and blue subpixel columns and faint rows, after Gigaherz's public-domain lcd3x shader (libretro handheld/shaders/lcd3x.slang,
     // its defaults: brighten_scanlines 16, brighten_lcd 4). One period of each sine per cell, k.x rows of square cells over the height
+    // GANUPI: fine grid: square cells of a whole number of screen pixels (k.x rows over the height, rounded), darker at each cell's edges and brighter at its middle by the same
+    // amount (k.y the rows' share, k.z the columns'), so a cell's mean is the game's own colour: no gamma, mask tint, vignette or brightness. A colour pushed over 1 is scaled
+    // back as a whole, which keeps its hue
+    if (pc.k2.w > 2.5) {
+        float cell = max(3.0, floor(pc.size.y / pc.k.x + 0.5));
+        vec2 a = p / cell * 6.2831853;
+        col *= (1.0 - pc.k.y * cos(a.y)) * (1.0 - pc.k.z * cos(a.x));
+        col /= max(1.0, max(col.r, max(col.g, col.b)));
+        o = vec4(col * edge, 1.0);
+        return;
+    }
     if (pc.k2.w > 1.5) {
         vec2 a = p * (pc.k.x / pc.size.y) * 6.2831853;
         float yf = (16.0 + sin(a.y)) / 17.0;
