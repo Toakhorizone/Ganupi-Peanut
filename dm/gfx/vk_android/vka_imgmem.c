@@ -1,4 +1,4 @@
-// Image memory: small images share 64 MiB blocks instead of a VkDeviceMemory each (peanuts-docs/development/android/PORTING.md, NVN → Vulkan replay, Textures).
+// Image memory: small images share 16 MiB blocks (GANUPI: 64 before) instead of a VkDeviceMemory each (peanuts-docs/development/android/PORTING.md, NVN → Vulkan replay, Textures).
 // Every image had a dedicated allocation of its own. Beside the placed pool segments (vka_mem.c) that runs into the device's maxMemoryAllocationCount: Mario Kart World's
 // image allocations all failed from about 2,300 images on (beside 1,732 segments, "-2; 262 MiB in images", small images too), and Donkey Kong Bananza keeps about 7,200.
 // The count problem is thousands of small images, so only an image under VKA_IMEM_MAX (4 MiB) whose memory requirements neither require nor prefer a dedicated allocation
@@ -8,7 +8,7 @@
 // Memory overhead: block space no image uses is committed memory too (the "free in blocks" of the stats line), which matters to a game near the low-memory killer (Donkey Kong
 // Bananza: 8.07 GB RSS, killed at about 9.2 GB); an earlier version rounded every image up to a power of two (a third more for mipped textures, up to half for 8-16 MiB ones).
 // Lifetime: as before, an image's memory is given back in img_destroy, which runs once the GPU is done with the image (vka_after), after vkDestroyImage. A block with no image
-// left is freed, except one empty block a memory type keeps for the next images. The 64 MiB vkAllocateMemory runs outside the lock (other threads' allocations and frees go on).
+// left is freed, except one empty block a memory type keeps for the next images. The block's vkAllocateMemory runs outside the lock (other threads' allocations and frees go on).
 // Large never-written GPU-content images instead alias one zeroed allocation per create info (vka_imem_bind_zero; vka_tex.c "Zero-shared images")
 #if defined(__ANDROID__)
 #include "vka.h"
@@ -18,7 +18,9 @@
 #include <stdlib.h>
 
 #define UNIT 256ull
-#define BLOCK (64ull << 20)
+// GANUPI: 16 MiB, and the oldest block with room is taken first (a new one goes to the end of the list). With 64 MiB and the newest first, a game that lays its targets out
+// anew as it goes left a few images in every block, and a block goes back to the system only when it is empty: Ocarina of Time used 848 MiB of 1,280 MiB of blocks
+#define BLOCK (16ull << 20)
 #define VKA_IMEM_MAX (4ull << 20)            // images of at least 4 MiB keep their own allocation
 typedef struct iblock { struct iblock *next; VkDeviceMemory dm; uint32_t type; vke_list free; } iblock;
 static iblock *g_blocks[VK_MAX_MEMORY_TYPES];
@@ -72,7 +74,7 @@ VkResult vka_imem_bind(VkImage img, uint32_t type, const VkMemoryRequirements *m
         if (nb && !ok) nb->dm = VK_NULL_HANDLE;
         pthread_mutex_lock(&g_imu);
         for (iblock *b = g_blocks[type]; b && !got; b = b->next) got = take(b, n, al, mr, m);
-        if (!got && ok) { nb->type = type; nb->next = g_blocks[type]; g_blocks[type] = nb; S.blocks++; got = take(nb, n, al, mr, m); nb = NULL; }
+        if (!got && ok) { nb->type = type; iblock **e = &g_blocks[type]; while (*e) e = &(*e)->next; *e = nb; S.blocks++; got = take(nb, n, al, mr, m); nb = NULL; }
         if (!ok) S.fail++;
         pthread_mutex_unlock(&g_imu);
         if (nb) { if (nb->dm) vk.vkFreeMemory(V.dev, nb->dm, NULL); vke_fini(&nb->free); free(nb); }   // not needed (another thread's block had room) or not allocated

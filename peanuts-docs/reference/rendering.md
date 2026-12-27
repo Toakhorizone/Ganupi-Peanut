@@ -2440,6 +2440,14 @@ On the Retroid Pocket Flip 2, PurpleVK T30 (`git-62ac221a33`) reports a 33.11 ns
 - **Check:** `t_android_texlimit` (the rule; it fails with the rule returning 0). On the phone (AYN Thor, Adreno 740, Turnip 27.0.0-R2, Cult of the Lamb, the same scripted 10-minute route, 2026-12-05): `DM_VK_IMG_DEAD=0` 119 MiB to 1,038 MiB of images (486), 89-129 superseded images (509-766 MiB, about three quarters of the cache) at each sweep; `DM_VK_IMG_DEAD=1` 240-405 MiB throughout (361 images at the end), 60 fps, no new `[RED]` line, no render target drawn empty in the screenshots; on Qualcomm's driver (`69e13475cb`) Cult of the Lamb and Super Mario Odyssey (whose orphaned render targets it evicts too: 409 MiB to 168 MiB of images) also ran at 60 fps with no new `[RED]` line (2026-12-06).
 - **Found on:** [Cult of the Lamb](../../dm/games/01002E7016C46000/README.md#found-on-this-game) (GitHub issue igawa6/peanuts-native #1499).
 
+### Old render targets over the same pool from another start (Android)
+
+- **Symptom:** memory fills up in the first minutes of play and stays full. Ocarina of Time: 95 MiB of GPU-written images the game no longer used after loading Kokiri Forest, 670 MiB after 24 seconds of running, about 2.3 GiB of images over a session (Lenovo TB323FU, 16 GB).
+- **Cause:** the sweep above took an image as superseded only when a newer one started at the same address. This game lays its targets out anew in one pool as the scene changes, so the newer images over an old one start elsewhere. `ctl stats` (`old GPU-written images`) showed 618 of 654 MiB with all of their storage written by newer images. What went came back only in part: small images shared 64 MiB blocks, the newest filled first, and a block with one image left stays (848 MiB used of 1,280 MiB).
+- **GANUPI, fix:** superseded too when newer GPU-written images cover all of its storage (`vka_tex.c` `img_overwritten`, `vka_texlimit.h` `vktl_covered`; `DM_VK_IMG_DEAD_OVER=0`: as before). At most three evictions a sweep, the next two frames later (all at once took up to 49 ms). Blocks of 16 MiB, the oldest with room first (`vka_imgmem.c`).
+- **Check:** `t_android_texlimit`. The same route in Kokiri Forest, the driver's memory in `dumpsys meminfo` (GL mtrack): 2,893 MiB before, 2,432 after, 30 fps in both. Other games were not run.
+- **Found on:** Ocarina of Time (0400486024DEC000).
+
 ### An orphaned render target dropped while its pixels are still read (Android)
 
 - **Symptom:** with `DM_VK_IMG_DEAD=1`, models in a menu are black but for their glowing parts, from the first time the page is opened: the driver, the kart and the stand on Mario Kart 8 Deluxe's selection pages. Turning the switch off while the game runs does not bring them back.

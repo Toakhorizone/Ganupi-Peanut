@@ -163,6 +163,15 @@ static inline int vktl_dead_kind(uint64_t cur_frame, uint64_t last_frame, int gp
     if (!gpu_owned || busy || fence_pending || !last_frame || cur_frame <= last_frame || cur_frame - last_frame < (uint64_t)VKTL_GPU_FRAMES) return 0;
     return newer_used ? 2 : owner_gone && redrawn ? 1 : 0;
 }
+// GANUPI: the 64 equal parts of [lo, lo + n) that [o, o + on) covers whole, as bits; *hit: 1 when the two overlap at all
+static inline uint64_t vktl_covered(uint64_t lo, uint64_t n, uint64_t o, uint64_t on, int *hit) {
+    if (n < 64 || !on || o >= lo + n || o + on <= lo) return 0;
+    *hit = 1;
+    uint64_t a = o > lo ? o - lo : 0, b = o + on < lo + n ? o + on - lo : n;   // (part i: from i * n / 64, rounded up, to the next)
+    uint64_t f = a ? (a * 64 + n - 1) / n : 0, e = b == n ? 64 : b * 64 / n;
+    if (e <= f) return 0;
+    return (e - f == 64 ? ~0ull : ((1ull << (e - f)) - 1) << f);
+}
 // PEANUTS begin: which GPU-written images the pressure door (allow_gpu above) may take. One the game draws in frame after frame and reads only while it draws it (the scene,
 // a shadow map, a reflection target) is drawn again before it is next read, so made again empty it loses nothing. One the game draws once and then only samples (a map of
 // the floor or terrain baked at an area load, a lookup or reflection texture made while loading) has its content nowhere else: made again it is zeros or garbage until the

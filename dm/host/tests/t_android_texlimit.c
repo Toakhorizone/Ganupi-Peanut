@@ -372,6 +372,17 @@ int main(void) {
       CHECK(!vktl_dead_kind(f, old, 0, 0, 0, 1, 1, 1), "an image that can be uploaded again is the limit's business, not this rule's");
       CHECK(!vktl_dead_kind(f, old, 1, 1, 0, 1, 1, 1) && !vktl_dead_kind(f, old, 1, 0, 1, 1, 1, 1), "held / busy or still in flight: live");
       CHECK(!vktl_dead_kind(f, 0, 1, 0, 0, 1, 1, 1) && !vktl_dead_kind(5, 9, 1, 0, 0, 1, 1, 1), "never used, or a frame counter behind it: live"); }
+    // GANUPI: which of the 64 equal parts of a texture's storage newer images cover whole (img_overwritten): only all 64 make it superseded from another start
+    { int hit = 0; uint64_t lo = 0x100000, n = 64 * 4096;
+      CHECK(!vktl_covered(lo, n, lo + n, 4096, &hit) && !vktl_covered(lo, n, lo - 4096, 4096, &hit) && !hit, "beside the storage: no overlap");
+      CHECK(vktl_covered(lo, n, lo, n, &hit) == ~0ull && hit, "the same range: all of it");
+      CHECK(vktl_covered(lo, n, lo - 4096, n + 8192, &hit) == ~0ull, "a larger one around it: all of it");
+      CHECK(vktl_covered(lo, n, lo + 1, n, &hit) == ~1ull, "from one byte in: not its first part");
+      CHECK(vktl_covered(lo, n, lo - 1, n, &hit) == ~0ull >> 1, "to one byte short: not its last part");
+      CHECK((vktl_covered(lo, n, lo - 4096, 4096 + n / 2, &hit) | vktl_covered(lo, n, lo + n / 2, n, &hit)) == ~0ull, "two halves together: all of it");
+      hit = 0; CHECK(!vktl_covered(lo, n, lo + 100, 200, &hit) && hit, "inside one part: touched, no part whole");
+      for (uint64_t m = 64; m < 400; m += 7) for (uint64_t x = 0; x < m; x += 5) for (uint64_t y = x + 1; y <= m; y += 3) {   // against the definition
+          uint64_t got = vktl_covered(1000, m, 1000 + x, y - x, &hit); for (int i = 0; i < 64; i++) if (got >> i & 1 && !(x * 64 <= i * m && (y == m || y * 64 >= (i + 1) * m))) { CHECK(0, "part %d of %d claimed for %d..%d", i, (int)m, (int)x, (int)y); break; } } }
     if (!fails) printf("t_android_texlimit: ok\n");
     return fails != 0;
 }

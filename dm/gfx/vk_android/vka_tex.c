@@ -2088,6 +2088,19 @@ static int img_keep_reason(const vka_img *im, uint64_t cur, uint64_t done, int w
     if (im->gpu_owned && !gpu_allow(im, gpu_once_guard())) return IR_GPU_ONCE;   // PEANUTS
     return IR_EVICTABLE;
 }
+static int tex_obj_holds(uintptr_t obj, uint64_t serial); static nvn_hmap g_tex_own;   // (below)
+// GANUPI: how much of im's storage, in percent, GPU-written images used after it have written since, whatever address they start at (counted in 64 equal parts of it: one
+// counts when a single image covers it whole; 1 = touched, but no part whole). Caller holds g_tmu
+static int img_overwritten(const vka_img *im) {
+    uint64_t lo = (uint64_t)(uintptr_t)im->mem, n = im->L.size, m = 0; int hit = 0;
+    if (!lo || n < 64) return 0;
+    for (int i = 0; i < g_nlive && m != ~0ull; i++) {
+        const vka_img *o = g_live[i];
+        if (o == im || !o->gpu_owned || !o->mem || o->vpool || o->wr_last <= im->last_frame) continue;
+        m |= vktl_covered(lo, n, (uint64_t)(uintptr_t)o->mem, o->L.size, &hit);
+    }
+    return m ? (int)(__builtin_popcountll(m) * 100 / 64) : hit;
+}
 void vka_tex_kind_log(void) {
     pthread_mutex_lock(&g_tmu);
     uint64_t cur = vka_frame(), done = vka_done(), kb[IK_N] = {0}, rb[IR_N] = {0}, kr[IK_N][IR_N] = {{0}}, soft_b = 0, bc_big = 0;
@@ -2113,6 +2126,17 @@ void vka_tex_kind_log(void) {
     for (int r = 0; r < IR_N && l < sizeof b; r++) l += (size_t)snprintf(b + l, sizeof b - l, " %s %.0f MiB (%d);", ir_name[r], rb[r] / 1048576.0, rn[r]);
     if (l < sizeof b) snprintf(b + l, sizeof b - l, " soft textures %.0f MiB (%d); block-compressed from storage, 4 MiB or more and not soft, %.0f MiB", soft_b / 1048576.0, soft_n, bc_big / 1048576.0);
     VLOG("%s", b);
+    // GANUPI: the GPU-written images unused for VKTL_GPU_FRAMES frames: how many have newer content over their storage at another start (img_dead_sweep_locked looks at the same start)
+    { double gb[2][2][3] = {{{0}}}; int gn[2][2][3] = {{{0}}};
+      for (int i = 0; i < g_nlive; i++) {
+          vka_img *im = g_live[i];
+          if (!im->gpu_owned || im->holds || !im->mem || im->vpool || !im->last_frame || cur < im->last_frame + VKTL_GPU_FRAMES) continue;
+          int c = img_overwritten(im), rd = vktl_gpu_redrawn(im->last_frame, im->wr_last, im->wr_run); const void *own = g_tex_own.klen ? nvn_hm_get(&g_tex_own, &im->serial) : NULL;
+          int gone = !own || !tex_obj_holds((uintptr_t)own, im->serial), k = c >= 100 ? 2 : c > 0 ? 1 : 0;
+          gb[rd][gone][k] += im->bytes / 1048576.0; gn[rd][gone][k]++;
+      }
+      for (int r = 0; r < 2; r++) for (int g = 0; g < 2; g++) VLOG("ctl: old GPU-written images, %s, texture object %s: storage not written since %.0f MiB (%d), written in part %.0f MiB (%d), all of it %.0f MiB (%d)",
+          r ? "redrawn" : "drawn once", g ? "gone" : "there", gb[r][g][0], gn[r][g][0], gb[r][g][1], gn[r][g][1], gb[r][g][2], gn[r][g][2]); }
     for (int i = 0; i < nt; i++) {
         vka_img *im = top[i];
         VLOG("ctl: image %d: serial %llu %ux%ux%u layers %u levels %u (from %u) format %#x vk %d samples %u, %.1f MiB, %s, %s (last used %lld frames ago), %d holds, sampled by %u draws%s%s",
@@ -3189,32 +3213,46 @@ static void img_dead_sweep_locked(uint64_t cur_frame) {
     static uint64_t next;
     if (cur_frame < next) return;
     next = cur_frame + 60;
+    // GANUPI: at most DEAD_MAX a sweep, the rest two frames later from where this one stopped: an eviction is about 0.13 ms of the replay thread, and all of them at once
+    // took 9 to 49 ms, a frame dropped. The log line counts all sweeps of such a run
+    enum { DEAD_MAX = 3 }; static int from; static struct { int n1, n2, n3, sweeps; uint64_t b1, b2, b3, ns; } run; int full = 0;
     int on = VKA_ENV("DM_VK_IMG_DEAD", 1);   // (live: VKA_ENV caches it per call site)
+    // GANUPI: DM_VK_IMG_DEAD_OVER (live, default 1): superseded too when newer GPU writes cover all of its storage from another start. A game that lays its targets out anew in
+    // one pool as it goes hits this at every new layout: Ocarina of Time kept 620 MiB of 650 that way after 24 seconds of running through Kokiri Forest
+    int over = VKA_ENV("DM_VK_IMG_DEAD_OVER", 1), n3 = 0; uint64_t b3 = 0, t0 = now_ns();
     static vka_img **dead; static int cap; int nd = 0, n1 = 0, n2 = 0; uint64_t b1 = 0, b2 = 0;
     if (cap < g_nlive) { vka_img **d = realloc(dead, (size_t)(g_nlive + 256) * sizeof *d); if (!d) return; dead = d; cap = g_nlive + 256; }
     uint64_t done_fence = vka_done();
-    for (int i = 0; i < g_nlive; i++) {
-        vka_img *im = g_live[i];
+    int on_max = on ? DEAD_MAX : g_nlive, nl = g_nlive; if (from >= nl || !on) from = 0;
+    for (int q = 0; q < nl; q++) {
+        if (nd == on_max) { full = 1; from = (from + q) % nl; break; }
+        vka_img *im = g_live[(from + q) % nl];
         if (!im->gpu_owned) continue;
         int busy = im->holds || im->nkids || im->linger || im->is_video || im->rw_pend || im->cpu_dirty || im->par;
         int fence_pending = im->last_fence && done_fence < im->last_fence, newer = 0, gone = 0;
         if (busy || fence_pending || !im->last_frame || cur_frame <= im->last_frame || cur_frame - im->last_frame < (uint64_t)VKTL_GPU_FRAMES) continue;   // (the rule's cheap part first: no walk for an image in use)
         if (im->mem) { int k; for (vka_img *o = live_first(im->mem, &k); o && !newer; o = live_next(o, im->mem, &k)) newer = o != im && o->last_frame > im->last_frame; }
+        if (!newer && over && im->mem && !im->vpool && img_overwritten(im) == 100) { newer = 1; n3++; b3 += im->bytes; }
         if (!newer) { const void *own = g_tex_own.klen ? nvn_hm_get(&g_tex_own, &im->serial) : NULL; gone = own && !tex_obj_holds((uintptr_t)own, im->serial); }
         int kind = vktl_dead_kind(cur_frame, im->last_frame, 1, busy, fence_pending, newer, gone, vktl_gpu_redrawn(im->last_frame, im->wr_last, im->wr_run));
         if (!kind) continue;
         if (kind == 1) { n1++; b1 += im->bytes; } else { n2++; b2 += im->bytes; }
         dead[nd++] = im;
     }
-    if (!nd) return;
+    if (full) next = cur_frame + 2;
+    if (!nd && !run.sweeps) return;
     uint64_t before = g_img_bytes + vka_imem_zbytes();
     if (on) for (int i = 0; i < nd; i++) img_evict_locked(dead[i]);   // (collected first: an eviction changes g_live)
     uint64_t after = g_img_bytes + vka_imem_zbytes();
     if (on) { g_img_evict_n += (uint64_t)nd; g_img_evict_b += before > after ? before - after : 0; }
-    static _Atomic int nlog;   // (a line per sweep that found any, the first 64)
+    run.n1 += n1; run.n2 += n2; run.n3 += n3; run.b1 += b1; run.b2 += b2; run.b3 += b3; run.sweeps++;
+    uint64_t ns = now_ns() - t0; if (ns > run.ns) run.ns = ns;
+    if (full) return;
+    static _Atomic int nlog;   // (a line per run of sweeps that found any, the first 64)
     if (atomic_fetch_add(&nlog, 1) < 64)
-        VLOG("dead GPU-written images: %d superseded (%.1f MiB), %d orphaned (%.1f MiB)%s; %d live, %.0f MiB of images (DM_VK_IMG_DEAD=%d)",
-             n2, b2 / 1048576.0, n1, b1 / 1048576.0, on ? ", evicted" : ", kept", g_nlive, after / 1048576.0, on);
+        VLOG("dead GPU-written images: %d superseded (%.1f MiB; %d of them, %.1f MiB, from another start), %d orphaned (%.1f MiB)%s; %d live, %.0f MiB of images (DM_VK_IMG_DEAD=%d); %d sweeps, %.2f ms at most",
+             run.n2, run.b2 / 1048576.0, run.n3, run.b3 / 1048576.0, run.n1, run.b1 / 1048576.0, on ? ", evicted" : ", kept", g_nlive, after / 1048576.0, on, run.sweeps, run.ns / 1e6);
+    memset(&run, 0, sizeof run);
 }
 // PEANUTS end
 // Linear textures the GPU wrote in this submission. Metal makes a linear texture on the pool buffer, so what the GPU renders there is in guest memory for the CPU to read
