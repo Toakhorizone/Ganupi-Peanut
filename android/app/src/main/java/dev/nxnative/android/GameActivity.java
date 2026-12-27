@@ -768,6 +768,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         if (prof != null && !prof.drsFloors.isEmpty()) env.add("DM_DRS_FLOOR_ROWS=" + prof.drsFloors);   // the dynamic-resolution floor rows, whatever the start (the host applies the floor only with DM_DYNAMIC_RESOLUTION=1)
         if (prof != null && !prof.taskReuse.isEmpty()) env.add("DM_VK_MEMU_REUSE_KEYS=" + prof.taskReuse);   // GANUPI: mesh_task_reuse (vka_memu_draw.inc memu_task_listed)
         if (prof != null && !prof.meshPairs.isEmpty()) env.add("DM_VK_MEMU_WIDE=" + prof.meshPairs);   // GANUPI: mesh_pairs (vka_memu_spv.c vka_memu_wide)
+        if (prof != null && !prof.meshLean.isEmpty()) env.add("DM_VK_MESH_LEAN=" + prof.meshLean);   // GANUPI: mesh_lean (vka_mesh_lean.c)
         try (java.io.InputStream in = getAssets().open("romfs_edits/" + id.toUpperCase(java.util.Locale.ROOT) + ".tsv")) {   // GANUPI: the profile's changes of the game's data (dm/host/romfs_edits.h)
             java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream(); byte[] buf = new byte[1 << 14];
             for (int n; (n = in.read(buf)) > 0; ) b.write(buf, 0, n);

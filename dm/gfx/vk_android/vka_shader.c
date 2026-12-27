@@ -14,6 +14,7 @@
 #include "game_profile.h"
 #include "vka_spvpatch.h"
 #include "vka_gmem_root.h"
+#include "vka_mesh_lean.h"
 #include "vka_dynsrc.h"
 #include "plat/plat.h"
 #include <stdio.h>
@@ -753,6 +754,17 @@ static uint32_t *lib_words(const vka_shlib *L, const dmsh_vk_entry *e, const dms
                 static _Atomic int nerr;
                 if (atomic_fetch_add(&nerr, 1) < 8) VRED("shader %016llx: gmem_bypass failed: %s", (unsigned long long)e->key, e2);
             }
+        }
+    }
+    // GANUPI: a mesh shader drawn through compute, made cheaper (vka_mesh_lean.c; profile mesh_lean). Before the pool lookups are shared: it knows a row of a buffer by its call
+    if (w && V.memu && e && e->stage == DMSH_VK_STAGE_MS) {
+        int forms = VKA_ENV("DM_VK_MESH_LEAN", 0);
+        if (forms & 3) {
+            size_t on = 0; int did = 0; char e2[160] = ""; uint32_t *o = vka_spv_mesh_lean(w, *nb / 4, forms, &on, &did, e2, sizeof e2);
+            if (o) {
+                free(w); w = o; *nb = on * 4; static _Atomic int nlog;
+                if (atomic_fetch_add(&nlog, 1) < 48) VLOG("mesh shader %016llx made lighter:%s%s (DM_VK_MESH_LEAN=0 off)", (unsigned long long)e->key, did & 1 ? " outputs written directly" : "", did & 2 ? " one light probe a blade" : "");
+            } else if (e2[0]) VRED_ONCE("mesh shader %016llx not made lighter: %s", (unsigned long long)e->key, e2);
         }
     }
     // PEANUTS begin: raw global loads through one loaded pointer: the pool looked up once a pointer, not once a load (vka_gmem_root.c). By itself on Turnip, whose compiler

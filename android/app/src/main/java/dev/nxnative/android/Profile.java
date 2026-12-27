@@ -87,6 +87,7 @@ final class Profile {
     String onlinePlay = "";   // game.tsv online_play (build.gradle onlinePlayOf): "tested ...", another word (offered, not tested yet) or "" (no online play); read by dev.peanuts.online.Nextendo
     int nacpLanguages;       // GANUPI: game.tsv nacp_languages (build.gradle nacpLanguagesOf): the control data's SupportedLanguageFlag, for a game file without control data; 0 without a row
     String meshPairs = "";   // GANUPI: game.tsv mesh_pairs (build.gradle meshPairsOf): DM_VK_MEMU_WIDE
+    String meshLean = "";   // GANUPI: game.tsv mesh_lean (build.gradle meshLeanOf): DM_VK_MESH_LEAN
     String taskReuse = "";   // GANUPI: game.tsv mesh_task_reuse (build.gradle taskReuseOf): task shader keys, DM_VK_MEMU_REUSE_KEYS
     int ownStep;             // GANUPI: game.tsv fps_own_step (build.gradle ownStepOf): the DM_FPS_TARGET Game owned passes, 0 = the game's own step
     boolean psoPrepOff;      // GANUPI: game.tsv pso_prep off (build.gradle psoPrepOf): the launcher passes DM_VK_PSO_PREP=0 (GameActivity), so the start makes the recorded pipelines and not every shader pair of the profile
@@ -617,6 +618,7 @@ final class Profile {
             p.ownStep = c.length > 59 && c[59].equals("60") ? 60 : 0;   // GANUPI: fps_own_step
             p.taskReuse = c.length > 60 ? c[60] : "";   // GANUPI: mesh_task_reuse
             p.meshPairs = c.length > 61 ? c[61] : "";   // GANUPI: mesh_pairs
+            p.meshLean = c.length > 62 ? c[62] : "";   // GANUPI: mesh_lean
             out.add(p);
         }
         return Collections.unmodifiableList(out);

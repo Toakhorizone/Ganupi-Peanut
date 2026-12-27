@@ -1125,6 +1125,14 @@ The replay on Metal (`dm/gfx/nvn/nvn_mtl.m`) and the Vulkan and OpenGL layers. E
 - **Check:** `t_android_memu` with `DM_VK_MEMU_WIDE=1`, `2` or `6` and `DM_VK_MEMU_LIB`. Pictures: the median of 12 screenshots of each form; the detail of the grass was as alike between the forms as between two runs of one.
 - **Found on:** [The Legend of Zelda: Ocarina of Time](../../dm/games/0400486024DEC000/README.md#turnip-at-40-fps), Lenovo TB323FU (Adreno 840), Turnip v27.0.0-R4, 2026-12-26, Lost Woods, runs in turn: GPU 25.0 to 23.2 ms, 36.6 to 39.2 fps; the grass's task shader 1.50 to 0.86 ms, its mesh shaders 3.25 to 2.54 and 1.35 to 0.88 ms.
 
+### A mesh shader's outputs and light probes cost more than its work (Android)
+
+- **Symptom:** (GANUPI, Android, mesh draws through compute) none to see; a cost: Ocarina of Time's short grass takes 2.57 ms of an Adreno 840 for its colour mesh shader and 0.80 ms for its depth one.
+- **Cause:** two things together. The translator's mesh modules keep every vertex in workgroup memory (`mesh_vertex_copy`): defaults, the program's words, a barrier, then the copy-out; through compute that is three trips before the one store that counts. And a blade reads seven rows of each of the eight light probes around it, 56 loads whose sums live until the outputs are written. Either one removed alone hardly helps (2.97 ms without the copy, 2.38 ms with one probe), both together do.
+- **Fix:** the profile key `mesh_lean` (`DM_VK_MESH_LEAN`, `vka_mesh_lean.c`, a rewrite of the module before its conversion). `1`: the entry point's own copy-out is cloned to where the program stores a vertex, with the values in place of the loads. `2`: the weights are taken first, one probe is picked with its weight as the chance (from the weights themselves, so a blade keeps its probe from frame to frame), and its rows are scaled by the sum of the weights: the mean over many blades is that of eight probes. A module of another form is left as it is; `1` without `2` is made for at most 10 words a vertex, since more got slower.
+- **Check:** `dm/gfx/tests/test_vk_mesh_lean.py` runs modules of this form before and after: the same bits without the probes, the same mean with them. Of Ocarina of Time's 500 mesh modules 19 change, all pass `spirv-val`. The log: `mesh shader ... made lighter`.
+- **Found on:** [The Legend of Zelda: Ocarina of Time](../../dm/games/0400486024DEC000/README.md#turnip-at-40-fps), Lenovo TB323FU (Adreno 840), Turnip, 2026-12-28 (Ganupi 1.3.12.58), Lost Woods: colour 2.57 to 1.37 ms, depth 0.80 to 0.69 ms, all mesh and task work 8.56 to 7.20 ms a frame.
+
 ### Mesh draws through compute looked ahead in games with no mesh draws (Android)
 
 - **Symptom:** (Android, Vulkan, mesh draws through compute on) the replay thread spends about 4 % of its time in the mesh look-ahead (`vka_exec.c` `memu_scan`, `memu_walk`) in a game that records no mesh draw at all: Tears of the Kingdom's replay thread profile.
