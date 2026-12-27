@@ -4,6 +4,13 @@ Frame pacing: the host's frame step, engine frame limiters, present intervals an
 
 ## Frame step
 
+### The overlay's frame rate jumps between 29 and 31 at a steady 30 (Android)
+
+- **Symptom:** with frame generation on, the overlay shows 29, 30 and 31 fps in turn and a 1% low of 16 to 22, as if the game stuttered (Ocarina of Time at a cap of 30, Lenovo TB323FU).
+- **Cause:** the count, not the game. The display had every frame for exactly two refreshes (the `panel up to frame` line: 300 of 300, over most of a 10,000 frame session). The overlay divided the frames handed over in a second by that second, so one frame more or less fell in it, and the 1% low came from the hand-over times, which swing by about 10 ms around the display's.
+- **GANUPI, fix:** both come from the display's own times (`VK_GOOGLE_display_timing`, `vka_present.c` `timing_poll`), and a rate is counted between two frames (`vka_fps.c` `span_fps`, `peanuts_frametime.c` `pn_ft_shown`). Without display timing the hand-over times are used, between two frames too.
+- **Check:** `t_peanuts_frametime`.
+
 ### Frame cap checked and used from the same sample
 
 - **Symptom:** clang reports division by zero in `fstep_tick` (`hle_nvn.c`).

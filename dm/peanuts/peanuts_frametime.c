@@ -24,10 +24,17 @@ void pn_ft_push(uint64_t now_ns) {
     atomic_store_explicit(&g_w, w + 1, memory_order_release);
 }
 
+static uint64_t g_shown_at;   // GANUPI: when pn_ft_shown last took a time (present thread only)
+static uint64_t mono_ns(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec; }
+
+// GANUPI: the time the display itself gives for a game frame (vka_present.c timing_poll, CLOCK_MONOTONIC). While these come, pn_ft_note's are left out: it runs when the
+// frame is handed over, which with frame generation swings by 10 ms around a picture that is shown for exactly two refreshes, and the overlay's 1% low said 21 of 30 fps
+void pn_ft_shown(uint64_t shown_ns) { g_shown_at = mono_ns(); pn_ft_push(shown_ns); }
+
 void pn_ft_note(void) {
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    pn_ft_push((uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec);
+    uint64_t now = mono_ns();
+    if (g_shown_at && now - g_shown_at < 1000000000ull) return;   // GANUPI
+    pn_ft_push(now);
 }
 
 int pn_ft_read(float *out_ms, int n) {
@@ -44,7 +51,7 @@ int pn_ft_read(float *out_ms, int n) {
 
 void pn_ft_reset(void) {
     atomic_store_explicit(&g_w, 0, memory_order_release);
-    g_have_last = 0;
+    g_have_last = 0; g_shown_at = 0;
 }
 
 // ---- JNI: dev.peanuts.Bridge.frameTimes(float[] out) -> the number of values written (oldest first, milliseconds) ----

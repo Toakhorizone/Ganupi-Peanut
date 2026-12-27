@@ -1014,6 +1014,9 @@ static void timing_poll(void) {
     VkPastPresentationTimingGOOGLE pt[16]; uint32_t n = 16;
     if (vk.vkGetPastPresentationTimingGOOGLE(V.dev, g_swap, &n, pt) < 0) return;
     for (uint32_t i = 0; i < n; i++) pres_note(pt[i].presentID, pt[i].actualPresentTime / 1e9);
+    // GANUPI: the overlay's frame rate and 1% low from these times too (id 0: a generated frame)
+    void pn_ft_shown(uint64_t) __attribute__((weak));
+    for (uint32_t i = 0; i < n; i++) if (pt[i].actualPresentTime) { vka_fps_shown(pt[i].actualPresentTime, !pt[i].presentID); if (pt[i].presentID && &pn_ft_shown) pn_ft_shown(pt[i].actualPresentTime); }
     // PEANUTS: raw driver feedback, correlated by present ID with the request below and SurfaceFlinger frame history. Disabled outside diagnosis.
     if (VKA_ENV("DM_VK_PRESENT_TRACE", 0)) for (uint32_t i = 0; i < n; i++)
         VLOG("present trace shown id=%u desired=%llu actual=%llu earliest=%llu margin=%llu poll=%llu",

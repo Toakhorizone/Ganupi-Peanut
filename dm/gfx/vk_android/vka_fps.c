@@ -7,7 +7,7 @@
 #include "vk_android.h"
 
 static float gpu_ms(void);
-static uint64_t g_win_t0, g_base_n, g_out_n, g_base_ns_sum, g_last_base, g_log_t;   // present thread only
+static uint64_t g_win_t0, g_base_n, g_out_n, g_log_t;   // present thread only
 static _Atomic uint32_t g_pub_base, g_pub_out, g_pub_ft;   // published: fps x 100, fps x 100, frame time in µs
 static _Atomic uint64_t g_pub_t;                          // when they were published (now_ns)
 static _Atomic int g_fg_state, g_fg_mult;                 // frame generation: 0 off, 1 generating, 2 on but not generating (warming up, paced out), -1 unavailable; frames per game frame
@@ -40,30 +40,44 @@ int vka_disp_gpu_begin(VkCommandBuffer cb) {   // what vka_disp_gpu_end takes, -
 }
 void vka_disp_gpu_end(VkCommandBuffer cb, int i) { if (i >= 0) D.write(cb, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, D.qp, 2 * (uint32_t)i + 1); }
 
+// GANUPI: a rate counted between two frames, not over the second they fell in: 29, 30 or 31 frames of a steady 30 fps end in one second as the hand-over swings, and the
+// overlay jumped between the three while every frame was on the screen for exactly two refreshes. From the display's own times (vka_fps_shown) where it gives them, else
+// from the hand-over. first: the last frame of the window before (0: none, this window's first starts it). Present thread only
+typedef struct { uint64_t first, last; uint32_t n; } span;
+static span g_sp[2][2];   // [the display's times][all images, not the game's own only]
+static void span_add(span *s, uint64_t t) { if (!s->first || t < s->last || t - s->last > 1000000000ull) { s->first = s->last = t; s->n = 0; return; } s->last = t; s->n++; }
+static double span_fps(span *s) { double r = s->n && s->last > s->first ? s->n * 1e9 / (double)(s->last - s->first) : 0; s->first = s->last; s->n = 0; return r; }
+void vka_fps_shown(uint64_t t, int generated) { if (!generated) span_add(&g_sp[1][0], t); span_add(&g_sp[1][1], t); }
+
 void vka_fps_note(int shown, int generated) {
     if (!shown) return;
     uint64_t t = now_ns();
     if (!g_win_t0) g_win_t0 = t;
-    g_out_n++;
+    g_out_n++; span_add(&g_sp[0][1], t); if (!generated) span_add(&g_sp[0][0], t);   // GANUPI
     if (!generated) {
-        if (g_last_base && t - g_last_base < 1000000000ull) g_base_ns_sum += t - g_last_base;
-        g_last_base = t; g_base_n++;
+        g_base_n++;
     }
     uint64_t dt = t - g_win_t0;
     if (dt < 1000000000ull) return;
     double s = dt / 1e9;
-    atomic_store(&g_pub_base, (uint32_t)(g_base_n / s * 100 + 0.5));
-    atomic_store(&g_pub_out, (uint32_t)(g_out_n / s * 100 + 0.5));
-    atomic_store(&g_pub_ft, g_base_n ? (uint32_t)(g_base_ns_sum / g_base_n / 1000) : 0);
+    double fb = g_base_n / s, fo = g_out_n / s, v;   // GANUPI: the count over the second only where no two frames fell in it
+    v = span_fps(&g_sp[0][0]); if (v > 0) fb = v;
+    v = span_fps(&g_sp[1][0]); if (v > 0) fb = v;
+    v = span_fps(&g_sp[0][1]); if (v > 0) fo = v;
+    v = span_fps(&g_sp[1][1]); if (v > 0) fo = v;
+    double ftms = g_base_n && fb > 0 ? 1e3 / fb : 0;
+    atomic_store(&g_pub_base, (uint32_t)(fb * 100 + 0.5));
+    atomic_store(&g_pub_out, (uint32_t)(fo * 100 + 0.5));
+    atomic_store(&g_pub_ft, (uint32_t)(ftms * 1000));
     uint32_t disp = g_base_n ? (uint32_t)(D.ticks * (double)V.props.limits.timestampPeriod / 1e3 / g_base_n) : 0; D.ticks = 0; atomic_store(&g_pub_disp, disp);
     atomic_store(&g_pub_t, t);
     if (t - g_log_t >= 15000000000ull) {
         g_log_t = t;
         int st = atomic_load(&g_fg_state);
-        VLOG("fps: %.1f game frames a second (%.1f ms), %.1f presented%s; GPU %.1f ms a game frame, %.1f of them for the display and generated frames", g_base_n / s, g_base_n ? g_base_ns_sum / g_base_n / 1e6 : 0.0, g_out_n / s,
+        VLOG("fps: %.1f game frames a second (%.1f ms), %.1f presented%s; GPU %.1f ms a game frame, %.1f of them for the display and generated frames", fb, ftms, fo,
              st == 1 ? " (frame generation on)" : st == 2 ? " (frame generation on, not generating)" : st < 0 ? " (frame generation unavailable)" : "", gpu_ms(), disp / 1e3);
     }
-    g_win_t0 = t; g_base_n = g_out_n = g_base_ns_sum = 0;
+    g_win_t0 = t; g_base_n = g_out_n = 0;
 }
 
 // The GPU's busy time a frame, averaged over up to 32 recent frames whose time is in (vka_exec.c reads two timestamps per submission; a frame's time is in 8 frames

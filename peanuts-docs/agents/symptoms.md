@@ -553,6 +553,7 @@ One line per symptom in the [subsystem references](../reference/): what you see 
 
 ## Frame rate
 
+- with frame generation on, the overlay shows 29, 30 and 31 fps in turn and a 1% low of 16 to 22, as if the game stuttered (Ocarina of Time at a cap of 30, Lenovo TB323FU). → [The overlay's frame rate jumps between 29 and 31 at a steady 30 (Android)](../reference/frame-rate.md#the-overlays-frame-rate-jumps-between-29-and-31-at-a-steady-30-android)
 - clang reports division by zero in `fstep_tick` (`hle_nvn.c`). → [Frame cap checked and used from the same sample](../reference/frame-rate.md#frame-cap-checked-and-used-from-the-same-sample)
 - a 30 fps game to run at 60; after the floor was lowered, slow motion on a GPU-bound device (GitHub issue #9). → [sead's dynamic present interval, `ksys::VFR` and the host's frame step](../reference/frame-rate.md#seads-dynamic-present-interval-ksysvfr-and-the-hosts-frame-step)
 - otherwise stationary gameplay benchmarks show roughly 125–135 ms frame spikes at their verification screenshots; adaptive-cap results vary between runs. → [Benchmark captures perturb the measured frame pacing](../reference/frame-rate.md#benchmark-captures-perturb-the-measured-frame-pacing)

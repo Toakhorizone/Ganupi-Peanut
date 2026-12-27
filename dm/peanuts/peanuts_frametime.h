@@ -12,6 +12,7 @@
 void pn_ft_push(uint64_t now_ns);
 // pn_ft_push with the current CLOCK_MONOTONIC time
 void pn_ft_note(void);
+void pn_ft_shown(uint64_t shown_ns);   // GANUPI: the display's own time for a game frame; pn_ft_note does nothing while these come
 // Copies the newest min(n, stored, PN_FT_CAP) intervals into out_ms, oldest first, in milliseconds; returns how many
 int pn_ft_read(float *out_ms, int n);
 // Empties the ring and forgets the last time (for tests)

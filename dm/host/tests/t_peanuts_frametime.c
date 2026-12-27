@@ -53,6 +53,9 @@ int main(void) {
     check(pn_ft_read(g_out, 0) == 0, "read with n = 0 gives 0");
     check(pn_ft_read(NULL, 4) == 0, "read into NULL gives 0");
 
+    // GANUPI: the display's own times take the place of the hand-over's
+    pn_ft_reset(); pn_ft_note(); pn_ft_shown(1000000000ull); pn_ft_note(); pn_ft_shown(1033300000ull); pn_ft_note(); pn_ft_shown(1066600000ull);
+    m = pn_ft_read(g_out, 8); check(m == 2 && near_ms(g_out[0], 33.3f) && near_ms(g_out[1], 33.3f), "pn_ft_shown: its intervals only, pn_ft_note left out");
     // the real clock: two calls to pn_ft_note a few ms apart give one interval, above 1 ms and under 1 s
     pn_ft_reset();
     pn_ft_note(); usleep(5000); pn_ft_note();
