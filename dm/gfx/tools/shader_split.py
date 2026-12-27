@@ -830,6 +830,7 @@ def pacx4_parts(d, label):
     Each block is a PACx 402 archive with its resources as they are (NeedleShader.pac: NeedleShader.pac.000 / .001, 30 MB each, 3,626 Needle payloads). Only an archive whose root
     names a shader type is opened: decompressed whole, the game's archives give 15.6 GB, and NeedleShader.pac is the only one with a Needle container or a control section in it.
     → (name, bytes) of the root and of each block"""
+    if d[:8] == b'PACx402L': return pacx402_parts(d, label)
     roff, rstored, rlen = struct.unpack_from('<III', span(d, 0x10, 12, f'{label}: PACx 403 header'))
     deps, ctab = struct.unpack_from('<II', d, 0x20)
     n = struct.unpack_from('<I', span(d, 0x30 + deps, 4, f'{label}: PACx 403 root chunk table'))[0]
@@ -838,6 +839,27 @@ def pacx4_parts(d, label):
     if sum(c for c, _ in chunks) != rstored: red(f'{label}: the PACx 403 root chunks do not add up to its stored length {rstored:#x}')
     root = pacx4_unchunk(d, roff, chunks, rlen, f'{label}: PACx 403 root')
     if root[:8] != PACX4_ROOTS[d[:8]]: red(f'{label}: unexpected PACx root signature {root[:8]!r}')
+    return pacx4_blocks(d, root, label)
+
+def pacx402_packed(d):
+    """GANUPI: whether d is a packed PACx 402 file (Mario & Sonic at the Olympic Games Tokyo 2020: disk/rings_0.cpk's .pac files) and not an archive with its resources as they are, as the
+    parts of a 403 file are: its root's chunks, a u32 count at +0x20 and (stored length, length) u32 pairs after it, add up to the root's two lengths at +0x14 and +0x18"""
+    if d[:8] != b'PACx402L' or len(d) < 0x30: return False
+    roff, stored, n, _, count = struct.unpack_from('<5I', d, 0x10)
+    if not 0 < count <= 0x10000 or 0x24 + 8 * count > len(d) or roff + stored > len(d): return False
+    c = struct.unpack_from(f'<{2 * count}I', d, 0x24)
+    return sum(c[::2]) == stored and sum(c[1::2]) == n
+
+def pacx402_parts(d, label):
+    """GANUPI: a packed PACx 402 file's root and blocks: as pacx4_parts gives those of a 403 file, whose header differs only in where the root's chunk table is"""
+    if not pacx402_packed(d): return []
+    roff, _, n, _, count = struct.unpack_from('<5I', d, 0x10)
+    root = pacx4_unchunk(d, roff, [struct.unpack_from('<II', d, 0x24 + 8 * i) for i in range(count)], n, f'{label}: PACx 402 root')
+    if root[:8] != b'PACx402L': red(f'{label}: unexpected PACx root signature {root[:8]!r}')
+    return pacx4_blocks(d, root, label)
+
+def pacx4_blocks(d, root, label):
+    """The root and the blocks of a packed PACx 4 file, or nothing when its type tree names no shader type"""
     if b'Shader' not in root: return []   # the type tree names no shader type (VertexShader, PixelShader, ComputeShader in NeedleShader.pac)
     trees, info = struct.unpack_from('<II', root, 0x10)
     out = [('root', root)]
@@ -3967,7 +3989,7 @@ def scan_blob(d, label, out, depth=0, left=None):
     if d[:4] in (b'HCPS', b'xbc1', b'DRSM') or d[:8] == b'cmp\0zlib':
         monolith_shaders(d, label, out)
         return
-    if d[:8] in PACX4_ROOTS:   # LZ4 chunks: as with Yaz0, the budget counts decoded bytes
+    if d[:8] in PACX4_ROOTS or pacx402_packed(d):   # LZ4 chunks: as with Yaz0, the budget counts decoded bytes
         parts = pacx4_parts(d, label)
         if left is None: left = [NEST * max(len(d), sum(len(p) for _, p in parts))] * 2
         for nm, p in parts: scan_blob(p, f'{label}/{nm}', out, depth + 1, left)

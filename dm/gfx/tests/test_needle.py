@@ -49,6 +49,32 @@ class NeedleTests(unittest.TestCase):
         self.assertEqual([(stage, ctl, code) for _, stage, ctl, code in found],
                          [('vs', *shader('vs')[1:])])
 
+    def test_pacx402_packed_file_and_plain_archive(self):
+        """GANUPI: Mario & Sonic at the Olympic Games Tokyo 2020: the root's chunk table is in the header, and the shaders are in the root's blocks"""
+        import lz4.block
+        block = b'PACx402L' + bytes(0x28) + container('ps')
+        bpacked = lz4.block.compress(block, store_size=False)
+        trees = b'PixelShader\0' + bytes(4)
+        tab = 0x30 + len(trees) + 16; chunks = tab + 0x20; name = chunks + 8
+        info = 0x10 + 0x20 + 8
+
+        def whole(at):
+            root = bytearray(b'PACx402L' + bytes(0x28) + trees)
+            struct.pack_into('<II', root, 0x10, len(trees), info)
+            root += struct.pack('<QQ', 1, tab) + struct.pack('<QIIIIQ', name, len(bpacked), len(block), at, 1, chunks) + struct.pack('<II', len(bpacked), len(block)) + b'x.pac.000\0'
+            packed = lz4.block.compress(bytes(root), store_size=False)
+            return b'PACx402L' + bytes(8) + struct.pack('<5I', 0x2c, len(packed), len(root), 0, 1) + struct.pack('<II', len(packed), len(root)) + packed, len(packed)
+        d, n = whole(0)
+        for _ in range(4): d, n = whole(0x2c + n)   # the block's place depends on the packed root's length
+        self.assertTrue(split.pacx402_packed(d))
+        found = []
+        split.scan_blob(d + bpacked, 'example.pac', found)
+        self.assertEqual([(stage, ctl, code) for _, stage, ctl, code in found], [('ps', *shader('ps')[1:])])
+        self.assertFalse(split.pacx402_packed(block))   # an archive with its resources as they are is searched as it is
+        found = []
+        split.scan_blob(block, 'plain.pac', found)
+        self.assertEqual(len(found), 1)
+
     def test_embedded_variants_and_headerless_compute(self):
         data = b'prefix\0' + container('vs', 'ps', 'cs') + b'suffix'
         found = []
