@@ -113,3 +113,11 @@ and steps the game by the time that really passed (`+0x41c`), so a higher limit 
 interval 2, which the profile's `present_interval display` ignores. From masagrator's FPSLocker config for this build (FPSLocker-Warehouse, `patches/0100B04011742000/C9A3DD7702075ECD.yaml`).
 
 On the release list from 0.2.0 (`peanuts/release-titles.txt`, so in the default APK). Use Turnip: Qualcomm's own driver hangs in this game. <!-- PEANUTS: on the 0.2.0 release list -->
+
+<!-- GANUPI begin: picture shapes -->
+## Picture shapes (Android)
+
+Game settings > Display offers **Fill the screen** on 38 `aspect_plan` rows: the two functions that make a camera's projection; `game.tsv` tells what they do. The size the game renders at does not change.
+
+Seen on a Lenovo TB323FU (3040x1904, 1.6:1, Adreno 840, driver Ganupi_840) on 2026-12-28, update 16.0.2: title scene, title menu, creating the hunter, the Palamute and the Palico, the opening scenes in Kamura Village and the village with the hunter behind the first tutorial card, over the whole screen and in their right shape. 29.7 to 30 frames a second (60 shown with frame generation), GPU 20 to 28 ms a frame (6 to 9 ms of it for the display and generated frames), footprint 6.5 GiB; the first start prepared 104,905 programs in 465 s. Menus and text are drawn about 11 % taller. Open: walking about, a hunt, and a screen wider than 16:9 (the rows are written for it, none was tried).
+<!-- GANUPI end -->
