@@ -30,6 +30,7 @@ Ganupi Native keeps everything Peanuts Native does and adds:
 
 - a **console-style launcher** made for big screens and gamepads, with its own look and logo;
 - **Display › Fill** for more games: the picture fills a taller or wider screen with nothing stretched, menus and HUD kept whole;
+- **four Switch 2 games**, run as a handheld: see [Optimized games](#optimized-games);
 - **tuning for Snapdragon 8 Elite class devices** and tablets, for steadier frame rates;
 - the **Ganupi folder**, so settings, saves and builds survive a reinstall.
 
@@ -44,9 +45,14 @@ Games tuned and tested in Ganupi Native, on a Lenovo tablet (TB323FU, 3040x1904)
 | Captain Tsubasa 2: World Fighters | 1.0.6 | **Fewer hitches**: frames of 50 ms or more down from 65 to 45 over the same path; 59.5 fps on average on the pitch; **Fill** for the 3D view, menus and HUD (movies keep their own shape) |
 | Crash Bandicoot 4: It's About Time | 1.2 | **Fill**: menus, story scenes, the first level and the pause menu full screen at its own 30 fps, more of the level in view above and below. Later levels are not tested |
 | Demon Slayer -Kimetsu no Yaiba- The Hinokami Chronicles 2 | 1.80 | Measured in battles: **60 fps** (59.7 on average, 59.3 at the lowest over 10 s), GPU 7.2 ms a frame at 0.75x and 8.5 ms at 1x; shaders prepared once on the first start |
+| Donkey Kong Bananza (Switch 2) | 458752 | **New in Ganupi**: its profile, so it builds in the app; about **60 fps** in the first mine; **Fill**; **Picture detail** (Lighter, Lightest) in Game options; a dynamic resolution that no longer keeps switching between sharp and soft. The open Canyon Layer is heavier: 46 to 58 fps by Picture detail. Later layers are not tested |
+| Fast Fusion (Switch 2) | 262144 | **New in Ganupi**: title, Championship menus and the first race at **60 fps**; **Fill**; **Picture detail** (Lighter, Lightest). Other courses and whole races are not tested |
 | Mario Golf: Super Rush | 4.0.0 | **New in Ganupi**: its profile, shaders and boot NRO, so it builds in the app; **Fill**: the 3D in the screen's shape, HUD and menus as the game lays them out; locked **60 fps** on Hole 1 (GPU 6-8 ms), shaders prepared once on the first start |
 | Mario Kart 8 Deluxe | 4.0.1 | **Fill**: title, menus, loading screen, HUD and races full screen at 60 fps; menus no longer cut at the sides; pause veil, quit dialog, menu fades, "Start Grand Prix?" blur, opening logo and the flash into the title reach the edges |
+| Mario Kart World (Switch 2) | 1.0.0 | **New in Ganupi**: title, menus and Mario Bros. Circuit at **60 fps**; **Fill**, menus and HUD in their right shape. One GPU hang in a menu, not explained; other courses are not tested |
 | Mario Tennis Aces | 3.1.0 | **60 fps** on its 30 fps screens, crowd sprites no longer flicker or vanish (Crowd fill-in fix), **Fill** for title, menus, character select and matches |
+| MOBILE SUIT GUNDAM SEED BATTLE DESTINY REMASTERED | 1.0.0 | **New in Ganupi**: its profile, so it builds in the app; title and pilot creation at its own 30 fps. Battles are not tested |
+| Mortal Kombat 11 | 1.0.26 | **New in Ganupi**: its profile and shaders, so it builds in the app; **60 fps** in local matches and the first story fight; **Fill**. The Krypt and the Towers of Time need the game's own servers; Fatalities and the later story are not tested |
 | Need for Speed: Hot Pursuit Remastered | 1.0.3 | **Fill**: menus, map and racing full screen, more road and sky in view and the cars in their right shape; **clean frame generation**, 30 to 60 fps: race timer and speed no longer torn. Whole races are not tested |
 | Ni no Kuni II: Revenant Kingdom | 1.10 | **New in Ganupi**: its profile and shaders, so it builds in the app; **Fill**: title, story scenes, battles and menus full screen, more of the scene in view; **60 fps**, and giving memory back at scene changes no longer holds frames up (10 frames of up to 87 ms in the opening before). Played up to the scenes after the first battle |
 | Ori and the Will of the Wisps | 1.2.1 | **Fill**: title, menus, Options, map, inventory and play full screen, on taller (16:10) and wider (20:9) screens. **Speed**: 48 to 60 fps in the first area of Inkwater Marsh |
@@ -54,8 +60,11 @@ Games tuned and tested in Ganupi Native, on a Lenovo tablet (TB323FU, 3040x1904)
 | Super Smash Bros. Ultimate | 13.0.5 | **Fill**: menus, fighter select, battles, pause and results full screen at 60 fps, more of the stage in view, the fighters in their right shape and the camera at the game's own distance. Tested on Battlefield; other stages and Final Smashes are not |
 | Taxi Chaos 2 | 1.0.5 | **New in Ganupi**: its profile and shaders, so it builds in the app; **Fill**: title, story scenes and driving full screen with the HUD in its corners; **clean frame generation**, 30 to 60 fps: HUD text and the distance marker no longer torn while driving. Later areas are not tested |
 | The Legend of Zelda: Breath of the Wild | 1.9.0 | **Smooth frame pacing** on Turnip; **Fill** |
-| The Legend of Zelda: Ocarina of Time (Switch 2) | 1.1.1, 1.1.3 | **Back in Ganupi**: its profile, so it builds in the app; Qualcomm's own driver picked for it; 28 to 30 fps in Link's house and Kokiri Forest, shown at 60 with frame generation. Still open: drawing faults in the forest, and later areas are not tested |
+| The Legend of Zelda: Ocarina of Time (Switch 2) | 1.1.1, 1.1.3 | **Back in Ganupi**: its profile, so it builds in the app. On Turnip about **40 fps** in Kokiri Forest and the Lost Woods with the 3D scene at 1280x720 (30 to 60 with frame generation); lighter grass shaders, less graphics memory, light ground mist, near grass first. Later areas are not tested |
+| The Legend of Zelda: Tears of the Kingdom | 1.5.0 | **Update 1.5.0**: 30 or 60 fps at the right game speed, as on 1.4.3; opening and the caves beneath Hyrule Castle seen. No Fill on 1.5.0; the Great Sky Island and later are not tested |
 | Xenoblade Chronicles 3 | 2.2.1 | **Fill**: the 3D in the screen's shape, menus and HUD whole, in play, battles, the main menu and the maps, at its 30 fps; **mods** with loose files, such as text translations, are read; starts on a device set to a language the game lacks |
+
+**Switch 2 games** (marked above) always run as a handheld; Docked is a choice for Switch 1 games.
 
 Every game in [Supported games](#supported-games) also benefits from the device-wide changes below.
 
@@ -69,7 +78,8 @@ Every game in [Supported games](#supported-games) also benefits from the device-
 
 **In game**
 - Quick menu with named rail items, cyan pills and section bars; Session card, performance overlay and graph.
-- **Display**: Fit, Stretch and Fill, switchable while playing.
+- **Display**: Fit, Stretch and Fill, switchable while playing; upscalers (FSR 1.0, NIS, SGSR 1), SMAA, texture filtering and CRT looks.
+- **Frame generation**: Snapdragon's own, or Lossless Scaling with your own `Lossless.dll` (3.2.2).
 - Console-style loading and shader preparation: the game's cover and name, Cancel with B.
 
 **Builds**
@@ -165,8 +175,16 @@ Every game in [Supported games](#supported-games) also benefits from the device-
 
 ## Supported games
 
-Ganupi Native builds the same games as Peanuts Native; the list below is Peanuts Native's. Games in
-[Optimized games](#optimized-games) have extra work in Ganupi.
+Ganupi Native builds the games of Peanuts Native's list, and more. Games in [Optimized games](#optimized-games) have extra work in Ganupi.
+
+**Added in Ganupi Native 1.4** (16 games):
+
+- **Run on Ganupi's tablet:** Donkey Kong Bananza, Fast Fusion, Mario Golf: Super Rush, Mario Kart World, MOBILE SUIT GUNDAM SEED BATTLE DESTINY REMASTERED,
+  Mortal Kombat 11, Need for Speed: Hot Pursuit Remastered, Ni no Kuni II: Revenant Kingdom, Taxi Chaos 2, The Legend of Zelda: Ocarina of Time (Switch 2).
+- **In the list, no run on Ganupi's tablet recorded:** DOOM Eternal, Hyrule Warriors: Definitive Edition, NieR:Automata The End of YoRHa Edition, Persona 5 Royal (Asia),
+  Stardew Valley, Super Mario Party Jamboree.
+
+What each version brought: [CHANGELOG.md](CHANGELOG.md).
 
 <!-- PEANUTS begin: the Supported games table, written by peanuts/scripts/games_catalog.py from peanuts/games.tsv, peanuts/release-titles.txt and the profiles. Edit peanuts/games.tsv, not this table -->
 
