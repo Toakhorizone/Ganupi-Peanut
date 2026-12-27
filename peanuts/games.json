@@ -214,7 +214,8 @@
     "010093C01F256000",
     "040074A01BF12000",
     "0400C3F00006E000",
-    "040041E0212AE000"
+    "040041E0212AE000",
+    "010003000E146000"
   ],
   "games": [
     {
@@ -2192,6 +2193,26 @@
       "aka": [],
       "profile": "dm/games/01006D0017F7A000/game.tsv",
       "note": "dm/games/01006D0017F7A000/README.md"
+    },
+    {
+      "title_id": "010003000E146000",
+      "name": "Mario & Sonic at the Olympic Games Tokyo 2020",
+      "profile_name": "Mario & Sonic at the Olympic Games Tokyo 2020",
+      "builds": [
+        {
+          "version": "v65536",
+          "number": 65536,
+          "display": "1.0.1"
+        }
+      ],
+      "readme_update": "65536",
+      "package": "v65536",
+      "companion": false,
+      "since": null,
+      "contributors": [],
+      "aka": [],
+      "profile": "dm/games/010003000E146000/game.tsv",
+      "note": "dm/games/010003000E146000/README.md"
     },
     {
       "title_id": "010067300059A000",

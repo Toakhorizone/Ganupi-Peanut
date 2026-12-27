@@ -1,0 +1,66 @@
+# Game profile of Mario & Sonic at the Olympic Games Tokyo 2020 (Switch, update v65536). Memory keys from the survey (the NPDM), held in play on a Lenovo TB323FU (README.md)
+# Format: see dm/games/README.md
+# Hedgehog Engine 2 on SDK 6.4.0, NVN; CRIWARE audio and movies. Shaders are Needle (HNSHV002) containers in main and in packed PACx 402 .pac archives inside two CRI CPKs
+# (disk/rings_0.cpk; shader_split.py pacx402_parts, needle_shaders)
+
+# ---- Identity ----
+title_id	010003000E146000
+program_id	010003000E146000
+
+# ---- App ----
+name	Mario & Sonic at the Olympic Games Tokyo 2020
+ipa	MarioSonicTokyo2020.ipa
+app_category	public.app-category.games
+
+# ---- Versions ----
+build	v65536	1.0.1	main=531eb43b1fce09c596b64c9b3e0888f3	sdk=e29be8ad6778527aa248310d0c71a8a5
+package	v65536
+shader_versions	v65536
+
+# ---- Files ----
+# every module main imports from
+modules	main sdk
+romfs_marker	disk/rings_0.cpk
+zip_store	.cpk:.metallib
+
+# ---- Memory ----
+# guess: main sets a heap of at most the pool − 64 MB: a 3328 MB heap region
+mem_reserve	0x100000000
+# guess
+mem_alias	0x10000000
+mem_stack	0x10000000
+app_pool	0xCD500000
+# the NPDM declares 0 MB of system resource: IsVirtualAddressMemoryEnabled is false, as on Horizon (Big Brain Academy: Brain vs. Brain sets a heap only then)
+sys_resource	0x0
+# the NPDM declares a 39-bit address space: the Switch's 64 GB alias region, reserved without commit
+address_space	39
+
+# ---- Graphics ----
+# Observed at boot: "depth mode near=0 (as D3D / Metal)"
+depth_mode	zero
+
+# ---- Recommended settings ----
+# The glyphs of the text are drawn once into their picture. With background pipelines some of those draws were skipped on the first run while their pipelines were
+# made: the first card's text and the L and R icons of the title stayed empty for the run, right on the second (Lenovo TB323FU, Turnip, 2026-12-28)
+recommend	any	pso_async=off
+
+# ---- Shader split ----
+shader_groups	/disk/=disk /raw/=raw
+shader_note	Mario & Sonic at the Olympic Games Tokyo 2020 shaders
+
+# ---- After the rewrite ----
+# used memory for the current rewritten modules, at least the default 64 MB
+mem_used	0x5000000
+
+# ---- Picture shape ----
+# GANUPI begin: picture shapes (aspect_plan, dm/host/aspect_plan.h): Game settings > Display > Fill
+# The game's 16/9: one float of its constants that the cameras and the layout share, one of its data, and three cameras' first value
+aspect_plan	531eb43b1fce09c596b64c9b3e0888f3	ratio_f32	m0x18f16c0	398ee33f
+aspect_plan	531eb43b1fce09c596b64c9b3e0888f3	ratio_f32	m0x280e4bc	398ee33f
+aspect_plan	531eb43b1fce09c596b64c9b3e0888f3	ratio_movz	m0xc6f39c	28c79152
+aspect_plan	531eb43b1fce09c596b64c9b3e0888f3	ratio_movk	m0xc6f3a0	68fca772
+aspect_plan	531eb43b1fce09c596b64c9b3e0888f3	ratio_movz	m0xddec2c	2ac79152
+aspect_plan	531eb43b1fce09c596b64c9b3e0888f3	ratio_movk	m0xddec30	6afca772
+aspect_plan	531eb43b1fce09c596b64c9b3e0888f3	ratio_movz	m0xdfff88	2ac79152
+aspect_plan	531eb43b1fce09c596b64c9b3e0888f3	ratio_movk	m0xdfff8c	6afca772
+# GANUPI end
