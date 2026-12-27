@@ -48,6 +48,7 @@ int main(int argc, char **argv) {
     std::sort(counts.begin(), counts.end());
     double tn = 0, ts[3] = {0, 0, 0}, tk[3] = {0, 0, 0}, tdev = 0; int nf = 0;
     if (!quiet) printf("frame   moving    error gen/before/mix     broken %% gen/before/mix%s\n", dev ? "   from the tablet's" : "");
+    double sharp[2] = {0, 0};   // brightness steps to the next pixels: generated, the game's own
     for (int c : counts) {
         auto P = [&](int n, const char *what) { return dir + "/lsfg-" + std::to_string(n) + "-" + what; };
         Tex A, B, T, mv, D; if (!load_rgb(P(c - 1, "in.rgb"), A, W, H) || !load_rgb(P(c, "in.rgb"), B, W, H) || !load_rgb(P(c, "truth.rgb"), T, W, H) || !load_mv(P(c, "mv.bin"), mv)) continue;
@@ -70,6 +71,7 @@ int main(int argc, char **argv) {
             if (std::fabs(la - lb) < 16) continue;
             float e[3] = {std::fabs(lg - lt), std::fabs(la - lt), std::fabs(0.5f * (la + lb) - lt)}; n++;
             for (int j = 0; j < 3; j++) { s[j] += e[j]; k[j] += e[j] >= 32; }
+            if (q % W + 1 < (size_t)W && q + W < (size_t)W * H) { sharp[0] += std::fabs(lg - luma(gen, q + 1)) + std::fabs(lg - luma(gen, q + W)); sharp[1] += std::fabs(lt - luma(T, q + 1)) + std::fabs(lt - luma(T, q + W)); }
         }
         if (diag) {   // of the broken pixels: could any vector at hand have given the right pixel (either end, or their mean)? any vector around? any vector at all within 24 pixels?
             auto lum = [&](const Tex &t, float x, float y) { Sampler sm{&t}; vec4 v = textureLod(sm, vec2(x / W, y / H), 0); return 255.0f * (0.299f * v.x + 0.587f * v.y + 0.114f * v.z); };
@@ -94,6 +96,7 @@ int main(int argc, char **argv) {
     }
     if (!tn) { fprintf(stderr, "no pair with all its files in %s\n", dir.c_str()); return 1; }
     printf("   all            %5.1f %5.1f %5.1f          %5.2f %5.1f %5.1f", ts[0] / tn, ts[1] / tn, ts[2] / tn, 100 * tk[0] / tn, 100 * tk[1] / tn, 100 * tk[2] / tn); if (dev) printf("      %5.2f", tdev / nf); printf("\n");
+    if (sharp[1] > 0) printf("detail: the generated frames have %.0f %% of the texture of the game's own (moving pixels; a blur or a mist takes it down)\n", 100 * sharp[0] / sharp[1]);
     { long tot = 0; for (auto &x : g_stat) tot += x; if (tot) { printf("stat:"); for (int i = 0; i < 64; i++) if (g_stat[i]) printf(" [%d] %.1f%%", i, 100.0 * g_stat[i] / tot); printf("\n"); } }
     if (diag && dg[0]) printf("broken pixels sampled: %.0f; right with a vector the pixel had (first, other, still): %.0f %%; with a vector of the points around: %.0f %%; with any vector within 48 pixels: %.0f %%\n", dg[0], 100 * dg[1] / dg[0], 100 * dg[2] / dg[0], 100 * dg[3] / dg[0]);
     return 0;

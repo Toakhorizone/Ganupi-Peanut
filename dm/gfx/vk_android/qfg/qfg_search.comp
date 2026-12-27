@@ -12,15 +12,16 @@ layout(binding = 3) uniform writeonly image2D dst;
 layout(push_constant) uniform P { vec2 inv, scale; float t; } p;   // scale: the engine's pixels to this step's
 shared vec3 found[64], tried[64];   // xy: a vector, z: how badly it fits
 shared vec2 start[64];
-const vec2 AT[5] = vec2[5](vec2(0.0), vec2(-1.6, -1.6), vec2(1.6, -1.6), vec2(-1.6, 1.6), vec2(1.6, 1.6));
+// GANUPI: five points close by and four farther out: over ground made of small like pieces the five alone fit many wrong vectors
+const vec2 AT[9] = vec2[9](vec2(0.0), vec2(-1.6, -1.6), vec2(1.6, -1.6), vec2(-1.6, 1.6), vec2(1.6, 1.6), vec2(0.0, -4.0), vec2(4.0, 0.0), vec2(0.0, 4.0), vec2(-4.0, 0.0));
 float cost(vec2 c, vec2 v) {   // how unlike the two ends of v are around c
     float s = 0.0;
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < 9; i++) {
         vec2 q = c + AT[i];
         vec3 d = abs(textureLod(a, (q - v * p.t) * p.inv, 0.0).rgb - textureLod(b, (q + v * (1.0 - p.t)) * p.inv, 0.0).rgb);
         s += d.x + 0.5 * (d.y + d.z);
     }
-    return s * (255.0 / 5.0);
+    return s * (255.0 / 9.0);
 }
 vec3 best4(ivec4 k) { vec3 o = tried[k.x]; for (int i = 1; i < 4; i++) if (tried[k[i]].z < o.z) o = tried[k[i]]; return o; }
 void main() {
@@ -39,6 +40,14 @@ void main() {
         if (seen) continue;   // (neighbours share vectors most of the time)
         float e = cost(c, f[i]) + 0.3 * min(4.0, abs(f[i].x - here.x) + abs(f[i].y - here.y));
         if (e < m) { m = e; best = f[i]; }
+    }
+    // GANUPI: where none of the nine fits, the vectors of blocks three and seven away, in eight directions: beside a post that passes close to the camera, or on ground of
+    // many small like pieces, the engine is wrong for whole areas, and a movement that holds farther off is the likelier one. A search of every vector is worse than none
+    // here (8.2 % broken): among like pieces some wrong one always fits best. Measured against the game's own frames (dm/tools/fgemu; the camera turning in Donkey Kong Bananza's Canyon Layer, two recordings): 6.48 and 6.57 % broken, 6.90 and 7.08 before
+    if (m > 4.0) for (int i = 0; i < 16; i++) {
+        int j = i & 7; ivec2 o = j < 2 ? ivec2(j * 2 - 1, 0) : j < 4 ? ivec2(0, j * 2 - 5) : ivec2((j & 1) * 2 - 1, (j & 2) - 1);
+        vec2 u = texelFetch(mv, clamp(bl + o * (i < 8 ? 3 : 7), ivec2(0), n - 1), 0).xy * p.scale; float e = cost(c, u) + 0.6;
+        if (e < m) { m = e; best = u; }
     }
     float z = min(m, still + 0.3 * min(4.0, abs(here.x) + abs(here.y)));
     if (m > 1.0) {
