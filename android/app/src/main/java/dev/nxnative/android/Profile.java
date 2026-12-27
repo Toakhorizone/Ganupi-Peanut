@@ -34,11 +34,13 @@ final class Profile {
 
     /** GANUPI: the fixes made for this app's games, on in every start once the game is built, with no switch to turn them off (owner 2026-12-21):
      *  Mario Tennis Aces' crowd fixes (the crowd whole in every frame at 60 fps on the Lenovo TB323FU: dm/games/0100BDE00862A000/README.md), Breath of the
-     *  Wild's Smooth frame pacing (TU_DEBUG=sysmem: Turnip only, the system driver does not read it: dm/games/01007EF00011E000/README.md), Mario Kart World's
+     *  Wild's Smooth frame pacing (TU_DEBUG=sysmem: Turnip only, the system driver does not read it: dm/games/01007EF00011E000/README.md), Gundam SEED
+     *  Battle Destiny's missions (TU_DEBUG=nolrzfc: Turnip loses the device without it: dm/games/010093C01F256000/README.md), Mario Kart World's
      *  GPU waits passed (honoured, a race stops the GPU: dm/games/0400C3F00006E000/README.md) */
     static final java.util.Map<String, java.util.Set<String>> ALWAYS_ON = java.util.Map.of(
             "0100BDE00862A000", java.util.Set.of("DM_VK_NO_OCCLUSION", "DM_VK_DEPTH_FAR"),
             "01007EF00011E000", java.util.Set.of("DM_VK_TU_SYSMEM"),
+            "010093C01F256000", java.util.Set.of("DM_VK_TU_NOLRZFC"),
             "0400C3F00006E000", java.util.Set.of("DM_VK_EVENT_PASS"));
 
     /** GANUPI: the profile's own options split: ALWAYS_ON's of this game go into always */

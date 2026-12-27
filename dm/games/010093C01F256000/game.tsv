@@ -40,3 +40,37 @@ depth_mode	zero
 # the decoded shader code archives: the engine's global shaders and the game's material shaders
 shader_groups	ShaderArchive-Global-=global ShaderArchive-=game
 shader_note	MOBILE SUIT GUNDAM SEED BATTLE DESTINY REMASTERED shaders
+
+# ---- Turnip ----
+# GANUPI: the first mission's shadow map (8192x2048 D16, made, cleared and drawn in one frame) loses the device on Turnip (Adreno 840) while the low-resolution
+# depth buffer has its fast clear; always on in this app (Profile.ALWAYS_ON), Turnip only (README.md, Shadow maps on Turnip)
+option	DM_VK_TU_NOLRZFC	Mission start fix	Clears the GPU's low-resolution depth buffer in full, so the first mission does not stop the game. Turnip only. Restart the game to apply.	restart
+recommend	driver.id=18	option.DM_VK_TU_NOLRZFC=on
+
+# ---- Picture shape ----
+# GANUPI begin: picture shapes (aspect_plan, dm/host/aspect_plan.h): Game settings > Display > Fill
+# This main has no 16/9 float to change, and its pictures keep their size (r.SetRes left alone: with it changed, strips of the old picture stayed at the edge).
+# 1) FMinimalViewInfo::CalculateProjectionMatrixGivenView: a camera that asks for 16:9 (bConstrainAspectRatio) no longer letterboxes the view: tbnz w8,#0 -> nop
+aspect_plan	fa6d257d308cd9771ed23714a863eee5	code_1f2003d5	m0x2fcccd4	28020037
+# 2) There, the axis whose field of view is kept: always the width, so a taller screen sees more above and below. The view's shape is its size's times the screen's shape
+#    over 16:9 (in the zeros after the text); between 16:9 and 2.625:1 the height of 16:9 is kept instead, and more is seen at the sides
+aspect_plan	fa6d257d308cd9771ed23714a863eee5	code_1f2003d5	m0x2fccd00	81030054
+aspect_plan	fa6d257d308cd9771ed23714a863eee5	code_70086414	m0x2fccd10	0b18211e
+aspect_plan	fa6d257d308cd9771ed23714a863eee5	code_0b18211e	m0x48ceed0	00000000
+aspect_plan	fa6d257d308cd9771ed23714a863eee5	shape_movz_9	m0x48ceed4	00000000
+aspect_plan	fa6d257d308cd9771ed23714a863eee5	shape_movk_9	m0x48ceed8	00000000
+aspect_plan	fa6d257d308cd9771ed23714a863eee5	code_2201271e	m0x48ceedc	00000000
+aspect_plan	fa6d257d308cd9771ed23714a863eee5	code_6b09221e	m0x48ceee0	00000000
+aspect_plan	fa6d257d308cd9771ed23714a863eee5	code_29c79152	m0x48ceee4	00000000
+aspect_plan	fa6d257d308cd9771ed23714a863eee5	code_69fca772	m0x48ceee8	00000000
+aspect_plan	fa6d257d308cd9771ed23714a863eee5	code_2101271e	m0x48ceeec	00000000
+aspect_plan	fa6d257d308cd9771ed23714a863eee5	code_6b19211e	m0x48ceef0	00000000
+aspect_plan	fa6d257d308cd9771ed23714a863eee5	code_6021211e	m0x48ceef4	00000000
+aspect_plan	fa6d257d308cd9771ed23714a863eee5	code_cd000054	m0x48ceef8	00000000
+aspect_plan	fa6d257d308cd9771ed23714a863eee5	code_02b0201e	m0x48ceefc	00000000
+aspect_plan	fa6d257d308cd9771ed23714a863eee5	code_6021221e	m0x48cef00	00000000
+aspect_plan	fa6d257d308cd9771ed23714a863eee5	code_6c000054	m0x48cef04	00000000
+aspect_plan	fa6d257d308cd9771ed23714a863eee5	code_2a182b1e	m0x48cef08	00000000
+aspect_plan	fa6d257d308cd9771ed23714a863eee5	code_2b40201e	m0x48cef0c	00000000
+aspect_plan	fa6d257d308cd9771ed23714a863eee5	code_81f79b17	m0x48cef10	00000000
+# GANUPI end
