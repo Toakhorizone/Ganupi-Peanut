@@ -108,7 +108,10 @@ public final class LauncherJvmTest {
         check(mkw.buildMap().get(0L).size() == 1 && "1.8.0".equals(mkw.display(0)) && mkw.display(1) == null, "display version: " + mkw.buildMap());
         // Game resolution (build.gradle resolutionOf, the 10th column): the window size for a window_fn game, the graphics scale and operation mode for a graphics_scale one
         check(!l.get(0).hasResolution() && l.get(0).resolutionEnv("1920x1080").isEmpty(), "no column: no Game resolution");
-        Profile win = Profile.parse("040074A01BF12000\tD\t0\tx\t\t\t\t\t\twindow").get(0);
+        Profile win = Profile.parse("010074A01BF12000\tD\t0\tx\t\t\t\t\t\twindow").get(0);
+        Profile win2 = Profile.parse("040074A01BF12000\tD\t0\tx\t\t\t\t\t\twindow").get(0);   // GANUPI: a Switch 2 game draws for its handheld screen
+        check(!win2.hasResolution() && win2.resolutionEnv("1280x720").equals(List.of("DM_WINDOW_SIZE=1920x1080"))
+                && win2.resolutionEnv("original").equals(List.of("DM_WINDOW_SIZE=1920x1080")), "window_fn on a Switch 2 game: 1920x1080: " + win2.resolutionEnv("1280x720"));
         check(win.hasResolution() && win.resolutionEnv("1280x720").equals(List.of("DM_WINDOW_SIZE=1280x720"))
                 && win.resolutionEnv("original").equals(List.of("DM_WINDOW_SIZE=original")), "window_fn: DM_WINDOW_SIZE as before: " + win.resolutionEnv("original"));
         Profile sc = Profile.parse("0100C3F00006E000\tM\t0\tx\t\t\t\t\t\tscale:1920x1080=0/handheld,1280x720=2/handheld").get(0);

@@ -1353,6 +1353,7 @@ NVN(nvnCommandBufferResolveDepthBuffer, void, NVNcommandBuffer *c) { (void)c; st
 // depth-stencil state still does. The host does no ZCull, so there is nothing to set (Donkey Kong Bananza: EQUAL, 0xff)
 NVN_NOPROTO(nvnCommandBufferSetStencilCullCriteria, void, NVNcommandBuffer *c, int func, int ref) { (void)c; (void)func; (void)ref; }
 static _Atomic uint64_t g_sync_ns;
+__attribute__((weak)) uint64_t mtl_fence_queued(void) { return UINT64_MAX; }   // GANUPI: the newest fence whose submission is on the GPU's queue (the Vulkan replay: vka_fence_queued); elsewhere every fence
 // SyncWait's answers by kind, and QueueFinish calls, for diagnostics (vka_draw.c, DM_VK_DISP_OBJ): [0] already signaled, [1] satisfied after a wait, [2] timed out on a fenced
 // sync, [3] a sync never fenced (already signaled at once), [4] QueueFinish   // PEANUTS(upstream-candidate)
 _Atomic uint64_t nvn_sync_wait_n[5];
@@ -1363,7 +1364,27 @@ NVN(nvnSyncWait, NVNsyncWaitResult, const NVNsync *s, uint64_t timeout) {
     if (o->fenced == 3) return nvn_gl_sync_wait(o->fence, timeout) ? NVN_SYNC_WAIT_RESULT_CONDITION_SATISFIED : NVN_SYNC_WAIT_RESULT_TIMEOUT_EXPIRED;   // PEANUTS: a GL fence (GL interop)
     int (*w)(uint64_t, uint64_t) = o->fenced == 2 ? mtl_wait_acq : mtl_wait;
     if (w(o->fence, 0)) { atomic_fetch_add_explicit(&nvn_sync_wait_n[0], 1, memory_order_relaxed); return NVN_SYNC_WAIT_RESULT_ALREADY_SIGNALED; }
-    uint64_t t0 = now_ns(); int ok = w(o->fence, timeout); atomic_fetch_add(&g_sync_ns, now_ns() - t0);   // the frame's blocked SyncWait time (@sync_ms)
+    // GANUPI: DM_NVN_SYNC_LAG=1 (live): a blocking wait on a queue fence is answered once the fence this path waited on before it has completed, so the game records its
+    // next frame while the GPU runs this one (Donkey Kong Bananza waits for the last frame's main submission before it records: recording and GPU time added up, 24 ms a
+    // frame with neither the replay thread nor the GPU full). The GPU is still never more than one such fence behind. Off (unset, 0): the fence itself, as before
+    static _Atomic uint64_t lag_prev;
+    uint64_t wf = o->fence;
+    if (o->fenced == 1 && timeout) {
+        const char *lg = getenv("DM_NVN_SYNC_LAG");
+        if (lg && *lg == '1') {
+            uint64_t p = atomic_exchange_explicit(&lag_prev, o->fence, memory_order_relaxed);
+            static _Atomic int said; if (!atomic_exchange(&said, 1)) LOG("[nvn] SyncWait: a blocking wait is answered at the fence waited on before it (DM_NVN_SYNC_LAG=1)");
+            // The game reuses a frame's command memory once its wait ends, so the fence's own submission must have been read to its end and handed to the queue first
+            // (without this: "command record of size 0 ... the list is cut here" and a crash while a level loaded)
+            if (p && p < o->fence) {
+                uint64_t q0 = now_ns();
+                while (mtl_fence_queued() < o->fence && now_ns() - q0 < timeout) { struct timespec ts = {0, 100000}; nanosleep(&ts, NULL); }
+                if (mtl_fence_queued() >= o->fence) wf = p;
+                atomic_fetch_add(&g_sync_ns, now_ns() - q0);
+            }
+        } else atomic_store_explicit(&lag_prev, 0, memory_order_relaxed);
+    }
+    uint64_t t0 = now_ns(); int ok = w(wf, timeout); atomic_fetch_add(&g_sync_ns, now_ns() - t0);   // the frame's blocked SyncWait time (@sync_ms)
     atomic_fetch_add_explicit(&nvn_sync_wait_n[ok ? 1 : 2], 1, memory_order_relaxed);
     return ok ? NVN_SYNC_WAIT_RESULT_CONDITION_SATISFIED : NVN_SYNC_WAIT_RESULT_TIMEOUT_EXPIRED;
 }
@@ -2752,7 +2773,15 @@ static void fstep_tick(const win_t *o, int c) {
 // texture is reported once and the whole texture shown, as before the layer crop was read here. lc receives the layer crop
 void dm_vi_layer_crop(int c[4]);   // hle_vi.c: x, y, w, h the game last cropped its layer to (all 0 = none)
 static const int *present_crop(const int win[4], int tw, int th, int lc[4]) {
-    if (win[2] || win[3]) return win;   // the window's own crop (present_crop_rect checks it)
+    if (win[2] || win[3]) {
+        // GANUPI: a crop past the window texture shows the whole texture. Donkey Kong Bananza as a handheld crops to its screen's 1920x1080 whatever the window size
+        // the host gave it (DM_WINDOW_SIZE=1280x720): the present read past the texture and smeared its last column and row over a third of the screen
+        if (win[0] < 0 || win[1] < 0 || win[0] + win[2] > tw || win[1] + win[3] > th) {
+            static int once; if (!once++) LOG("[nvn] window crop %d,%d %dx%d does not fit the window texture %dx%d: the present shows the whole texture", win[0], win[1], win[2], win[3], tw, th);
+            lc[0] = lc[1] = lc[2] = lc[3] = 0; return lc;
+        }
+        return win;   // the window's own crop (present_crop_rect checks it)
+    }
     dm_vi_layer_crop(lc);
     if (!lc[2] || !lc[3]) return win;   // no layer crop either: the whole texture
     if (lc[0] + lc[2] > tw || lc[1] + lc[3] > th) {

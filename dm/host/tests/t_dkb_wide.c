@@ -227,6 +227,8 @@ static void pane_check(int which) {   // 0..5 nothing changes; 6..9 the shapes n
       x = mk("P_Bg_04", NULL, 0, 30, 1920, 1080); sized(x, "pic1"); assert(h_of(x) == 1080);                // off the centre
       x = mk("P_Bg_05", NULL, 0, 0, 1920, NAN); sized(x, "pic1"); assert(isnan(h_of(x)));
       x = mk("P_Fade_00", NULL, 1, -1, 1922, 1078); sized(x, "pic1"); assert(near(h_of(x), (float)(1078 * k)));   // within the tolerance
+      x = mk("P_WipeVoid_00", NULL, 0, -6, 1920, 1080); sized(x, "pic1"); assert(near(h_of(x), (float)(1080 * k)));   // GANUPI: a little off the centre line
+      x = mk("P_BlackBlur_00", NULL, 359, 12, 2100, 1080); sized(x, "pic1"); assert(near(h_of(x), (float)(1080 * k)));   // GANUPI: wider than the layout, moved sideways
       uint64_t r[31] = {0}; r[19] = A(x); callbacks[OBS_DKB_WIDE](r, 2 << 5); r[19] = 0; r[23] = A(x); callbacks[OBS_DKB_WIDE](r, 2 << 5);   // no record, no pane
       r[19] = A(x) + 1; callbacks[OBS_DKB_WIDE](r, 2 << 5);
       assert(near(h_of(x), (float)(1078 * k))); }

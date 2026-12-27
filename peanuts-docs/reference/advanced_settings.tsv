@@ -194,6 +194,7 @@ DM_NVN_SHDUMP	developer	Diagnostics			text			both
 DM_NVN_SHDUMP_DIR	developer	Diagnostics			text			both						
 DM_NVN_SHMAP	internal	Diagnostics			text			both						Mac or iOS only
 DM_NVN_SHOT	developer	Diagnostics			text			both						
+DM_NVN_SYNC_LAG	developer	Graphics			text			both						
 DM_NVN_TEXINFO	developer	Diagnostics			text			both						
 DM_NVN_TEXPOOL_RANGE	developer	Memory			text			both						
 DM_NVN_TSV	developer	Diagnostics			text			both						
@@ -274,6 +275,7 @@ DM_REWRITE_J	developer	Game			text			both
 DM_REWRITE_NATIVE	developer	Game			text			both						
 DM_REWRITE_NATIVE_CACHE	internal	Game			text			both						PC-only compile cache of the rewriter library [PEANUTS]
 DM_ROMFS	internal	Diagnostics			text			both						Mac or iOS only
+DM_ROMFS_EDITS	developer	Diagnostics			text			both						
 DM_ROMFS_OVERLAY	developer	Diagnostics			text			both						
 DM_ROMFS_PROGRAM_<n>	internal	Diagnostics			text			both						numbered family
 DM_ROMFS_SUBST	developer	Diagnostics			text			both						

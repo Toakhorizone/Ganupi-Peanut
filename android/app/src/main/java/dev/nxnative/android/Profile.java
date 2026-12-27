@@ -198,7 +198,10 @@ final class Profile {
     String romfsChecks = "";   // game.tsv romfs_check rows (build.gradle romfsChecksOf): "<path>|<line>|<expected or main>", ';' between them (RomfsCheck)
 
     /** Whether Game resolution does something for this game (its profile has window_fn or graphics_scale rows) */
-    boolean hasResolution() { return resolution.equals("window") || resolution.startsWith("scale:"); }
+    boolean hasResolution() { return resolution.equals("window") && !handheldWindow() || resolution.startsWith("scale:"); }
+    /** GANUPI: a Switch 2 game with window_fn rows: as a handheld it draws for its own 1920x1080 screen whatever window the host gives it (Donkey Kong Bananza with
+     *  1280x720 showed the upper left two thirds of its picture), so its window is that size and Game resolution is no choice for it */
+    boolean handheldWindow() { return resolution.equals("window") && switch2(titleId); }
 
     /**
      * The host's environment lines for a Game resolution choice (Prefs.WINDOWS: "original", "2560x1440", "1920x1080", "1280x720", "960x540", "848x480"): DM_WINDOW_SIZE=&lt;choice&gt; for a game with
@@ -209,7 +212,7 @@ final class Profile {
      */
     List<String> resolutionEnv(String choice) {
         List<String> env = new ArrayList<>();
-        if (resolution.equals("window")) env.add("DM_WINDOW_SIZE=" + choice);
+        if (resolution.equals("window")) env.add("DM_WINDOW_SIZE=" + (handheldWindow() ? "1920x1080" : choice));   // GANUPI: handheldWindow
         else {
             int[] m = scaleRow(choice);
             if (m != null) { env.add("DM_GRAPHICS_SCALE=" + m[0]); env.add("DM_OPMODE=" + m[1]); }

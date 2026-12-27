@@ -97,6 +97,7 @@ static void hud(uint64_t dinfo) {
 #define LAY_W 1920.0f
 #define LAY_H 1080.0f
 enum { P_LINK = 0x18, P_HEAD = 0x20, P_TX = 0x30, P_TY = 0x34, P_W = 0x50, P_H = 0x54, P_FLAGS = 0x58, P_NAME = 0xb0, PANE_DIRTY = 0x10, LAYOUT_ROOT = 0x18,
+       TALL_OFF = 24,   // GANUPI: how far from the centre line a full-height picture may sit and still be made taller: the layer list's wipe and dark sheets sit 6 units low, a backdrop 2100 wide 12 high
        EDGE_LEAST = 120, EDGE_DEPTH = 48, EDGE_PANES = 8192, EDGE_MOVES = 512, EDGE_ROOTS = 256 };
 typedef struct { uint64_t parent, head_prev, first; float t[3], r[3], s[2], size[2]; uint8_t fl[4]; } pane_t;   // a pane from +0x18 to +0x5c
 _Static_assert(offsetof(pane_t, t) == P_TX - P_LINK && offsetof(pane_t, size) == P_W - P_LINK && offsetof(pane_t, fl) == P_FLAGS - P_LINK, "pane offsets");
@@ -149,10 +150,20 @@ static void pane_tall(uint64_t pane, uint64_t rec) {
     if (!k || !pane || !rec || (pane & 3) || (rec & 3)) return;
     char tag[4];
     float size[2], translate[2];
-    if (plat_mem_read(rec, tag, sizeof tag) || memcmp(tag, "pic1", sizeof tag) ||
-        plat_mem_read(pane + P_W, size, sizeof size) || plat_mem_read(pane + P_TX, translate, sizeof translate)) return;
+    if (plat_mem_read(rec, tag, sizeof tag) || plat_mem_read(pane + P_W, size, sizeof size) || plat_mem_read(pane + P_TX, translate, sizeof translate)) return;
+    if (memcmp(tag, "pic1", sizeof tag)) {
+        if (pane_mode() == 2 && size[0] >= 600 && size[1] >= 900) {
+            char name[25]; pane_name(pane, name);
+            for (int i = 0; i < 4; i++) if (tag[i] < 0x20 || tag[i] > 0x7e) tag[i] = '?';
+            LOG("dkb wide: large pane \"%s\" %.4s %gx%g at %g,%g left as authored", name, tag, (double)size[0], (double)size[1], (double)translate[0], (double)translate[1]);
+        }
+        return;
+    }
     float w = size[0], h = size[1], tx = translate[0], ty = translate[1];
-    if (!(fabsf(w - LAY_W) <= 4 && fabsf(h - LAY_H) <= 4 && fabsf(tx) <= 2 && fabsf(ty) <= 2)) return;   // (also leaves NaN)
+    if (!(w >= LAY_W - 4 && w <= 2 * LAY_W && fabsf(h - LAY_H) <= 4 && fabsf(tx) <= LAY_W / 2 && fabsf(ty) <= TALL_OFF)) {   // (also leaves NaN) GANUPI: a little off the centre too (TALL_OFF)
+        if (pane_mode() == 2 && w >= 600 && h >= 900) { char name[25]; pane_name(pane, name); LOG("dkb wide: large pane \"%s\" %.4s %gx%g at %g,%g left as authored", name, tag, (double)w, (double)h, (double)tx, (double)ty); }
+        return;
+    }
     float nh = (float)(h * k);
     if (plat_mem_write(pane + P_H, &nh, sizeof nh)) {
         static _Atomic unsigned failed;
