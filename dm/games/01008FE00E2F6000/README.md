@@ -79,3 +79,11 @@ resolved the observed crackling.
 - The memory layout remains the survey's estimate.
 - Independent on-device shader rebuilding is untested.
 - macOS and iOS have not been tested.
+
+<!-- GANUPI begin: picture shapes -->
+## Picture shapes (Android)
+
+Game settings > Display offers **Fill the screen** on 46 `aspect_plan` rows; `game.tsv` tells what they do. The app calls it untested: no battle was seen with it.
+
+Seen on a Lenovo TB323FU (3040x1904, 1.6:1) on 2026-12-28: language choice, notices, the save list, the settings page and the title scene with Luffy over the whole screen, the 3D in its right shape. The run stopped at the publisher's licence agreement, which is the player's to accept. Open: story, battles, and a screen wider than 16:9.
+<!-- GANUPI end -->

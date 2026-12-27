@@ -38,3 +38,56 @@ shader_note	23250 shaders shared by v0 and v1179648
 fps_limit_present	1
 fps_limit_min	30
 fps_modes	30,60
+
+# ---- Picture shape ----
+# GANUPI begin: picture shapes (aspect_plan, dm/host/aspect_plan.h): Game settings > Display > Fill
+# 1) The game's 16/9: one float of its constants and eight places that load it as a number
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	ratio_f32	m0x15eeef8	398ee33f
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	ratio_movz	m0xdbe40	29c79152
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	ratio_movk	m0xdbe44	69fca772
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	ratio_movz	m0xe38d4	28c79152
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	ratio_movk	m0xe38d8	68fca772
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	ratio_movz	m0xe3d2c	28c79152
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	ratio_movk	m0xe3d30	68fca772
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	ratio_movz	m0xe89d0	28c79152
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	ratio_movk	m0xe89d4	68fca772
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	ratio_movz	m0x24cf50	29c79152
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	ratio_movk	m0x24cf54	69fca772
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	ratio_movz	m0x24d18c	28c79152
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	ratio_movk	m0x24d190	68fca772
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	ratio_movz	m0x251da8	28c79152
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	ratio_movk	m0x251dac	68fca772
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	ratio_movz	m0x25279c	29c79152
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	ratio_movk	m0x2527a0	69fca772
+# 2) The function that gives the shape of a viewport (its width over its height, main+0x249cc0), written again as a loop so that its result can be multiplied by the
+#    screen's shape over 16:9; with no viewport found it gives the screen's shape
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	code_080c40b9	m0x249cc0	094440b9
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	code_09400091	m0x249cc4	080c40b9
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	code_cb008052	m0x249cc8	ea030032
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	code_2a3540b9	m0x249ccc	4921c91a
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	code_0a25ca1a	m0x249cd0	1f01096a
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	code_8a000036	m0x249cd4	a0000054
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	code_2a0140b9	m0x249cd8	09400091
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	code_5f01016b	m0x249cdc	2b0140b9
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	code_00010054	m0x249ce0	7f01016b
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	code_29e10091	m0x249ce4	a0050054
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	code_6b050071	m0x249ce8	097c40b9
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	code_01ffff54	m0x249cec	4921c91a
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	shape_movz_8	m0x249cf0	1f01096a
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	shape_movk_8	m0x249cf4	a0000054
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	code_0001271e	m0x249cf8	09200191
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	code_c0035fd6	m0x249cfc	2a0140b9
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	code_2085432d	m0x249d00	5f01016b
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	code_21d8215e	m0x249d04	a0040054
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	code_00d8215e	m0x249d08	09b440b9
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	code_0018211e	m0x249d0c	ea030032
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	shape_movz_8	m0x249d10	4921c91a
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	shape_movk_8	m0x249d14	1f01096a
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	code_0101271e	m0x249d18	a0000054
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	code_0008211e	m0x249d1c	09000291
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	code_28c79152	m0x249d20	2b0140b9
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	code_68fca772	m0x249d24	7f01016b
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	code_0101271e	m0x249d28	80030054
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	code_0018211e	m0x249d2c	09ec40b9
+aspect_plan	033ac7a47cbe4097a9f7d5af316aa585	code_c0035fd6	m0x249d30	4921c91a
+# GANUPI end
