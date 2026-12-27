@@ -228,8 +228,11 @@ int vka_dlss_run(VkCommandBuffer cb, const p_dlss *o, int mode, vka_img *s, uint
         how = "FSR 1 EASU + RCAS";
     }
     {   // RCAS on the scene colour (tonemapped), the tonemap undone, sRGB-encoded for an sRGB output
-        struct { uint32_t con0[4]; int32_t size[2], itm, enc; int32_t pad[24]; } pr = {{fbits(sharp), 0, 0, 0}, {ow, oh}, 1, enc, {0}};
-        VkImageView in[4] = {D.e.view}; VkSampler sm[4] = {D.ns}; dpass(cb, P_RCAS, in, sm, D.r.view, VK_NULL_HANDLE, &pr, ow, oh);
+        // GANUPI: the output's alpha is the input's (DM_VK_DLSS_ALPHA=0: 1, as before)
+        float tw = (float)(s->w >> sl ? s->w >> sl : 1), th = (float)(s->h >> sl ? s->h >> sl : 1);
+        struct { uint32_t con0[4]; int32_t size[2], itm, enc; float arect[4]; int32_t alpha; int32_t pad[19]; } pr = {{fbits(sharp), 0, 0, 0}, {ow, oh}, 1, enc,
+            {(float)sx / tw, (float)sy / th, (float)iw / tw, (float)ih / th}, VKA_ENV("DM_VK_DLSS_ALPHA", 1) != 0, {0}};
+        VkImageView in[4] = {D.e.view, cv}; VkSampler sm[4] = {D.ns, D.ls}; dpass(cb, P_RCAS, in, sm, D.r.view, VK_NULL_HANDLE, &pr, ow, oh);
     }
     VkImageBlit bl = {{VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {{0, 0, 0}, {ow, oh, 1}}, {VK_IMAGE_ASPECT_COLOR_BIT, dl, 0, 1}, {{dx, dy, 0}, {dx + ow, dy + oh, 1}}};
     vk.vkCmdBlitImage(cb, D.r.img, VK_IMAGE_LAYOUT_GENERAL, d->img, VK_IMAGE_LAYOUT_GENERAL, 1, &bl, VK_FILTER_NEAREST);
