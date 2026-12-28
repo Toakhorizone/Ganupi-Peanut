@@ -6,8 +6,10 @@ What each version of Ganupi Native brought. APKs: [releases page](https://github
 
 **Fixes**
 - Luigi's Mansion 3 holds its frame rate: a steady 30 at a cap of 30 (60 shown with frame generation), where it fell to 24 to 28, and 60 at a cap of 60.
-- Mario Kart World: a precaution against the game closing by itself (Turnip drivers). The cause is not found yet.
 - Home: the clock and the buttons at the top stay in place, as far from the top edge as from the side.
+
+**Known**
+- Mario Kart World can still close by itself, rarely, with Turnip drivers: the GPU recovers from a fault, but the driver reports it as lost.
 
 ## 1.4.1 (2026-12-28)
 
