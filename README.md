@@ -185,7 +185,7 @@ Ganupi Native builds the games of Peanuts Native's list, and more. Games in [Opt
 - **In the list, no run on Ganupi's tablet recorded:** DOOM Eternal, Hyrule Warriors: Definitive Edition, NieR:Automata The End of YoRHa Edition, Persona 5 Royal (Asia),
   Stardew Valley, Super Mario Party Jamboree.
 
-**Added since then, not in a release yet:** Mario & Sonic at the Olympic Games Tokyo 2020, run on Ganupi's tablet.
+**Added in Ganupi Native 1.4.1:** Mario & Sonic at the Olympic Games Tokyo 2020, run on Ganupi's tablet.
 
 What each version brought: [CHANGELOG.md](CHANGELOG.md).
 

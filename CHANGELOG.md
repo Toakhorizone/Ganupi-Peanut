@@ -2,7 +2,7 @@
 
 What each version of Ganupi Native brought. APKs: [releases page](https://github.com/Toakhorizone/Ganupi-Peanut/releases).
 
-## Next (not released yet)
+## 1.4.1 (2026-12-28)
 
 **One more game**
 - Mario & Sonic at the Olympic Games Tokyo 2020 (1.0.1): title, menus, 100m and Dream Racing at 60 fps. The other events and Story Mode are not tested.
@@ -13,7 +13,11 @@ What each version of Ganupi Native brought. APKs: [releases page](https://github
 
 **Fill the screen in more games**
 - Mario & Sonic at the Olympic Games Tokyo 2020, Gundam SEED Battle Destiny and Monster Hunter Rise: menus and 3D. Not tried yet in later Gundam missions or on a hunt.
-- One Piece: Pirate Warriors 4: menus and title; not tried in a battle yet.
+- One Piece: Pirate Warriors 4: menus and title; not tried in a battle yet, so the app marks it Untested.
+
+**Known**
+- Measured on a Lenovo TB323FU (Snapdragon 8 Elite Gen 5) alone.
+- A Sonic X Shadow Generations `.nup` whose base is the Sonic Generations part stops a few seconds after the start: make the file again from the dump.
 
 ## 1.4 (2026-12-28)
 
