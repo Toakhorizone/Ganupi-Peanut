@@ -32,6 +32,7 @@ A `.nup` or a dump folder of 1.0.0 is the same build and is taken too.
 | `graphics_scale` rows | `game.tsv` | the 3D scenes' size follows the operation mode and the Switch 2 graphics scale, not the window: 1080p is handheld scale 0, 720p handheld scale 2, 1440p and Original the console's scale 1 (2048x1152) |
 
 | `option DM_VK_EVENT_PASS` | `game.tsv` | always on: [GPU waits](#gpu-waits) |
+| `option DM_VK_TU_NOLRZFC` | `game.tsv` | always on, a precaution: [Random GPU stops](#random-gpu-stops) |
 | `aspect` rows, `obs` rows | `game.tsv`, [`patches.tsv`](patches.tsv) | [Fill and Aspect ratio](#fill-and-aspect-ratio) |
 
 Left out of upstream's profile, because it is 1.8.0's addresses: the 30 / 20 fps cap through the framework's step count (`fps_steps`).
@@ -39,6 +40,12 @@ Left out of upstream's profile, because it is 1.8.0's addresses: the 30 / 20 fps
 ## GPU waits
 
 The game's queues wait for each other with events and syncs. Honoured, a race stopped the GPU 45 s in (submission answered with -4), as upstream saw on 1.8.0 with Turnip V39, and the replay made 9 submissions a frame instead of 4. With `DM_VK_EVENT_PASS` the replay runs the queues' work in the order the game submitted it, and waits that name work already recorded pass. The launcher sets it for this game always (`Profile.ALWAYS_ON`): there is no row in the settings.
+
+## Random GPU stops
+
+Open. On 2026-12-28 the game closed by itself in 3 of 5 sessions on the Lenovo TB323FU (Adreno 840, Turnip 27.0.0-devel): the device was lost (-4) at frames 322, 3846 and 11085. Each time it was the first large submission of a frame (1255 to 2299 draws), 4 to 8 ms after its first part went to the queue; in the last two no pipeline was being compiled. Test runs afterwards, a Grand Prix race and Free Roam at 60 and 120 Hz, never lost it, so the cause is not known and no fix could be proven.
+
+`DM_VK_TU_NOLRZFC` is on as a precaution: Turnip's fast clear of the low-resolution depth buffer is what stops Gundam SEED Battle Destiny ([rendering.md](../../../peanuts-docs/reference/rendering.md), "Turnip hangs in the first pass over a new shadow map"). It costs nothing here: GPU 10.4 to 10.9 ms a frame with it, 10.6 to 11.1 without, 60 fps in both. If the game still closes, look for `GPU hang` in its log and try `TU_DEBUG=nolrz`, then `TU_DEBUG=sysmem`.
 
 ## Fill and Aspect ratio
 

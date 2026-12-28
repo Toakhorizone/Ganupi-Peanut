@@ -1591,7 +1591,7 @@ Profile keys (`game.tsv`) whose value changes what the host does, set away from 
 
 Each profile row that sets a host switch for its game, and each patch of a profile's code, is the player's choice or an enhancement, or a **repair**: it works around a problem of the host, the graphics replay, the translator or the rewriter, and is debt until the core work in its last column lands (peanuts-docs/project/ARCHITECTURE.md, P2 and P3). A patch may also be **compat**: it works around the game's own defect, which no host work retires; its evidence does not depend on the host, and it is listed apart. From `OPTION_LEDGER` and `PATCH_LEDGER` in `docs_patches.py`; `peanuts/scripts/game_levels.py` counts them.
 
-### Option rows: 23 choice, 10 repair
+### Option rows: 23 choice, 11 repair
 
 `option` rows of a `DM_` switch, and `recommend` rows of a setting that is one (`pso_async`).
 
@@ -1630,6 +1630,7 @@ Each profile row that sets a host switch for its game, and each patch of a profi
 | [Donkey Kong Bananza](../../dm/games/040074A01BF12000/README.md) | `DM_DKB_LIGHTEST` | choice | Picture detail, Lightest: the same with no sun shadow passes at all and a quarter of the distances | a player option, off by default: the sun's shadows and more of the far picture for power; in the mine at 60 fps the GPU is busy 49 to 57 % of the time instead of 57 to 74 % (the same run) | — |
 | [Donkey Kong Bananza](../../dm/games/040074A01BF12000/README.md) | `DM_NVN_SYNC_LAG` | choice | Record ahead of the GPU: the game's blocking nvnSyncWait on a queue fence is answered once the fence it waited on before has completed (hle_nvn.c, DM_NVN_SYNC_LAG=1) | a player option, off by default: the game waits for the last frame's main submission before it records the next, so recording and GPU time add up; one fence late, 55.4 to 60.0 fps at the Canyon Layer's start, but the game reuses data the GPU still reads in place: the giraffe statue and DK were dark in 2 of 12 screenshots (none of 12 with it off) | — |
 | [Mario Kart World](../../dm/games/0400C3F00006E000/README.md) | `DM_VK_EVENT_PASS` | repair | the replay passes every GPU event and sync wait across the game's queues, in the order it submitted them (vka_worker.c qs_on, DM_VK_EVENT_PASS=1) | honoured, a race of 1.0.0 lost the device 45 s in on the Lenovo TB323FU (Adreno 840, Turnip 27.0.0-R4), at a compute-only part of queue 6 and the next part of queue 1, as 1.8.0 did on Turnip V39; passed, 7 min of a race ran at 55 to 60 fps with no loss, and the replay makes 4 submissions a frame instead of 9 | the access that faults with the waits honoured is found and mended in the replay (nvn-objects.md, "Lost device on Turnip V39 with waits on"), and a cut submission costs about what a whole one does |
+| [Mario Kart World](../../dm/games/0400C3F00006E000/README.md) | `DM_VK_TU_NOLRZFC` | repair | TU_DEBUG=nolrzfc for Turnip: its low-resolution depth buffer cleared in full, without the fast clear (GameActivity.settingsEnv; vka_dev.c logs it) | a precaution, not proven: the device was lost at random in 3 of 5 sessions on the Lenovo TB323FU (Adreno 840, Turnip 27.0.0-devel, 2026-12-28), never in the test runs with or without it; no cost measured | the cause of the random losses is found and mended, or shown to be another |
 
 ### Profile code: 42 enhance, 1 repair
 
