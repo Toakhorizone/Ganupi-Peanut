@@ -479,21 +479,35 @@ public final class Library {
         frame.addView(bar, lp);
         View b = bar;
         Runnable place = () -> {
-            android.view.WindowInsets in = b.getRootWindowInsets();
-            android.graphics.Insets i = in == null ? android.graphics.Insets.NONE : in.getInsets(android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout());
+            android.graphics.Insets i = corner(b);
             FrameLayout.LayoutParams l = (FrameLayout.LayoutParams) b.getLayoutParams();
-            l.topMargin = i.top + PUi.dp(c, CORNER);   // GANUPI: as far from the top as from the right edge (owner 2026-12-20)
-            l.rightMargin = i.right + PUi.dp(c, CORNER);
+            if (l.topMargin == i.top && l.rightMargin == i.right) return;
+            l.topMargin = i.top;   // GANUPI: as far from the top as from the right edge (owner 2026-12-20)
+            l.rightMargin = i.right;
             b.setLayoutParams(l);
         };
         place.run();
         bar.post(place);
+        bar.addOnLayoutChangeListener((v, a1, a2, a3, a4, a5, a6, a7, a8) -> b.post(place));   // the screen turned
         clock(frame, b);
     }
 
     private static final String CLOCK_TAG = "ganupi.homeclock";
     /** GANUPI: Home's corners: the bar of buttons this far from the top and from the right edge, the clock's digits as far from the top as from the left */
     private static final int CORNER = 16;
+
+    /**
+     * GANUPI: how far Home's corners are in from the screen's edges: the same 16 dp above and beside. On its side the screen has no bars (SystemBars hides
+     * them), but they go a moment after the window comes: placed in that moment, the clock and the buttons stood a status bar lower (55 dp over them, 16
+     * beside) until the next layout. So the bars do not count there, only a cutout does; upright they show, and count
+     */
+    private static android.graphics.Insets corner(View v) {
+        android.view.WindowInsets in = v.getRootWindowInsets();
+        boolean wide = v.getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+        int kinds = android.view.WindowInsets.Type.displayCutout() | (wide ? 0 : android.view.WindowInsets.Type.systemBars()), e = PUi.dp(v.getContext(), CORNER);
+        android.graphics.Insets i = in == null ? android.graphics.Insets.NONE : in.getInsetsIgnoringVisibility(kinds);
+        return android.graphics.Insets.of(i.left + e, i.top + e, i.right + e, i.bottom + e);
+    }
 
     /**
      * GANUPI: the time and the date in the screen's top left corner, as a console's home: level with the bar of buttons at the top right (the same 16 dp
@@ -533,15 +547,14 @@ public final class Library {
         box.addView(scanMark(c), PUi.wrap());
         frame.addView(box, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START));
         Runnable place = () -> {
-            android.view.WindowInsets in = box.getRootWindowInsets();
-            android.graphics.Insets i = in == null ? android.graphics.Insets.NONE : in.getInsets(android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout());
+            android.graphics.Insets i = corner(box);
             FrameLayout.LayoutParams l = (FrameLayout.LayoutParams) box.getLayoutParams();
             // GANUPI: level with the bar (its top, its height, the digits in its middle as the icons are), and as far in from the left as the digits are
             // under the screen's top: the same room above and beside them
             int h = bar.getHeight();
             android.graphics.Rect d = new android.graphics.Rect();
             time.getPaint().getTextBounds("0", 0, 1, d);
-            int top = i.top + PUi.dp(c, CORNER), left = i.left + PUi.dp(c, CORNER) + Math.max(0, (h - d.height()) / 2) - d.left;   // d.left: the digit's own side bearing
+            int top = i.top, left = i.left + Math.max(0, (h - d.height()) / 2) - d.left;   // d.left: the digit's own side bearing
             if (l.topMargin != top || l.leftMargin != left || (h > 0 && l.height != h)) {
                 l.topMargin = top; l.leftMargin = left; if (h > 0) l.height = h;
                 box.setLayoutParams(l);
