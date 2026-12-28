@@ -2,6 +2,11 @@
 
 What each version of Ganupi Native brought. APKs: [releases page](https://github.com/Toakhorizone/Ganupi-Peanut/releases).
 
+## Next (not released yet)
+
+**Fixes**
+- Luigi's Mansion 3 holds its frame rate: a steady 30 at a cap of 30 (60 shown with frame generation), where it fell to 24 to 28, and 60 at a cap of 60.
+
 ## 1.4.1 (2026-12-28)
 
 **One more game**

@@ -789,7 +789,7 @@ Most service calls can be found before they crash, before the first boot or the 
 
 - **Symptom:** SIGSEGV in `android::Surface::getQueuedFrameNumber` under `nn::vi::GetLatestFrameNumber`.
 - **Cause:** Unreal paces frames by the layer's frame number (`main+0x10140e8`); the SDK reads the vi service's surface, which the host never made.
-- **Fix:** `hle_vi.c` answers with the frames presented so far; `ListFrameHistory` returns no entries.
+- **Fix:** `hle_vi.c` answers with the frames presented so far; `ListFrameHistory` returns the last 8 presents, which Unreal Engine 5 takes its flips from. A caller that asks for one entry gets none: [Luigi's Mansion 3](../../dm/games/0100DCA0064A6000/README.md#frame-rate) sleeps 1/60 s at a time until that one frame is shown, on nearly every frame here.
 - **Found on:** [Octopath Traveler 0](../../dm/games/01005270232F2000/README.md).
 
 ### Default display panel identifier

@@ -81,6 +81,11 @@ static uint64_t vfh_ticks(uint64_t ns) { return dm_sdk_ounce() ? ns / 32 : ns * 
 HLE_FORCE("_ZN2nn2vi16ListFrameHistoryEPNS0_9FrameInfoEiPKNS0_5LayerE", "the layer's frame history: the last 8 presents, newest first, shown once the present handed them on", int, h_vi_FrameHist, void *out, int n, const void *layer) {
     (void)layer;
     if (!out || n <= 0) return VFH;
+    // GANUPI: a caller that asks for one entry gets none, as every caller did before the history was made. Next Level Games' render thread (Luigi's Mansion 3 1.4.0, main+0xb7a4f0)
+    // asks for the last frame alone before each present, and sleeps a whole 1/60 s at a time until it is shown. The console shows a frame at the next vsync; here a generated frame, the
+    // panel's own queue and the GPU stand between, so that sleep came on nearly every frame: 24 to 28 frames a second at a cap of 30 with the GPU done after 17 ms. The swap chain's
+    // acquires hold the game back already. Unreal, which needs the history, asks for how many there are and reads them all
+    if (n == 1) return 0;
     uint64_t q, d; mtl_present_progress(&q, &d); (void)q;
     uint64_t gnow = guest_ns(), hnow = now_ns(), latest = dm_nvn_frame_count();
     int k = 0;
