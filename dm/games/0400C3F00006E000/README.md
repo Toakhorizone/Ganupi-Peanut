@@ -43,11 +43,14 @@ The game's queues wait for each other with events and syncs. Honoured, a race st
 
 ## Random GPU stops
 
-The cause of the fault is open; why it closes the game is known. On 2026-12-28 the game closed by itself in 3 of 5 sessions on the Lenovo TB323FU (Adreno 840, Turnip 27.0.0-devel): the device was lost (-4) at frames 322, 3846 and 11085. Repeated trips between Free Roam and the menu bring it back rarely, each time within seconds of confirming "Quit Free Roam": once in 127 trips in one run, not once in 250 in the next.
+The cause of the fault is open; what closes the game was seen once in the driver. On 2026-12-28 the game closed by itself in 3 of 5 sessions on the Lenovo TB323FU (Adreno 840, Turnip 27.0.0-devel): the device was lost (-4) at frames 322, 3846 and 11085. Repeated trips between Free Roam and the menu bring it back rarely, each time within seconds of confirming "Quit Free Roam": once in 127 trips in one run, not once in 250 in the next.
 
 What happens (2026-12-29, a Turnip that reports its submit errors): the GPU faults in one batch, the kernel driver (KGSL) skips that batch and recovers, and answers the next submit once with `EPROTO`. The context is still valid (reset status 0; a lost one gets `EDEADLK`). Turnip takes `EPROTO` for a lost device, so every later call returns -4 and the launcher stops. This is in the driver, not in the replay.
 
-A Turnip that makes the refused call again goes on: with a broken packet put into a submission on purpose, the unchanged behaviour closes the game with the same `EPROTO` and -4, and the changed one played on at 60 fps after each of three. The change gives up after 8 faults in 10 seconds. Drivers without it still close.
+A Turnip that makes the refused call again was tried and is not a proven fix. With a broken packet put into a submission on purpose, the unchanged behaviour closes the game with the same `EPROTO` and -4, and the changed one played on at 60 fps after each of three faults. But:
+
+- A later session with the change (one recovery in 10 minutes) still closed by itself at frame 4149, with no fault made on purpose: `vkWaitSemaphores` returned -4. The driver's own log of it was not read, so whether it was a second fault or another error is not known.
+- The tablet restarted from a kernel panic 39 minutes after four faults made on purpose within 72 s, with the kernel refusing hardware fences before it. Whether those faults, or going on after them, caused it is not known. Do not make faults on purpose without the owner's yes.
 
 Not the cause: `DM_VK_TU_NOLRZFC` and `TU_DEBUG=nolrz` (the game closed with either). `DM_VK_TU_NOLRZFC` is still on; it costs nothing here: GPU 10.4 to 10.9 ms a frame with it, 10.6 to 11.1 without, 60 fps in both.
 

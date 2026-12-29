@@ -9,7 +9,7 @@ What each version of Ganupi Native brought. APKs: [releases page](https://github
 - Home: the clock and the buttons at the top stay in place, as far from the top edge as from the side.
 
 **Known**
-- Mario Kart World can still close by itself, rarely, with Turnip drivers: the GPU recovers from a fault, but the driver reports it as lost.
+- Mario Kart World can still close by itself, rarely, with Turnip drivers, after a GPU fault. The cause is not found yet.
 
 ## 1.4.1 (2026-12-28)
 
