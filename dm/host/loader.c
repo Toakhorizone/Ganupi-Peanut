@@ -140,17 +140,18 @@ int dm_sdk_major(void) {
 
 // Whether the sdk module was built for the Switch 2 ("Ounce"): its file system access log line names the build spec ("FS_ACCESS: { sdk_version: 20.5.19, spec: Ounce }";
 // Switch 1 SDKs say "spec: NX"). The Switch 2's NVN (NVN2) reports another API version (hle_nvn.c nvn_api)
-int dm_sdk_ounce(void) {
-    static int ounce = -1;
-    if (ounce >= 0) return ounce;
-    ounce = 0;
+// GANUPI: asked first by several threads at once (the pipeline prewarm's), so found once and the others wait for it: a caller that saw "not yet known" as no kept that for the
+// whole run (vka_nvn2), and a Switch 2 game's compute then read zero for its group counts (Ocarina of Time: the 3D scene all white)
+static int g_ounce;
+static pthread_once_t g_ounce_once = PTHREAD_ONCE_INIT;
+static void ounce_find(void) {
     for (int i = 0; i < g_nmod; i++) if (!strcmp(g_mod[i].name, "sdk")) {
         const char *b = (const char *)g_mod[i].base + g_mod[i].ro_off, *e = (const char *)g_mod[i].base + g_mod[i].key_page_off;
-        if (memmem(b, (size_t)(e - b), "spec: Ounce", 11)) ounce = 1;
+        if (memmem(b, (size_t)(e - b), "spec: Ounce", 11)) g_ounce = 1;
     }
-    if (ounce) LOG("sdk: built for the Switch 2 (spec: Ounce)");
-    return ounce;
+    if (g_ounce) LOG("sdk: built for the Switch 2 (spec: Ounce)");
 }
+int dm_sdk_ounce(void) { pthread_once(&g_ounce_once, ounce_find); return g_ounce; }
 
 // The constants NVN2's own nvnDeviceGetInteger answers: the driver is compiled into the game's sdk, and its API and GPU code versions move with the SDK (20.5.19: API 231.30, GPU code minor 17;
 // 21.4.4: 231.39 and 20). Games check them: Splatoon Raiders requires minor >= 39 and otherwise creates no graphics system (main+0x31b86b0). The driver's switch over the items loads w0 with the

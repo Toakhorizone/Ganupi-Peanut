@@ -9,9 +9,11 @@
 //      right before main; the plain pack has neither.
 //   7. the offline EOS stand-in is on for a pack whose modules include the EOS SDK (loader.c eos_sdk_in_modules): a refused row that names it, or an NRO exporting
 //      EOS_Platform_Create; a refused row of another SDK does not count.
+//   8. (GANUPI) whether the sdk module is a Switch 2 one, asked first by eight threads at once as the pipeline prewarm's do: each hears yes, never "no" while another looks.
 // make GAME=<id> peanuts-nro (part of peanuts-host). No game files.
 #include "../loader.c"
 #include <assert.h>
+#include <stdatomic.h>
 #include <sys/wait.h>
 
 struct dm_flags g_flag;
@@ -80,6 +82,20 @@ static int load(const char *dir) {
         CHECK(*(uint32_t *)(m->base + 4) == 0x100 && !memcmp(m->base + 0x100, "MOD0", 4), "%s holds its file's bytes", m->name);
     }
     return 0;
+}
+
+// GANUPI: check 8. The spec string stands at the end of 64 MB, so that the look takes long enough for the others to ask meanwhile
+static _Atomic int ounce_gate = 8;
+static void *ounce_ask(void *p) { atomic_fetch_sub(&ounce_gate, 1); while (atomic_load(&ounce_gate) > 0) {} *(int *)p = dm_sdk_ounce(); return NULL; }
+static void ounce_threads(void) {
+    size_t n = 64u << 20; uint8_t *m = calloc(1, n); assert(m); memset(m, 's', n); memcpy(m + n - 64, "spec: Ounce", 11);
+    module_t was = g_mod[0]; int nwas = g_nmod;
+    memset(&g_mod[0], 0, sizeof g_mod[0]); strcpy(g_mod[0].name, "sdk"); g_mod[0].base = m; g_mod[0].key_page_off = n; g_nmod = 1;
+    pthread_t t[8]; int said[8], yes = 0;
+    for (int i = 0; i < 8; i++) { said[i] = -1; assert(!pthread_create(&t[i], NULL, ounce_ask, &said[i])); }
+    for (int i = 0; i < 8; i++) { assert(!pthread_join(t[i], NULL)); yes += said[i] == 1; }
+    CHECK(yes == 8, "eight threads ask at once whether the sdk is a Switch 2 one: %d of 8 hear yes", yes);
+    g_mod[0] = was; g_nmod = nwas; free(m);
 }
 
 int main(int argc, char **argv) {
@@ -164,6 +180,7 @@ int main(int argc, char **argv) {
         waitpid(c, &st, 0);
         CHECK(WIFEXITED(st) && !WEXITSTATUS(st), "the %s run passed (status %#x)", modes[i], st);
     }
+    ounce_threads();
     snprintf(p, sizeof p, "rm -rf '%s' '%s'/../t_peanuts_nroarena.??????", dir, dir); if (system(p)) {}
     printf(failed ? "%d of %d checks FAILED\n" : "all %2$d checks passed\n", failed, checks);
     return failed != 0;

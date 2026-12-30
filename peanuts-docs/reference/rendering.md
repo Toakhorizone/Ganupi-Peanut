@@ -484,6 +484,15 @@ The replay on Metal (`dm/gfx/nvn/nvn_mtl.m`) and the Vulkan and OpenGL layers. E
 - **Open:** a picture whose texture comes back with another shape or as a level of a larger one is still lost. Writing the image back into its storage at the Finalize would cover that too, at the cost of a copy each time. No other game was looked at.
 - **Found on:** [Ocarina of Time](../../dm/games/0400486024DEC000/README.md).
 
+### A Switch 2 game taken for a Switch 1 one in some starts (Android)
+
+- **Symptom:** (Android) in some starts of a Switch 2 game the whole 3D scene is white and the HUD right, for the whole run, over reloads of the save too; the next start may be right (Ocarina of Time, 3 of 14 first starts of test builds on one day).
+- **Cause:** `dm_sdk_ounce` (`loader.c`: is the sdk module a Switch 2 one) kept its answer in one static that it set to 0 before looking for the spec string. The first to ask are the pipeline prewarm's four threads, at once: one that asked while another was looking read that 0 as "no", and `vka_nvn2` kept it for the run. The replay then left NVN2's group counts out of compute's c0 (`DMSH_C0_DISPATCH_NVN2`, c0 + 4). Ocarina's sky light shader `21d9f83e6027c565` divides by its count, read 0, and wrote inf and NaN into the buffer every lit material reads. The gradient slopes were left in the wrong order too (`DM_VK_GRAD_ORDER`).
+- **Proof:** the log line `the slopes of N gradient texture reads put in order` is written for a Switch 2 game only: in the runs whose picture was seen it is there in the right ones and in none of the white ones, though both log `sdk: built for the Switch 2`. In a white run the shader's inputs (sky map, atmosphere table, uniforms, the buffer cleared by the CPU) were the right run's, its output inf and NaN each frame.
+- **Fix:** the look runs under `pthread_once` (`ounce_find`): the first asks, the others wait for the final answer.
+- **Check:** `make GAME=<id> peanuts-nro`, check 8: eight threads ask at once. The code before the fix gave 1 or 2 right answers of 8 in each of three runs on the tablet, the fix 8 of 8 in each of five.
+- **Found on:** [Ocarina of Time](../../dm/games/0400486024DEC000/README.md). Every Switch 2 game could meet it.
+
 ### Transient render targets shared by storage
 
 - **Symptom:** ≈13 MB/frame leak.
