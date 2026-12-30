@@ -16,5 +16,20 @@ int main(void) {
     CHECK(!vkln_keep(1, 0, 1, 1, 0, 1, 1, 8258, 8258), "no storage: goes");
     CHECK(!vkln_keep(1, 1, 1, 2, 0, 1, 1, 8258, 8258), "another texture still holds it: not this object's to keep");
     CHECK(!vkln_keep(1, 1, 1, 1, 1, 1, 1, 8258, 8258), "already lingering");
+    // GANUPI: a picture drawn once (vkln_rest): Ocarina of Time's slope maps, drawn at a tile's load and finalized hundreds of frames later
+    CHECK(vkln_rest(1, 1, 1, 1, 0, 9, 1969, 1384, 1), "a ground tile's map finalized 585 frames after it was drawn: kept until its storage is used again");
+    CHECK(vkln_rest(1, 1, 1, 1, 0, 9, 105, 100, 1), "the first frame that counts");
+    CHECK(!vkln_rest(1, 1, 1, 1, 0, 9, 104, 100, 1), "4 frames after its last write: a target of its frame, two frames of lingering as before");
+    CHECK(!vkln_rest(1, 1, 1, 1, 0, 9, 100, 100, 1), "finalized in the frame that drew it");
+    CHECK(!vkln_rest(1, 1, 1, 1, 0, 9, 99, 100, 1), "the replay ahead of the frame count: not old");
+    CHECK(!vkln_rest(0, 1, 1, 1, 0, 9, 1969, 1384, 1), "DM_VK_TEX_LINGER_ONCE=0: as before");
+    CHECK(!vkln_rest(1, 0, 1, 1, 0, 9, 1969, 1384, 1), "no storage");
+    CHECK(!vkln_rest(1, 1, 0, 1, 0, 9, 1969, 1384, 1), "not drawn by the GPU: its storage makes it again");
+    CHECK(!vkln_rest(1, 1, 1, 2, 0, 9, 1969, 1384, 1), "another texture still holds it");
+    CHECK(!vkln_rest(1, 1, 1, 1, 1, 9, 1969, 1384, 1), "lingering or resting already");
+    CHECK(!vkln_rest(1, 1, 1, 1, 0, 9, 1969, 0, 1), "no GPU write counted");
+    CHECK(vkln_rest(1, 1, 1, 1, 0, 9, 1969, 1384, 2), "drawn in two frames, its levels in the second");
+    CHECK(!vkln_rest(1, 1, 1, 1, 0, 9, 1969, 1384, 3), "a target drawn frame after frame: the game draws it again");
+    CHECK(!vkln_rest(1, 1, 1, 1, 0, 1, 1969, 1384, 1), "one level: a target, not a map");
     printf("%s\n", fails ? "FAILED" : "ok"); return fails != 0;
 }

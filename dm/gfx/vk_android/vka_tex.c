@@ -318,6 +318,15 @@ static vka_img *g_big[64]; static int g_nbig;   // large images (DM_VK_BIGIMG_MB
 static vka_img *g_lrz_prev;   // PEANUTS: the depth image of the last pass that had one (vka_lrz_touch), under g_tmu
 static vka_img *g_linger[32]; static int g_nlinger;   // PEANUTS: GPU-drawn images kept past their last texture object (linger_keep below), under g_tmu
 static void linger_prune_locked(void); static void linger_take(vka_img *im);   // PEANUTS
+// GANUPI: pictures drawn once, kept past their last texture object (rest_keep below), oldest first, under g_tmu. hash: the storage's bytes at that Finalize
+enum { REST_MAX = 256, REST_ONE = 4 << 20, REST_BYTES = 64 << 20 };   // images, bytes of one, bytes of all
+typedef struct { vka_img *im; uint64_t hash, frame; } rest_ent;
+static rest_ent g_rest[REST_MAX]; static int g_nrest; static uint64_t g_rest_b;
+static void rest_forget(vka_img *im) {   // im leaves the list, its reference is the caller's business
+    for (int i = 0; i < g_nrest; i++) if (g_rest[i].im == im) { memmove(&g_rest[i], &g_rest[i + 1], (size_t)(--g_nrest - i) * sizeof *g_rest); g_rest_b -= im->bytes; break; }
+    im->rest = 0;
+}
+static void rest_settle_locked(const tex_t *t, const vka_fmt *f);
 // GANUPI begin: what the GPU wrote through the uncompressed view of a block-compressed texture, kept until that texture gets its image. An engine that compresses a picture on
 // the GPU makes the compressed texture, a second texture object over the same storage (one texel a block), writes that one in a compute pass and finalizes it; the compressed
 // texture can be drawn first many frames later. Its image is made at that first use, and by then the written image had gone with its object (LINGER_FRAMES): it was filled
@@ -347,6 +356,7 @@ static void unref_locked(vka_img *im) {
     if (g_lrz_prev == im) g_lrz_prev = NULL;   // PEANUTS: (vka_lrz_touch)
     if (im->linger) { for (int i = 0; i < g_nlinger; i++) if (g_linger[i] == im) { g_linger[i] = g_linger[--g_nlinger]; break; } im->linger = 0; }   // PEANUTS: (an evicted lingering image)
     if (im->bc_for) bc_hold_forget(im);   // GANUPI
+    if (im->rest) rest_forget(im);   // GANUPI: (an evicted one, or its pool's Finalize)
     map_del_im(im);
     relist_forget_locked(im);   // (its pending remakes: vka_relist.h)
     uint64_t f = vto_retire_fence(im->last_fence, g_recorded_fence);   // PEANUTS: cover recorded uses not represented by the image's last draw
@@ -2766,8 +2776,9 @@ vka_img *vka_tex_get(const tex_t *t, VkCommandBuffer cb) {
         // draws it again, and a large depth buffer is not made twice), but not one whose content came from the storage: the new pool's storage is the new texture's content,
         // and its pages were never protected for that image, so its tracking would not see the CPU's writes there and it kept the old pool's texels (tiles of the scene
         // before; peanuts-docs/reference/nvn-objects.md "An image of a finalized pool taken over with its old content")
+        if (g_nrest && t->mem) rest_settle_locked(t, &f);   // GANUPI: a picture kept past its texture object: still what the storage holds, or gone
         int lk; for (vka_img *o = t->mem ? live_first(t->mem, &lk) : NULL; o && !im; o = live_next(o, t->mem, &lk)) if (same_shape(o, t, &f, 1) && !(o->base && sparse_gpu(t, &f)) && (!img_pool_dead(o) || o->gpu_owned)) {
-            im = o; if (im->linger) linger_take(im); else im->refs++;   // PEANUTS: a lingering image's reference becomes this texture's (linger_keep)
+            im = o; if (im->linger) linger_take(im); else if (im->rest) rest_forget(im); else im->refs++;   // PEANUTS: a lingering image's reference becomes this texture's (linger_keep)   // GANUPI: rest
             int revived = im->pdead;
             if (revived) {
                 im->pdead = 0; im->track = (im->mode == ST_TRACK);
@@ -3175,6 +3186,48 @@ static int linger_keep(vka_img *im, const tex_t *t) {   // the texture object's 
     g_linger[g_nlinger++] = im;
     return 1;
 }
+// GANUPI begin: a picture drawn once outlives its texture object until its storage is used again. Ocarina of Time draws a slope map for each tile of its ground when the tile is
+// loaded, finalizes the texture when the player walks away and, back there, initializes one at the same address and reads it without drawing it: on the Switch the storage still
+// holds the picture. Here the GPU's picture is in the image alone, the storage was never written, and two frames after the Finalize (LINGER_FRAMES) it was gone: the new texture read
+// zeros, a slope of -1 everywhere, and rocks and ground came out white and woven until the next load. An image finalized long after its last GPU write (vkln_rest) now rests in
+// g_rest with its storage's hash. A texture first used over that storage takes it over when it has its shape and nothing wrote there since (rest_changed); anything else over the
+// storage ends it. At most REST_MAX images and REST_BYTES, the oldest go first. DM_VK_TEX_LINGER_ONCE=0 (live): two frames, as before
+static uint64_t g_rest_hits, g_rest_lost;
+static void rest_drop_at(int i) { vka_img *im = g_rest[i].im; rest_forget(im); if (!bc_hold_locked(im)) unref_locked(im); }
+static int rest_keep(vka_img *im, const tex_t *t) {   // the texture object's reference, kept: 1
+    uint64_t vka_frame(void); uint64_t n = im->L.size, key = (uint64_t)(uintptr_t)t->mem;
+    if (!vkln_rest(VKA_ENV("DM_VK_TEX_LINGER_ONCE", 1), t->mem != NULL, im->gpu_owned, im->refs, im->linger || im->rest, im->d.levels, vka_frame(), im->wr_last, im->wr_run)) return 0;
+    if (!n || n > REST_ONE || !im->bytes || im->bytes > REST_ONE || im->vpool || im->par || im->nkids || im->holds || im->is_video || im->gl_ahb || img_pool_dead(im)) return 0;
+    if (im->d.flags & (NVN_TEXTURE_FLAGS_LINEAR | NVN_TEXTURE_FLAGS_LINEAR_RENDER_TARGET)) return 0;   // (copied back: its storage holds it)
+    if (g_bc_tex.klen && nvn_hm_get(&g_bc_tex, &key)) return 0;   // (a compressed texture may wait for it: linger_keep, then bc_hold_locked)
+    if (dm_guest_unmapped((uintptr_t)t->mem, n)) return 0;
+    while (g_nrest && (g_nrest == REST_MAX || g_rest_b + im->bytes > REST_BYTES)) rest_drop_at(0);
+    g_rest[g_nrest++] = (rest_ent){im, mem_hash(t->mem, n), vka_frame()}; g_rest_b += im->bytes; im->rest = 1;
+    return 1;
+}
+static const char *rest_changed(const rest_ent *r) {   // what used im's storage since its Finalize, NULL = nothing did
+    const vka_img *im = r->im; uint64_t a = (uint64_t)(uintptr_t)im->mem, b = a + im->L.size, done = vka_done();
+    if (img_pool_dead(r->im)) return "its pool was finalized";
+    if (dm_guest_unmapped((uintptr_t)im->mem, im->L.size)) return "its storage was unmapped";
+    for (int i = 0; i < g_ngw; i++) if (!(g_gw[i].fence && g_gw[i].fence <= done) && g_gw[i].lo < b && g_gw[i].hi > a) return "a GPU write into its storage is on its way";
+    for (int i = 0; i < g_nlive; i++) { const vka_img *o = g_live[i]; uint64_t oa = (uint64_t)(uintptr_t)o->mem; if (o != im && oa && o->gpu_owned && o->wr_last >= r->frame && oa < b && oa + o->L.size > a) return "another image over its storage was drawn"; }
+    return mem_hash(im->mem, im->L.size) != r->hash ? "its storage was written" : NULL;
+}
+static void rest_settle_locked(const tex_t *t, const vka_fmt *f) {   // t is about to get its image: the resting images over its storage stay for it, or go
+    uint64_t vka_frame(void); uint64_t a = (uint64_t)(uintptr_t)t->mem, b = a + t->L.size; int on = VKA_ENV("DM_VK_TEX_LINGER_ONCE", 1);
+    for (int i = g_nrest - 1; i >= 0; i--) {
+        rest_ent r = g_rest[i]; uint64_t o = (uint64_t)(uintptr_t)r.im->mem;
+        if (o >= b || o + r.im->L.size <= a) continue;
+        const char *why = !on ? "DM_VK_TEX_LINGER_ONCE=0" : !same_shape(r.im, t, f, 0) ? "a texture of another shape" : rest_changed(&r);
+        uint64_t k = why ? ++g_rest_lost : ++g_rest_hits; static int nl[2];
+        if (nl[!why] < 16 || !(k & (k - 1))) { nl[!why]++;
+            VLOG("picture drawn once: serial %llu %ux%ux%u levels %u format %#x, drawn at frame %llu, its texture finalized at frame %llu, %s%s, for texture serial %llu at frame %llu; %llu taken over, %llu gone so far; %d kept, %.1f MiB",
+                 (unsigned long long)r.im->serial, r.im->d.width, r.im->d.height, r.im->d.depth, r.im->d.levels, r.im->d.format, (unsigned long long)r.im->wr_last, (unsigned long long)r.frame, why ? "gone: " : "taken over", why ? why : "",
+                 (unsigned long long)t->serial, (unsigned long long)vka_frame(), (unsigned long long)g_rest_hits, (unsigned long long)g_rest_lost, g_nrest, g_rest_b / 1048576.0); }
+        if (why) rest_drop_at(i);
+    }
+}
+// GANUPI end
 static void linger_take(vka_img *im) {   // im taken over by a texture: the lingering reference becomes that texture's
     for (int i = 0; i < g_nlinger; i++) if (g_linger[i] == im) { g_linger[i] = g_linger[--g_nlinger]; break; }
     im->linger = 0;
@@ -3202,7 +3255,7 @@ void mtl_tex_release(tex_t *t) {
     if (e) map_del(t->serial);
     cpuw_take(t->serial, 0); vksm_del(&g_tfcpuw, t->serial);
     bc_tex_gone_locked(t);   // GANUPI
-    if (im && !linger_keep(im, t)) unref_locked(im);   // PEANUTS: a GPU-drawn image lingers (linger_keep)
+    if (im && !rest_keep(im, t) && !linger_keep(im, t)) unref_locked(im);   // PEANUTS: a GPU-drawn image lingers (linger_keep)   // GANUPI: rest_keep
     pthread_mutex_unlock(&g_tmu);
 }
 // PEANUTS begin: dead GPU-written images (issue #1499, Cult of the Lamb; peanuts-docs/reference/rendering.md "Superseded render targets kept until memory runs out"). A GPU-written
@@ -3228,7 +3281,7 @@ static void img_dead_sweep_locked(uint64_t cur_frame) {
         if (nd == on_max) { full = 1; from = (from + q) % nl; break; }
         vka_img *im = g_live[(from + q) % nl];
         if (!im->gpu_owned) continue;
-        int busy = im->holds || im->nkids || im->linger || im->is_video || im->rw_pend || im->cpu_dirty || im->par;
+        int busy = im->holds || im->nkids || im->linger || im->rest || im->is_video || im->rw_pend || im->cpu_dirty || im->par;
         int fence_pending = im->last_fence && done_fence < im->last_fence, newer = 0, gone = 0;
         if (busy || fence_pending || !im->last_frame || cur_frame <= im->last_frame || cur_frame - im->last_frame < (uint64_t)VKTL_GPU_FRAMES) continue;   // (the rule's cheap part first: no walk for an image in use)
         if (im->mem) { int k; for (vka_img *o = live_first(im->mem, &k); o && !newer; o = live_next(o, im->mem, &k)) newer = o != im && o->last_frame > im->last_frame; }
