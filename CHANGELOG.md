@@ -2,14 +2,16 @@
 
 What each version of Ganupi Native brought. APKs: [releases page](https://github.com/Toakhorizone/Ganupi-Peanut/releases).
 
-## Next (not released yet)
+## 1.4.3 (2026-12-30)
 
 **Fixes**
+- Mario Kart World with Fill: the Settings list no longer has text covered at its edges and beside its arrows, or half a row below its frame. Needs Rebuild once.
 - Luigi's Mansion 3 holds its frame rate: a steady 30 at a cap of 30 (60 shown with frame generation), where it fell to 24 to 28, and 60 at a cap of 60.
 - Home: the clock and the buttons at the top stay in place, as far from the top edge as from the side.
 
 **Known**
 - Mario Kart World can still close by itself, rarely, with Turnip drivers, after a GPU fault. The cause is not found yet.
+- Measured on a Lenovo TB323FU (Snapdragon 8 Elite Gen 5) alone.
 
 ## 1.4.1 (2026-12-28)
 
