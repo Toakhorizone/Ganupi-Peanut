@@ -367,10 +367,12 @@ and comes back to read an empty slope map ([why](../../../peanuts-docs/reference
 - With it (final rule, one walk of 49 steps, about 5 minutes): three tiles came back, all three took their picture over, none empty; at most two maps waited (0.6 MiB).
 - How to look: `DM_VK_TEX_STATS=2a712d1a62f11442` (live) scans the maps of the ground's shader; binding 258 is the slope map, `x 0.0% y 0.0%` an empty one, `100.0%` a good one.
 - Not looked at: other areas, a session of an hour.
-- **The whole 3D scene white, the HUD right (open, another fault).** Seen in 3 of 14 starts of test builds (1.4.3.2, 1.4.3.4, 1.4.3.9), each the first start after an install, and it stayed for the whole run, over reloads
-  of the save too; 8 other first starts were right, and about 23 reloads in right runs never brought it. In a right run the scan (`DM_VK_NANSCAN=1`) found the first frame outside all NaN: the fog's light
-  classifier `9e6b00b050e30801` wrote it into its volumes (31,350 texels), then every scene target was NaN for that one frame. A NaN that a later frame reads back (the fog blends 80 % of its last volume, and the
-  exposure is adapted from the picture) would stay: likely, not shown, as no white run had the scan on. Next: in a white run `DM_VK_TEX_STATS=888c1068ac8f7043` (live) says whether the fog volume holds NaN.
+- **The whole 3D scene white, the HUD right (another fault, fixed in 1.4.4.5).** Seen in 3 of 14 starts of test builds up to 1.4.3.9 and 2 of 4 starts of 1.4.4.4, for the whole run each time. The engine took the game for a Switch 1 one in
+  those starts, so the sky light shader `21d9f83e6027c565` divided by a group count of 0 and wrote inf and NaN into the light every material reads
+  ([why](../../../peanuts-docs/reference/rendering.md#a-switch-2-game-taken-for-a-switch-1-one-in-some-starts-android)). With the fix: 14 of 14 starts took it for a Switch 2 game (by the log, up to the title), and the picture was right in all
+  4 starts that went on into the forest.
+- **Grass that goes and comes back near Link is the ground smoke moving over it**, not the grass: with `Env_2DVolume_KokiriForest_00` off, the same walk from the same save shows it whole (12 frames in a row, frame generation on). Its rate
+  hardly thins it: at 40 %, 15 % and 5 % of the game's, the smoke still covers the ground (stills and a 5 s walk each).
 
 ### Turnip at 40 fps
 
