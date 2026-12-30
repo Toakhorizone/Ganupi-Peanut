@@ -117,13 +117,55 @@ static void ui_case(int which) {
     assert(!memcmp(&r[36], again, 16) && !memcmp(&r[38], again + 4, 16));
 }
 
+// A list's window (kind 4) and the copy of the picture under a pane (kind 5): both follow the squeezed canvas; a full-canvas pane, a layout drawn into its own texture and
+// another projection keep their numbers
+static void window_case(int which) {
+    double A; int on;
+    setup(which, &A, &on);
+    float proj[16] = {1.358f, 0, 0, 0, 0, 2.4142136f, 0, 0, 0, 0, -1.0002f, 1301.94f, 0, 0, -1, 1303.68f}, sq[16], other[16];
+    memcpy(sq, proj, sizeof sq); memcpy(other, proj, sizeof other); other[5] = 1.6f;   // no shape of the cases
+    float q = (float)(A > K169 ? K169 / A : A / K169);
+    for (int k = 0; k < 4; k++) if (on) sq[(A > K169 ? 0 : 4) + k] *= q;
+    _Alignas(16) unsigned char di[0x80], pane[0x200], ctx[0x40];
+    memset(di, 0, sizeof di); memset(pane, 0, sizeof pane); memset(ctx, 0, sizeof ctx);
+    float *g = (float *)(pane + 0x70), *sz = (float *)(pane + 0x50);
+    g[0] = g[5] = 1;
+    for (int c = 0; c < 5; c++) {   // 0 canvas not squeezed yet, 1 squeezed, 2 full-canvas pane, 3 drawing into a texture, 4 another projection
+        memcpy(di + 0x10, c == 1 ? sq : c == 4 ? other : proj, sizeof proj);
+        sz[0] = c == 2 ? 1920 : 1166; sz[1] = c == 2 ? 1080 : 546; ctx[0x28] = c == 3;
+        uint64_t r[100] = {0};
+        r[19] = (uintptr_t)ctx; r[20] = (uintptr_t)di; r[22] = (uintptr_t)pane;
+        float *s5 = (float *)&r[42], *s6 = (float *)&r[44];
+        *s5 = 720 / 1080.0f; *s6 = 1280 / 1920.0f;
+        callbacks[OBS_MKW_WIDE](r, 4 << 5);
+        int scaled = on && c < 2;
+        assert(fabs(*s5 - 720 / 1080.0f * (scaled && A < K169 ? q : 1)) < 1e-6 && fabs(*s6 - 1280 / 1920.0f * (scaled && A > K169 ? q : 1)) < 1e-6);
+    }
+    for (int c = 0; c < 5; c++) {   // the same five: the part of the picture copied under a 1166x36 pane, 251 above the middle
+        memcpy(di + 0x10, c == 1 ? sq : c == 4 ? other : proj, sizeof proj);
+        float w = c == 2 ? 1920 : 1166, h = c == 2 ? 1080 : 36, y = c == 2 ? 0 : 251;
+        ctx[0x28] = c == 3;
+        uint64_t r[100] = {0};
+        r[23] = (uintptr_t)ctx; r[25] = (uintptr_t)di;
+        float *su = (float *)&r[32], *sv = (float *)&r[34];
+        *(float *)&r[52] = w; *(float *)&r[50] = h; *su = w / 1920; *sv = h / 1080;
+        callbacks[OBS_MKW_WIDE](r, 5 << 5);
+        int scaled = on && c < 2; float qx = scaled && A > K169 ? q : 1, qy = scaled && A < K169 ? q : 1;
+        for (float e = -0.5f; e <= 0.5f; e += 0.5f) {   // the shader reads 0.5 + (edge + place / size) * share: where the canvas puts that edge
+            assert(fabs((e + 0 / w) * *su - e * w / 1920 * qx) < 1e-5);
+            assert(fabs((e - y / h) * *sv - (e * h - y) / 1080 * qy) < 1e-5);
+        }
+    }
+    uint64_t none[100] = {0}; callbacks[OBS_MKW_WIDE](none, 4 << 5); callbacks[OBS_MKW_WIDE](none, 5 << 5);   // nothing to read: nothing done
+}
+
 int main(void) {
     for (int i = 0; i < 6; i++) {
         pid_t c = fork(); assert(c >= 0);
-        if (!c) { cam_case(i); ui_case(i); _exit(0); }
+        if (!c) { cam_case(i); ui_case(i); window_case(i); _exit(0); }
         int st; assert(waitpid(c, &st, 0) == c);
         if (!WIFEXITED(st) || WEXITSTATUS(st)) { fprintf(stderr, "mkw wide case %d failed\n", i); return 1; }
     }
-    puts("mkw wide: 6 shape cases (opt-in, build, 21:9, 1:1, 4:3) of camera, 2D layer and rows passed");
+    puts("mkw wide: 6 shape cases (opt-in, build, 21:9, 1:1, 4:3) of camera, 2D layer, rows, list window and the picture under a pane passed");
     return 0;
 }

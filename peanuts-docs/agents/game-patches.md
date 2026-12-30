@@ -122,7 +122,7 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
 | [Katamari Damacy REROLL](#katamari-damacy-reroll) | 0 | 0 | 0 | 0 | 0 | `game` |
 | [Luigi's Mansion 3](#luigis-mansion-3) | 0 | 0 | 0 | 0 | 1 | `build` → `engine` |
 | [Mario Kart 8 Deluxe](#mario-kart-8-deluxe) | 318 | 231 | 0 | 0 | 0 | `build` → `game` |
-| [Mario Kart World](#mario-kart-world) | 0 | 5 | 0 | 0 | 1 | `build` → `game` ×2 |
+| [Mario Kart World](#mario-kart-world) | 0 | 7 | 0 | 0 | 1 | `build` → `game` ×2 |
 | [Metroid Dread](#metroid-dread) | 0 | 0 | 1 | 0 | 0 | `build` → unreviewed |
 | [Monster Hunter Rise](#monster-hunter-rise) | 0 | 0 | 0 | 0 | 1 | `build` → `engine` |
 | [NBA 2K26](#nba-2k26) | 0 | 0 | 0 | 0 | 22 | `build` → `engine` ×2 |
@@ -1079,7 +1079,9 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
   - gate 8225 at `+0x168910c`: nn::ui2d draw constant-buffer setup, before its bl to DrawInfo's projection getter main+0x1682c9c (str s0,[x25,#0xdc]); x0 the DrawInfo, x22 / x23 the pane's size and matrix
   - gate 16417 at `+0x169aeac`: nn::ui2d text setup, before its bl to the same getter (stp x8,x8,[x22,#0xd0]); x0 the DrawInfo, the pane in x21
   - gate 24609 at `+0x168a628`: view-projection product made on the CPU, after ldp q2,q3,[x20,#0x10] (movi v5.2d,#0); q2 (x row) or q3 (y row) scaled, x20 the DrawInfo
-  - host [mkw_wide.c:35](../../dm/host/android/mkw_wide.c#L35): build check
+  - gate 32801 at `+0x815a30`: clip pane (a list's window, user data ScissorOn) working out its scissor (ldr s2,[x22,#0x70]); s5 / s6 the render target's height over 1080 and width over 1920, x19 the draw context, x20 the DrawInfo, x22 the pane
+  - gate 40993 at `+0x76bc28`: capture pane copying the picture under it (stp s0,s1,[sp,#0x48]); s0 / s1 the copied part's share of the picture's width and height, s10 / s9 the pane's size, x23 the draw context, x25 the DrawInfo
+  - host [mkw_wide.c:39](../../dm/host/android/mkw_wide.c#L39): build check
 
 ### Metroid Dread
 

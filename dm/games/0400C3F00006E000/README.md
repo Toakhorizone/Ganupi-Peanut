@@ -58,6 +58,15 @@ Not the cause: `DM_VK_TU_NOLRZFC` and `TU_DEBUG=nolrz` (the game closed with eit
 
 `dm/host/android/mkw_wide.c`, the gates of `patches.tsv` (main 1.0.0's own places, found again by the code of upstream's 1.8.0 ones). The picture is fitted at the chosen shape and every 3D camera that asks for 16:9 gets that shape: more to the sides in a wider picture, more above and below in a taller one, nothing stretched. Menus and the race's display stay in the middle 16:9 at their right shape. Behind the character grid the edges of a panel sized for 16:9 can be seen.
 
+Two kinds of pane do not go through the 2D canvas' matrix, so the squeeze into the middle 16:9 has to reach them on its own:
+
+- **A list's window** (gate `main+0x815a30`): the game works out the scissor rectangle for the 16:9 layer. Unsqueezed it was too tall, and half a row showed below the Settings list.
+- **A pane that shows the picture beneath it** (`P_Cap`, gate `main+0x76bc28`): it copies a part of the picture by its share of the canvas. These strips hide the rows at a list's edges and what lies beside its arrows; unsqueezed they
+  copied the wrong place, which covered text and left yellow and white bits.
+
+Panes over the whole canvas keep the unsqueezed matrix. Seen right on the Lenovo TB323FU on 2026-12-30 (app 1.4.2.4): the Settings list at the top, in the middle and at Minimap, the pause menu, photo mode with its question, free
+roaming. A game built before needs **Rebuild** once, as the two places are new gates. The test is `dm/host/tests/t_mkw_wide.c`.
+
 ## The port's smaller textures
 
 The port halved many of the terrain's textures, while the game still copies them into arrays of the old size and block format. The console's GPU filters such a copy; here they were left out, so cliffs and roads were black, trees looked torn and the race's boards were magenta. They are packed again in a compute pass since 2026-12-25 ([rendering.md](../../../peanuts-docs/reference/rendering.md), "Copies between block-compressed textures of other block sizes"): 39.5 million blocks while the menus' scenes load, no dropped frames.

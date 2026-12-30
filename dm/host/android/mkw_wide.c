@@ -24,6 +24,10 @@
 //   kind 1  main+0x168910c (str s0,[x25,#0xdc], just before `bl main+0x1682c9c`, DrawInfo's projection getter): the DrawInfo (x0) is scaled
 //   kind 2  main+0x169aeac (stp x8,x8,[x22,#0xd0], before the same bl, the text setup): the same
 //   kind 3  main+0x168a628 (movi v5.2d,#0, after `ldp q2,q3,[x20,#0x10]`): q2 (x row) or q3 (y row) is scaled
+//   kind 4  main+0x815a30 (ldr s2,[x22,#0x70] in the clip pane's draw, a list's window): the pane's place and size become the scissor's pixels by s5, the target's height over 1080,
+//           and s6, its width over 1920; the canvas's 1080 rows cover less than the height here, so rows of a scrolled list showed below its window (s5, or s6 in a wider picture, scaled)
+//   kind 5  main+0x76bc28 (stp s0,s1,[sp,#0x48] in the capture pane's draw): the copy of the picture under a pane, which hides a list's rows at the edges of its window. s0 and s1 are the
+//           copied part's share of the picture, the pane's size (s10, s9) over the canvas's, and its place is counted in pane sizes: with the share alone (s1, or s0) both follow the canvas
 // A pane that covers the whole canvas (fades, blurred backdrops: size x global matrix >= 98% of 1920x1080) keeps the whole picture: kinds 1 and 2 point x0 at a thread-local
 // DrawInfo stand-in holding the unscaled matrix.
 //
@@ -41,7 +45,7 @@ enum { P_FOVY = 0xa0, P_SIN = 0xa4, P_COS = 0xa8, P_TAN = 0xac, P_ASPECT = 0xb0 
 static ws_cfg_t g_cfg = WS_CFG_INIT;
 static ws_seen_t g_seen;
 static _Atomic unsigned g_nview;
-static _Atomic int g_ui_logged[4];
+static _Atomic int g_ui_logged[6];
 static _Thread_local _Alignas(16) unsigned char t_di[0x60];   // a DrawInfo stand-in: the getter reads +0x10..+0x4f only
 
 static double aspect(void) { return ws_aspect(&g_cfg, MKW_MAIN_BUILD, "mkw"); }
@@ -139,6 +143,34 @@ static void ui_rows(uint64_t *r) {
     ui_log(3, "projection rows");
 }
 
+// The canvas's own projection, squeezed yet or not, in a DrawInfo that draws into the picture: ctx = its draw context (+0x1a8), +0x28 set while it draws a layout into a texture of its own
+static int canvas(uint64_t di, uint64_t ctx, double A) {
+    float m[16];
+    if (!di || (di & 3) || !ctx || (ctx & 7) || *(uint8_t *)(ctx + 0x28)) return 0;
+    memcpy(m, (void *)(di + 0x10), sizeof m);
+    return is_16x9(m) || is_squeezed(m, A);
+}
+
+// One of two floats, for the wider picture's x or the narrower one's y (vector registers x and y), follows the canvas
+static void ui_scale(uint64_t *r, int x, int y, double A, int kind, const char *what) {
+    float *s = (float *)(void *)&r[32 + 2 * (A > K169 ? x : y)];
+    *s *= ws_squeeze(A);
+    ui_log(kind, what);
+}
+
+static void ui_scissor(uint64_t *r) {
+    double A = aspect();
+    uint64_t pane = r[22];
+    if (A && pane && !(pane & 7) && canvas(r[20], r[19], A) && !full_screen_pane(pane + 0x70, pane + 0x50)) ui_scale(r, 6, 5, A, 4, "list window");
+}
+
+static void ui_capture(uint64_t *r) {
+    double A = aspect();
+    float w, h;
+    memcpy(&w, &r[32 + 2 * 10], sizeof w); memcpy(&h, &r[32 + 2 * 9], sizeof h);
+    if (A && canvas(r[25], r[23], A) && !(w > 1920 * 0.98f && h > 1080 * 0.98f)) ui_scale(r, 0, 1, A, 5, "picture under a pane");
+}
+
 static void mkw_wide_gate(uint64_t *r, int param) {
     if (param < 0) return;
     switch (param >> 5) {
@@ -146,6 +178,8 @@ static void mkw_wide_gate(uint64_t *r, int param) {
     case 1: ui_getter(r, 0); break;
     case 2: ui_getter(r, 1); break;
     case 3: ui_rows(r); break;
+    case 4: ui_scissor(r); break;
+    case 5: ui_capture(r); break;
     }
 }
 
