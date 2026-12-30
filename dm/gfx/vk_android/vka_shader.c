@@ -723,6 +723,15 @@ static const csimg_ent *csimg_of(const vka_shlib *L, const dmsh_vk_entry *e) {
 // vertex shader: every module of it is made from its words with those inputs flat (vka_memu_fs_flat), so the variants and retypes made from them are too
 static uint32_t *lib_words(const vka_shlib *L, const dmsh_vk_entry *e, const dmsh_vk_module *m, size_t *nb, char *err, size_t errn) {
     uint32_t *w = vka_shlib_spirv(L, m, nb, err, errn);
+    // GANUPI: a Switch 2 game's gradient reads, their slopes put into the right slots (vka_spv_grad_order has the why; DM_VK_GRAD_ORDER=0 off, restart). Here, since a module
+    // comes past here exactly once. A translator that hands them over in Vulkan's order needs this off for the libraries it makes
+    if (w && e && vka_nvn2() && VKA_ENV("DM_VK_GRAD_ORDER", 1)) {
+        size_t on = 0; int sites = 0; char e2[80] = ""; uint32_t *o = vka_spv_grad_order(w, *nb / 4, &on, &sites, e2, sizeof e2);
+        if (o) {
+            free(w); w = o; *nb = on * 4; static _Atomic int nlog;
+            if (atomic_fetch_add(&nlog, 1) < 8) VLOG("shader %016llx: the slopes of %d gradient texture read%s put in order (DM_VK_GRAD_ORDER=0 off)", (unsigned long long)e->key, sites, sites == 1 ? "" : "s");
+        } else if (e2[0]) { static _Atomic int nerr; if (atomic_fetch_add(&nerr, 1) < 8) VRED("shader %016llx: gradient texture reads left as they are: %s", (unsigned long long)e->key, e2); }
+    }
     const tp_ent *tp = w ? tabpool_of(L, e) : NULL;   // PEANUTS: its arrays over tables of handles read through the pool (above)
     if (tp) { size_t on = 0; int s = 0; char e2[200]; uint32_t *o = vka_spv_table_pool(w, *nb / 4, tp->t, tp->nt, DMSH_VK_SET_POOL, DMSH_VK_POOL_TEX_BINDING, vka_bindless_tex_slots() - 1, &on, &s, e2, sizeof e2);
               if (o) { free(w); w = o; *nb = on * 4; } }

@@ -1308,6 +1308,16 @@ Finding, keying and translating shaders (`dm/gfx/tools/shader_split.py`, `dmsh_b
 - **Found on:** Yoshi and the Mysterious Book (`0400245021D2C000`): in 14,079 of its 133,154 shaders, none of them among the 1,519 the playtests asked for, so no route has shown it in a picture. Found by [PR 1261](https://github.com/seedds/nxnative/pull/1261); Star Fox (`0400E88025B1A000`) (281 pixel shaders, the characters' fur shells among them).
 - **Check:** `DMSH_TEST_XLATE=<translator> python3 dm/gfx/tests/test_dmsh_ampere_mem.py`.
 
+### TXD's slopes lie coordinate by coordinate
+
+- **Symptom:** (Switch 2 games, Android) ground seen at a slant is a little smeared: Ocarina of Time's gravel is slightly sharper with the fix at the same spot, 0 against 1 of the switch. It is small, and it is not what draws a weave of straight lines over that ground ([ground maps drawn once were empty when their tile came back](rendering.md#ground-maps-drawn-once-were-empty-when-their-tile-came-back-android)), for which it was first taken.
+- **Cause:** the second source block of TXD is ds/dx, ds/dy, dt/dx, dt/dy (, dr/dx, dr/dy). `ATex` hands the words over in that order, and the SPIR-V read takes the first half as dPdx and the second as dPdy, so the matrix is turned over: dPdx = (ds/dx, ds/dy). Looking along an axis of the texture both are the same; at any other angle the footprint lies the wrong way, too long along one axis of the texture and too short along the other, and filtering smears the texels the wrong way.
+- **Proof:** Ocarina of Time's 19 shaders with TXD compute their slopes themselves, with warp shuffles across (lane ^ 1) and down (lane ^ 2) the quad: in every one of the 78 reads that can be followed back the four words are across, down, across, down.
+- **Fix:** in the replay, when a module is read from the library (`vka_shader.c` `lib_words`, `vka_spvpatch.c` `vka_spv_grad_order`): each gradient read of two or three coordinates gets its two vectors put together again by two `OpVectorShuffle`. Switch 2 games only, `DM_VK_GRAD_ORDER=0` turns it off. The translator itself is unchanged, since a new one makes every game's shader library due again: when it hands the words over in Vulkan's order, this has to be off for the libraries it makes.
+- **Open:** Maxwell's TXD (`InstEmitTexture.cs`) hands its words over the same way; no Switch 1 game was looked at. The Mac and iPhone builds have the fault still.
+- **Check:** `t_android_spvpatch` (reads of a 2D, a 3D, a shadow array and a 1D texture); the ground's shader and one more of the game valid under `spirv-val --target-env vulkan1.3`.
+- **Found on:** [Ocarina of Time](../../dm/games/0400486024DEC000/README.md), Kokiri Forest.
+
 ### Layer entry points with the point size passed by reference
 
 - **Symptom:** `no member named 'gl_PointSize' in 'main0l_out'` and `does not compile` in the build, which still exits 0. The shader keeps a library without layer entries, so a slice-writing geometry shader on it logs `has no layer entry points`.

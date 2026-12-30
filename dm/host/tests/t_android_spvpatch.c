@@ -215,6 +215,50 @@ static const uint32_t tab_frag[] = {   // glslang 16.6.0, vulkan1.1, of the GLSL
     0x00000000, 0x00050081, 0x00000007, 0x0000002b, 0x00000020, 0x0000002a, 0x0003003e, 0x00000009, 0x0000002b, 0x000100fd, 0x00010038};
 // PEANUTS end
 // Whether a variable is decorated Location loc (*var: the first one), and a global variable's storage class (-1: none)
+// GANUPI begin: vka_spv_grad_order: glslc -O --target-env=vulkan1.1 of a pixel shader that adds up textureGrad of a sampler2D, a sampler3D, a sampler2DArrayShadow and a
+// sampler1D, and one textureLod
+static const uint32_t GRAD_FRAG[] = {
+    0x07230203, 0x00010300, 0x000d000a, 0x00000063, 0x00000000, 0x00020011, 0x00000001, 0x00020011, 0x0000002b, 0x0006000b, 0x00000001, 0x4c534c47,
+    0x6474732e, 0x3035342e, 0x00000000, 0x0003000e, 0x00000000, 0x00000001, 0x0008000f, 0x00000004, 0x00000004, 0x6e69616d, 0x00000000, 0x00000009,
+    0x00000010, 0x00000014, 0x00030010, 0x00000004, 0x00000007, 0x00040047, 0x00000009, 0x0000001e, 0x00000000, 0x00040047, 0x0000000d, 0x00000022,
+    0x00000000, 0x00040047, 0x0000000d, 0x00000021, 0x00000000, 0x00040047, 0x00000010, 0x0000001e, 0x00000000, 0x00040047, 0x00000014, 0x0000001e,
+    0x00000001, 0x00040047, 0x00000029, 0x00000022, 0x00000000, 0x00040047, 0x00000029, 0x00000021, 0x00000001, 0x00040047, 0x00000042, 0x00000022,
+    0x00000000, 0x00040047, 0x00000042, 0x00000021, 0x00000002, 0x00040047, 0x00000051, 0x00000022, 0x00000000, 0x00040047, 0x00000051, 0x00000021,
+    0x00000003, 0x00020013, 0x00000002, 0x00030021, 0x00000003, 0x00000002, 0x00030016, 0x00000006, 0x00000020, 0x00040017, 0x00000007, 0x00000006,
+    0x00000004, 0x00040020, 0x00000008, 0x00000003, 0x00000007, 0x0004003b, 0x00000008, 0x00000009, 0x00000003, 0x00090019, 0x0000000a, 0x00000006,
+    0x00000001, 0x00000000, 0x00000000, 0x00000000, 0x00000001, 0x00000000, 0x0003001b, 0x0000000b, 0x0000000a, 0x00040020, 0x0000000c, 0x00000000,
+    0x0000000b, 0x0004003b, 0x0000000c, 0x0000000d, 0x00000000, 0x00040020, 0x0000000f, 0x00000001, 0x00000007, 0x0004003b, 0x0000000f, 0x00000010,
+    0x00000001, 0x00040017, 0x00000011, 0x00000006, 0x00000002, 0x0004003b, 0x0000000f, 0x00000014, 0x00000001, 0x00040015, 0x00000015, 0x00000020,
+    0x00000000, 0x0004002b, 0x00000015, 0x00000016, 0x00000000, 0x00040020, 0x00000017, 0x00000001, 0x00000006, 0x0004002b, 0x00000015, 0x0000001a,
+    0x00000001, 0x0004002b, 0x00000015, 0x0000001e, 0x00000002, 0x0004002b, 0x00000015, 0x00000021, 0x00000003, 0x00090019, 0x00000026, 0x00000006,
+    0x00000002, 0x00000000, 0x00000000, 0x00000000, 0x00000001, 0x00000000, 0x0003001b, 0x00000027, 0x00000026, 0x00040020, 0x00000028, 0x00000000,
+    0x00000027, 0x0004003b, 0x00000028, 0x00000029, 0x00000000, 0x00040017, 0x0000002b, 0x00000006, 0x00000003, 0x00090019, 0x0000003f, 0x00000006,
+    0x00000001, 0x00000001, 0x00000001, 0x00000000, 0x00000001, 0x00000000, 0x0003001b, 0x00000040, 0x0000003f, 0x00040020, 0x00000041, 0x00000000,
+    0x00000040, 0x0004003b, 0x00000041, 0x00000042, 0x00000000, 0x00090019, 0x0000004e, 0x00000006, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+    0x00000001, 0x00000000, 0x0003001b, 0x0000004f, 0x0000004e, 0x00040020, 0x00000050, 0x00000000, 0x0000004f, 0x0004003b, 0x00000050, 0x00000051,
+    0x00000000, 0x0004002b, 0x00000006, 0x0000005f, 0x3f800000, 0x00050036, 0x00000002, 0x00000004, 0x00000000, 0x00000003, 0x000200f8, 0x00000005,
+    0x0004003d, 0x0000000b, 0x0000000e, 0x0000000d, 0x0004003d, 0x00000007, 0x00000012, 0x00000010, 0x0007004f, 0x00000011, 0x00000013, 0x00000012,
+    0x00000012, 0x00000000, 0x00000001, 0x00050041, 0x00000017, 0x00000018, 0x00000014, 0x00000016, 0x0004003d, 0x00000006, 0x00000019, 0x00000018,
+    0x00050041, 0x00000017, 0x0000001b, 0x00000014, 0x0000001a, 0x0004003d, 0x00000006, 0x0000001c, 0x0000001b, 0x00050050, 0x00000011, 0x0000001d,
+    0x00000019, 0x0000001c, 0x00050041, 0x00000017, 0x0000001f, 0x00000014, 0x0000001e, 0x0004003d, 0x00000006, 0x00000020, 0x0000001f, 0x00050041,
+    0x00000017, 0x00000022, 0x00000014, 0x00000021, 0x0004003d, 0x00000006, 0x00000023, 0x00000022, 0x00050050, 0x00000011, 0x00000024, 0x00000020,
+    0x00000023, 0x00080058, 0x00000007, 0x00000025, 0x0000000e, 0x00000013, 0x00000004, 0x0000001d, 0x00000024, 0x0003003e, 0x00000009, 0x00000025,
+    0x0004003d, 0x00000027, 0x0000002a, 0x00000029, 0x0008004f, 0x0000002b, 0x0000002d, 0x00000012, 0x00000012, 0x00000000, 0x00000001, 0x00000002,
+    0x00060050, 0x0000002b, 0x00000034, 0x00000019, 0x0000001c, 0x00000020, 0x00050041, 0x00000017, 0x00000037, 0x00000010, 0x00000016, 0x0004003d,
+    0x00000006, 0x00000038, 0x00000037, 0x00050041, 0x00000017, 0x00000039, 0x00000010, 0x0000001a, 0x0004003d, 0x00000006, 0x0000003a, 0x00000039,
+    0x00060050, 0x0000002b, 0x0000003b, 0x00000023, 0x00000038, 0x0000003a, 0x00080058, 0x00000007, 0x0000003c, 0x0000002a, 0x0000002d, 0x00000004,
+    0x00000034, 0x0000003b, 0x0004003d, 0x00000007, 0x0000003d, 0x00000009, 0x00050081, 0x00000007, 0x0000003e, 0x0000003d, 0x0000003c, 0x0003003e,
+    0x00000009, 0x0000003e, 0x0004003d, 0x00000040, 0x00000043, 0x00000042, 0x0004003d, 0x00000007, 0x00000045, 0x00000014, 0x0007004f, 0x00000011,
+    0x00000046, 0x00000045, 0x00000045, 0x00000000, 0x00000001, 0x0007004f, 0x00000011, 0x00000048, 0x00000045, 0x00000045, 0x00000002, 0x00000003,
+    0x00050051, 0x00000006, 0x00000049, 0x00000012, 0x00000003, 0x0009005a, 0x00000006, 0x0000004a, 0x00000043, 0x00000012, 0x00000049, 0x00000004,
+    0x00000046, 0x00000048, 0x0004003d, 0x00000007, 0x0000004b, 0x00000009, 0x00070050, 0x00000007, 0x0000004c, 0x0000004a, 0x0000004a, 0x0000004a,
+    0x0000004a, 0x00050081, 0x00000007, 0x0000004d, 0x0000004b, 0x0000004c, 0x0003003e, 0x00000009, 0x0000004d, 0x0004003d, 0x0000004f, 0x00000052,
+    0x00000051, 0x00080058, 0x00000007, 0x00000059, 0x00000052, 0x00000038, 0x00000004, 0x00000019, 0x0000001c, 0x0004003d, 0x00000007, 0x0000005a,
+    0x00000009, 0x00050081, 0x00000007, 0x0000005b, 0x0000005a, 0x00000059, 0x0003003e, 0x00000009, 0x0000005b, 0x00070058, 0x00000007, 0x00000060,
+    0x0000000e, 0x00000013, 0x00000002, 0x0000005f, 0x0004003d, 0x00000007, 0x00000061, 0x00000009, 0x00050081, 0x00000007, 0x00000062, 0x00000061,
+    0x00000060, 0x0003003e, 0x00000009, 0x00000062, 0x000100fd, 0x00010038,
+};
+// GANUPI end
 // PEANUTS begin: vka_spv_quad_shfl: spirv-as --target-env vulkan1.3 of a pixel shader with the translator's ShuffleXor and Shuffle helpers (their 64-lane form) called
 // with BFLY 1, BFLY 2 and IDX 0 under the mask 0x1c03 (inside a quad) and BFLY 4 under 0x1f (across quads), each call's result into one output component
 static const uint32_t QSHFL_FRAG[] = {
@@ -842,6 +886,36 @@ int main(void) {
         const vka_tabpool past = {2, 1, 65536};
         CHECK(!vka_spv_table_pool(tab_frag, tn, &past, 1, 1, 0, 0xfffff, &tout, &sites, err, sizeof err) && err[0], "a table past the end of its block is refused");
     }   // PEANUTS end
+    {   // GANUPI begin: vka_spv_grad_order: the reads of two and three coordinates (one of them a depth comparison) get dPdx from words 0, 2 (, 4) of the six and dPdy from 1, 3 (, 5)
+        size_t gn = sizeof GRAD_FRAG / 4, go = 0; int sites = 0; err[0] = 0;
+        uint32_t *x = vka_spv_grad_order(GRAD_FRAG, gn, &go, &sites, err, sizeof err);
+        CHECK(x && sites == 3, "gradient order: %d reads changed (%s)", sites, err);
+        if (x) {
+            uint32_t was[8][2], now[8][2]; int nw0 = 0, nn = 0, good = 0;
+            for (int s = 0; s < 2; s++) {
+                const uint32_t *w = s ? x : GRAD_FRAG; size_t n = s ? go : gn;
+                for (size_t i = 5; i < n && (w[i] >> 16); i += w[i] >> 16) {
+                    uint32_t op = w[i] & 0xffff; size_t m = op == 88 ? 5 : op == 90 ? 6 : 0;
+                    if (!m || w[i + m] != 4) continue;
+                    uint32_t (*p)[2] = s ? now : was; int *k = s ? &nn : &nw0;
+                    if (*k < 8) { p[*k][0] = w[i + m + 1]; p[*k][1] = w[i + m + 2]; (*k)++; }
+                }
+            }
+            CHECK(nw0 == 4 && nn == 4, "four gradient reads before and after (%d %d)", nw0, nn);
+            for (int r = 0; r < nn && r < nw0; r++) for (int d = 0; d < 2; d++)
+                for (size_t i = 5; i < go && (x[i] >> 16); i += x[i] >> 16)
+                    if ((x[i] & 0xffff) == 79 && x[i + 2] == now[r][d] && now[r][d] >= GRAD_FRAG[3]) {
+                        int c = (int)(x[i] >> 16) - 5, right = x[i + 3] == was[r][0] && x[i + 4] == was[r][1];
+                        for (int j = 0; j < c; j++) right = right && x[i + 5 + j] == (uint32_t)(d + 2 * j);
+                        good += right && c == (r == 1 ? 3 : 2);
+                    }
+            CHECK(good == 6, "%d of 6 slopes put together in order", good);
+            CHECK(nn == 4 && now[3][0] == was[3][0] && now[3][1] == was[3][1], "a read of one coordinate is left as it is");
+            if (val) CHECK(validate(x, go, "gradient order"), "valid SPIR-V");
+            free(x);
+        }
+        CHECK(!vka_spv_grad_order(QSHFL_FRAG, sizeof QSHFL_FRAG / 4, &go, &sites, err, sizeof err) && !err[0] && !sites, "a module without gradient reads is left alone, with no error");
+    }   // GANUPI end
     {   // PEANUTS begin: vka_spv_quad_shfl: the three calls inside a quad become two quad swaps (horizontal, vertical) and a quad broadcast of lane 0, the call across quads stays
         size_t qn = sizeof QSHFL_FRAG / 4, qo = 0; int sites = 0; err[0] = 0;
         uint32_t *x = vka_spv_quad_shfl(QSHFL_FRAG, qn, &qo, &sites, err, sizeof err);

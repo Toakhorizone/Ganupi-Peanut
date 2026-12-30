@@ -2093,6 +2093,62 @@ done:
 }
 #undef QX_OP
 
+// GANUPI begin: the slopes of a Switch 2 game's gradient texture reads (vka_spv_grad_order; peanuts-docs/reference/shaders.md "TXD's slopes lie coordinate by coordinate").
+// TXD's second source block is ds/dx, ds/dy, dt/dx, dt/dy (, dr/dx, dr/dy). The translator (InstEmitAmpereMem.cs ATex) puts its words into the read in that order, and the
+// read takes the first half as dPdx and the second as dPdy: dPdx = (ds/dx, ds/dy), dPdy = (dt/dx, dt/dy), the matrix turned over. Each such read gets the two vectors put
+// together again, by two shuffles before it. A read of one coordinate is right either way and is left alone
+enum { GO_VectorShuffle = 79, GO_SampleExplicit = 88, GO_SampleDrefExplicit = 90, GO_SparseSampleExplicit = 306, GO_SparseSampleDrefExplicit = 308 };
+static size_t go_grad_at(const uint32_t *w, uint32_t len) {   // the word of a read's dPdx (dPdy is the next), 0 when it has no gradients
+    uint32_t op = w[0] & 0xffff; size_t m;
+    if (op == GO_SampleExplicit || op == GO_SparseSampleExplicit) m = 5; else if (op == GO_SampleDrefExplicit || op == GO_SparseSampleDrefExplicit) m = 6; else return 0;
+    if (len <= m || !(w[m] & 4)) return 0;   // (Grad)
+    size_t g = m + 1 + (w[m] & 1) + (w[m] >> 1 & 1);   // (Bias and Lod come before it)
+    return g + 1 < len ? g : 0;
+}
+uint32_t *vka_spv_grad_order(const uint32_t *w, size_t nw, size_t *out_nw, int *sites, char *err, size_t errn) {
+    if (err && errn) err[0] = 0;
+    *sites = 0;
+    if (nw < 5 || w[0] != 0x07230203 || !w[3] || w[3] > 0x3fffff) return NULL;
+    uint32_t bound = w[3], next = bound, *type_of = NULL, *pos = NULL; uint8_t *vecn = NULL; int any = 0;
+    vec_t o = {0}; const char *why = NULL;
+    for (size_t i = 5; i < nw && !any;) { uint32_t len = w[i] >> 16; if (!len || len > nw - i) { why = "malformed module"; goto done; } any = go_grad_at(w + i, len) != 0; i += len; }
+    if (!any) goto done;
+    type_of = calloc(bound, 4); vecn = calloc(bound, 1); pos = malloc(65536 * sizeof *pos);
+    if (!type_of || !vecn || !pos) { why = "out of memory"; goto done; }
+    for (size_t i = 5; i < nw;) {   // every value's type, every vector type's size
+        uint32_t len = w[i] >> 16; size_t np, res, rt;
+        if (!len || len > nw - i) { why = "malformed module"; goto done; }
+        if ((w[i] & 0xffff) == OpTypeVector && len == 4 && w[i + 1] < bound && w[i + 3] < 5) vecn[w[i + 1]] = (uint8_t)w[i + 3];
+        if (vka_spv_ids(w + i, len, pos, &np, &res, &rt) && res && rt && w[i + res] < bound) type_of[w[i + res]] = w[i + rt];
+        i += len;
+    }
+    int ok = put_n(&o, w, 5);
+    for (size_t i = 5; i < nw && ok; i += w[i] >> 16) {
+        uint32_t len = w[i] >> 16; size_t g = go_grad_at(w + i, len);
+        if (g) {
+            uint32_t a = w[i + g], b = w[i + g + 1], t = a < bound ? type_of[a] : 0, n = t && t < bound ? vecn[t] : 0;
+            if ((n == 2 || n == 3) && b < bound && type_of[b] == t) {   // component k of dPdx is word 2 k of the block, of dPdy word 2 k + 1
+                for (uint32_t d = 0; d < 2 && ok; d++) {
+                    uint32_t x[8] = {(5 + n) << 16 | GO_VectorShuffle, t, next + d, a, b, d, d + 2, d + 4};
+                    ok = put_n(&o, x, 5 + n);
+                }
+                size_t at = o.n; ok = ok && put_n(&o, w + i, len);
+                if (ok) { o.w[at + g] = next; o.w[at + g + 1] = next + 1; }
+                next += 2; (*sites)++; continue;
+            }
+        }
+        ok = put_n(&o, w + i, len);
+    }
+    if (!ok) { why = "out of memory"; goto done; }
+    o.w[3] = next; *out_nw = o.n;
+done:
+    free(type_of); free(vecn); free(pos);
+    if (why) { if (err && errn) snprintf(err, errn, "%s", why); *sites = 0; free(o.w); return NULL; }
+    if (!*sites) { free(o.w); return NULL; }
+    return o.w;
+}
+// GANUPI end
+
 // The c0 word a value was loaded from: through bitcasts and a load to an access chain {c0, 0, <constant word>, 0}; -1 for anything else (vka_spv_cs_img_ubo's subtrahend check)
 static int c0_slot(const uint32_t *w, const uint32_t *def_at, const uint8_t *is_const, const uint32_t *cval, uint32_t bound, uint32_t c0_var, uint32_t id) {
     for (int step = 0; step < 8 && id < bound && def_at[id]; step++) {
