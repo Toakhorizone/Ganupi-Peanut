@@ -114,8 +114,9 @@ recommend	driver.id=18,gpu.vendor=0x5143,gpu.device&0xffffff00=0x44050a00	hold60
 # needed 2 new pipelines in 25,500 frames (Link's house, Kokiri Forest) without them (README.md "Ganupi's own runs")
 pso_prep	off
 # Default gates (peanuts-docs/development/development.md): DM_VK_IMG_DEAD (epoch 2) took the texture cache from 2,125 to 1,460 MiB in Kokiri Forest and ended its evictions
-# of images in use, which had cost 0.3 s frames (README.md "Ganupi's own runs")
-baseline	3
+# of images in use, which had cost 0.3 s frames (README.md "Ganupi's own runs"). DM_VK_TEX_LINGER_ONCE (epoch 4) keeps the slope maps of ground tiles the player comes back to: without,
+# rocks and ground turned white and woven (README.md "Ground tiles that came back white")
+baseline	4
 # Advanced › 3D scene (testers): fixed scales, labelled by scale (the launcher adds the size at the Advanced window where it has an output row). Names kept from before the
 # presets: a stored choice keeps working (ResPresets.current maps it to a preset where one matches)
 scene_scale	720p	0.6133	fixed	Fixed 0.6133

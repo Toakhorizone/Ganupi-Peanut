@@ -358,6 +358,20 @@ The same spot in Link's house (1.3.0.53):
 - **Picture:** right in the house and the forest on Qualcomm's driver, foliage, HUD and minimap included, the camera turned right round. The title and Load pages have narrow black bars at the top
   and bottom under Fill (open).
 
+### Ground tiles that came back white
+
+2026-12-30, 1.4.3.1 to 1.4.4.3, update 1.1.3, Turnip v27.0.0-R4, Balanced, Kokiri Forest from the pond on. The player saw rocks and ground go white and woven while walking. A tile the player walks away from
+and comes back to read an empty slope map ([why](../../../peanuts-docs/reference/rendering.md#ground-maps-drawn-once-were-empty-when-their-tile-came-back-android)); `baseline 4` takes the fix (`DM_VK_TEX_LINGER_ONCE`).
+
+- Without it, walking about: a map came back empty in each of the four test builds that logged it, after one to eight minutes. On one build switched live: 0, then after another 24 steps one map lost.
+- With it (final rule, one walk of 49 steps, about 5 minutes): three tiles came back, all three took their picture over, none empty; at most two maps waited (0.6 MiB).
+- How to look: `DM_VK_TEX_STATS=2a712d1a62f11442` (live) scans the maps of the ground's shader; binding 258 is the slope map, `x 0.0% y 0.0%` an empty one, `100.0%` a good one.
+- Not looked at: other areas, a session of an hour.
+- **The whole 3D scene white, the HUD right (open, another fault).** Seen in 3 of 14 starts of test builds (1.4.3.2, 1.4.3.4, 1.4.3.9), each the first start after an install, and it stayed for the whole run, over reloads
+  of the save too; 8 other first starts were right, and about 23 reloads in right runs never brought it. In a right run the scan (`DM_VK_NANSCAN=1`) found the first frame outside all NaN: the fog's light
+  classifier `9e6b00b050e30801` wrote it into its volumes (31,350 texels), then every scene target was NaN for that one frame. A NaN that a later frame reads back (the fog blends 80 % of its last volume, and the
+  exposure is adapted from the picture) would stay: likely, not shown, as no white run had the scan on. Next: in a white run `DM_VK_TEX_STATS=888c1068ac8f7043` (live) says whether the fog volume holds NaN.
+
 ### Turnip at 40 fps
 
 2026-12-25, 1.3.10.4 to 1.3.11.5, update 1.1.3, Turnip v27.0.0-R4, Balanced (the scene at 1280x720), NIS, Hold 60 fps, the CPU held at 55 % (GPU 826 MHz). Still views, both sides in turn. The player keeps Turnip: Qualcomm's own driver leaves out
